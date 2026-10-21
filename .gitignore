@@ -1,0 +1,8 @@
+.godot/
+.runtime/
+exports/
+build/
+*.tmp
+tools/__pycache__/
+reports/**/node_modules/
+*.pdb

@@ -1,0 +1,193 @@
+#DESCRIPTION
+SolarWindLab controlled Earth pressure pulse; coarse exploratory 3D MHD
+
+#STARTTIME
+2023		iYear
+4		iMonth
+24		iDay
+10		iHour
+0		iMinute
+0		iSecond
+
+#COORDSYSTEM
+GSM		TypeCoordSystem
+
+#UPDATEB0
+-1.0		DtUpdateB0
+
+#TIMEACCURATE
+F		IsTimeAccurate
+
+#BORIS
+T		UseBorisCorrection
+0.02		BorisClightFactor
+
+#MINIMUMPRESSURE
+1e-5		pMinDim
+
+#MINIMUMDENSITY
+1e-2		RhoMinDim
+
+#GRIDBLOCKALL
+400		MaxBlock
+
+#GRID
+3		nRootBlockX
+2		nRootBlockY
+2		nRootBlockZ
+-64.0		xMin
+32.0		xMax
+-32.0		yMin
+32.0		yMax
+-32.0		zMin
+32.0		zMax
+
+#GRIDRESOLUTION
+3.2		Resolution
+all0		NameArea
+
+#GRIDRESOLUTION
+1.6		Resolution
+sphere0		NameArea
+18.0		rSphere
+
+#GRIDRESOLUTION
+0.8		Resolution
+sphere0		NameArea
+5.25		rSphere
+
+#GRIDRESOLUTION
+0.8		Resolution
+initial		StringShape
+
+#BODY
+T		UseBody
+2.5		rBody
+3.5		rCurrents
+28.0		BodyRhoDim
+25000.0		BodyTDim
+
+#SOLARWIND
+5.0		SwRhoDim
+100000.0		SwTDim
+-400.0		SwUxDim
+0.0		SwUyDim
+0.0		SwUzDim
+0.0		SwBxDim
+0.0		SwByDim
+-5.0		SwBzDim
+
+#OUTERBOUNDARY
+outflow		TypeBcEast
+inflow		TypeBcWest
+float		TypeBcSouth
+float		TypeBcNorth
+float		TypeBcBottom
+float		TypeBcTop
+
+#INNERBOUNDARY
+ionosphere		TypeBcBody
+
+#NONCONSERVATIVE
+T		UseNonConservative
+
+#CONSERVATIVECRITERIA
+1		nConservCrit
+r		TypeConservCrit
+6.0		rConserv
+
+#SCHEME
+1		nOrder
+Rusanov		TypeFlux
+
+#TIMESTEPPING
+2		nStage
+0.6		CflExpl
+
+#SAVERESTART
+F		DoSaveRestart
+
+#SAVELOGFILE
+T		DoSaveLogfile
+VAR		StringLogfile
+100		DnSaveLogfile
+-1.0		DtSaveLogfile
+dt rho mx my mz p bx by bz pmin pmax status		NameLogVars
+
+#SAVEPLOT
+0		nPlotFile
+
+#STOP
+200		MaxIteration
+-1.0		tSimulationMax
+
+#RUN
+
+#SCHEME
+2		nOrder
+Rusanov		TypeFlux
+minmod		TypeLimiter
+
+#SAVEPLOT
+1		nPlotFile
+cut MHD idl_ascii		StringPlot
+1200		DnSavePlot
+-1.0		DtSavePlot
+-48.0		Coord1MinCut
+24.0		Coord1MaxCut
+-20.0		Coord2MinCut
+20.0		Coord2MaxCut
+-20.0		Coord3MinCut
+20.0		Coord3MaxCut
+2.0		DxSavePlot
+
+#STOP
+1200		MaxIteration
+-1.0		tSimulationMax
+
+#RUN
+
+#TIMEACCURATE
+T		IsTimeAccurate
+
+#SAVELOGFILE
+T		DoSaveLogfile
+VAR		StringLogfile
+-1		DnSaveLogfile
+30.0		DtSaveLogfile
+dt rho mx my mz p bx by bz pmin pmax status		NameLogVars
+
+#SAVEPLOT
+1		nPlotFile
+cut MHD idl_ascii		StringPlot
+-1		DnSavePlot
+120.0		DtSavePlot
+-48.0		Coord1MinCut
+24.0		Coord1MaxCut
+-20.0		Coord2MinCut
+20.0		Coord2MaxCut
+-20.0		Coord3MinCut
+20.0		Coord3MaxCut
+2.0		DxSavePlot
+
+#STOP
+-1		MaxIteration
+180.0		tSimulationMax
+
+#RUN
+
+#SOLARWIND
+20.0		SwRhoDim
+100000.0		SwTDim
+-400.0		SwUxDim
+0.0		SwUyDim
+0.0		SwUzDim
+0.0		SwBxDim
+0.0		SwByDim
+-5.0		SwBzDim
+
+#STOP
+-1		MaxIteration
+1200.0		tSimulationMax
+
+#END

@@ -1,0 +1,19 @@
+{
+	"checks": [
+		{
+			"name": "Malformed/negative/fractional/nonfinite expiry counts rejected before state restoration",
+			"passed": true
+		},
+		{
+			"name": "Legacy recording without optional expiry counter still accepted",
+			"passed": true
+		},
+		{
+			"name": "Actual output write failure cannot publish a successful saved path",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 3,
+	"scope": "Only newly found review failures: optional retirement counter and real JSON write error. Prior passing scopes not repeated."
+}

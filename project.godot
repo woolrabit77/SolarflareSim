@@ -1,0 +1,26 @@
+; Solar Wind Lab — Godot 4.x, no addons.
+config_version=5
+
+[application]
+config/name="Solar Wind Lab"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+config/description="Solar wind laboratory: test particles, matched observations and 3D MHD"
+
+[display]
+window/size/viewport_width=1500
+window/size/viewport_height=920
+window/size/window_width_override=1500
+window/size/window_height_override=920
+window/size/min_width=1100
+window/size/min_height=700
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.03, 0.05, 0.08, 1)
+
+[physics]
+common/physics_ticks_per_second=60

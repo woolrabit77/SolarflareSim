@@ -1,0 +1,39 @@
+{
+	"checks": [
+		{
+			"name": "Official satellite columns preserve UTC and proper GSM-to-local vector rotation",
+			"passed": true
+		},
+		{
+			"name": "Native UTC cannot disagree with the physical elapsed time",
+			"passed": true
+		},
+		{
+			"name": "Equal 60-second windows reproduce the independently known linear-field mean",
+			"passed": true
+		},
+		{
+			"name": "An explicit native MHD control is retained instead of overwritten by the prescribed dipole",
+			"passed": true
+		},
+		{
+			"name": "Missing native observer coverage refuses a fabricated comparison mean",
+			"passed": true
+		},
+		{
+			"name": "A mismatched physical observer position is rejected",
+			"passed": true
+		},
+		{
+			"name": "Unmatched numeric CFL settings cannot enter the paired forcing comparison",
+			"passed": true
+		},
+		{
+			"name": "Unfinished or failed native jobs cannot publish observational accuracy",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 8,
+	"scope": "New official native observer parsing and equal-window paired comparison only; existing passed event-preparation and unified/physics/CUDA suites not rerun"
+}

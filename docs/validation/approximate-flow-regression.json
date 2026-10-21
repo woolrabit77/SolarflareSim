@@ -1,0 +1,15 @@
+{
+	"checks": [
+		{
+			"name": "Disabling integration preserves the selected physical result clock",
+			"passed": true
+		},
+		{
+			"name": "Disabling integration never substitutes the obstacle-only approximate flow",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 2,
+	"scope": "New reported approximate-flow substitution and separate-clock regression; previous successful suites not rerun"
+}

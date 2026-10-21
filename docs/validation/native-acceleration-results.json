@@ -1,0 +1,115 @@
+{
+	"checks": [
+		{
+			"name": "Native GDExtension is registered",
+			"passed": true
+		},
+		{
+			"name": "CPU Float64 parity and rollback: dipole",
+			"passed": true
+		},
+		{
+			"name": "CUDA Float64 parity and rollback: dipole",
+			"passed": true
+		},
+		{
+			"name": "CPU Float64 parity and rollback: no fields",
+			"passed": true
+		},
+		{
+			"name": "CUDA Float64 parity and rollback: no fields",
+			"passed": true
+		},
+		{
+			"name": "CPU Float64 parity and rollback: toroid",
+			"passed": true
+		},
+		{
+			"name": "CUDA Float64 parity and rollback: toroid",
+			"passed": true
+		},
+		{
+			"name": "CPU Float64 parity and rollback: multipole",
+			"passed": true
+		},
+		{
+			"name": "CUDA Float64 parity and rollback: multipole",
+			"passed": true
+		},
+		{
+			"name": "CPU Float64 parity and rollback: custom",
+			"passed": true
+		},
+		{
+			"name": "CUDA Float64 parity and rollback: custom",
+			"passed": true
+		},
+		{
+			"name": "CPU Float64 parity and rollback: GEO",
+			"passed": true
+		},
+		{
+			"name": "CUDA Float64 parity and rollback: GEO",
+			"passed": true
+		},
+		{
+			"name": "CPU Float64 parity and rollback: tilted",
+			"passed": true
+		},
+		{
+			"name": "CUDA Float64 parity and rollback: tilted",
+			"passed": true
+		},
+		{
+			"name": "CPU Float64 parity and rollback: CME front",
+			"passed": true
+		},
+		{
+			"name": "CUDA Float64 parity and rollback: CME front",
+			"passed": true
+		},
+		{
+			"name": "CPU Float64 parity and rollback: electron",
+			"passed": true
+		},
+		{
+			"name": "CUDA Float64 parity and rollback: electron",
+			"passed": true
+		},
+		{
+			"name": "CPU Float64 parity and rollback: strong field failure",
+			"passed": true
+		},
+		{
+			"name": "CUDA Float64 parity and rollback: strong field failure",
+			"passed": true
+		},
+		{
+			"name": "Actual segment-circle surface hits populate signed latitude bins",
+			"passed": true
+		},
+		{
+			"name": "Latitude accumulation uses macroparticle weights",
+			"passed": true
+		},
+		{
+			"name": "New measurement window clears latitude bins",
+			"passed": true
+		},
+		{
+			"name": "Recording restore preserves measured latitude bins",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"gpu_backend": "CUDA GPU Float64",
+	"maximum_position_error_m": 0.0,
+	"maximum_velocity_error_m_s": 1.862645149230957e-09,
+	"passed": 25,
+	"scope": "new native/CUDA Float64 kernel and actual latitude accumulation; no claim of MHD or observational equivalence",
+	"timing_30_steps_160_tracers_ms": {
+		"CUDA GPU": 327.325,
+		"GDScript": 1952.379,
+		"Native CPU": 43.028
+	}
+}

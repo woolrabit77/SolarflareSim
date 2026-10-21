@@ -1,0 +1,8 @@
+{
+	"embedded_parameter": true,
+	"final_state": "cancelled",
+	"passed": true,
+	"scope": "New release-template path regression only: real bundled calculator starts/cancels from exported EXE. Prior source lifecycle/UI/scientific suites not repeated.",
+	"start_error": "",
+	"template_paths": true
+}

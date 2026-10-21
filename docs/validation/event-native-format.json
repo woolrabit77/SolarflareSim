@@ -1,0 +1,19 @@
+{
+	"checks": [
+		{
+			"name": "Completed official dimensional GSM satellite file parses its actual UTC/elapsed columns",
+			"passed": true
+		},
+		{
+			"name": "Invalid field token cannot silently parse as zero magnetic field",
+			"passed": true
+		},
+		{
+			"name": "Missing input files and missing hashes cannot count as equal empty hashes",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 3,
+	"scope": "New strict official-file numeric token and missing provenance regression; prior passed observer analytic/UTC/UI cases not rerun"
+}

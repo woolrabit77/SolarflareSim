@@ -1,0 +1,47 @@
+{
+	"checks": [
+		{
+			"name": "Old/absorbed tracers disappear and young tracer survives: GDScript",
+			"passed": true
+		},
+		{
+			"name": "Expiry is separate from actual Earth impacts: GDScript",
+			"passed": true
+		},
+		{
+			"name": "Recording preserves birth time and expiry count: GDScript",
+			"passed": true
+		},
+		{
+			"name": "Old/absorbed tracers disappear and young tracer survives: Native CPU",
+			"passed": true
+		},
+		{
+			"name": "Expiry is separate from actual Earth impacts: Native CPU",
+			"passed": true
+		},
+		{
+			"name": "Recording preserves birth time and expiry count: Native CPU",
+			"passed": true
+		},
+		{
+			"name": "Old/absorbed tracers disappear and young tracer survives: CUDA GPU",
+			"passed": true
+		},
+		{
+			"name": "Expiry is separate from actual Earth impacts: CUDA GPU",
+			"passed": true
+		},
+		{
+			"name": "Recording preserves birth time and expiry count: CUDA GPU",
+			"passed": true
+		},
+		{
+			"name": "Retired particle loses its whole visible trail immediately, even at same saved time",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 10,
+	"scope": "New particle lifetime/absorption display and snapshot behavior only; previous successful physics suites not repeated"
+}

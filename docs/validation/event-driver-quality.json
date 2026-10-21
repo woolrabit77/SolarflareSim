@@ -1,0 +1,31 @@
+{
+  "passed": 6,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "Original OMNI fill at field 2 rejected",
+      "passed": true
+    },
+    {
+      "name": "Original OMNI fill at field 3 rejected",
+      "passed": true
+    },
+    {
+      "name": "Original OMNI fill at field 4 rejected",
+      "passed": true
+    },
+    {
+      "name": "Original OMNI fill at field 6 rejected",
+      "passed": true
+    },
+    {
+      "name": "Original OMNI fill at field 8 rejected",
+      "passed": true
+    },
+    {
+      "name": "Wrong vector shape rejected",
+      "passed": true
+    }
+  ],
+  "scope": "New original-fill and malformed-vector regression only; existing successful source/UTC/event preparation tests not rerun"
+}

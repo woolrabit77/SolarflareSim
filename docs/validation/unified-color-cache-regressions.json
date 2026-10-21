@@ -1,0 +1,19 @@
+{
+	"checks": [
+		{
+			"name": "Changing nanotesla bounds invalidates geometry without six-decimal rounding collisions",
+			"passed": true
+		},
+		{
+			"name": "Stored particle histories use the common GPU field formula and SI palette bounds",
+			"passed": true
+		},
+		{
+			"name": "Trajectory color sampling shares the map's actual field and current satellite position",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 3,
+	"scope": "New small-SI cache key and GPU trajectory color contract only; no repeat of the prior successful ten review checks or nineteen unified checks"
+}

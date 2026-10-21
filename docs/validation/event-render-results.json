@@ -1,0 +1,26 @@
+{
+	"actual_orbit": true,
+	"adapter": "NVIDIA GeForce RTX 4060 Laptop GPU",
+	"captures": [
+		"event-mhd-first.png",
+		"event-mhd-last.png",
+		"event-mhd-comparison.png",
+		"event-comparison-panels.png"
+	],
+	"comparison_pairs": 8,
+	"display_time_utc_s": 1682329680.0,
+	"field_time_utc_s": 1682329680.0,
+	"passed": true,
+	"renderer": "gl_compatibility",
+	"saved_utc_s": [
+		1682329260.0149176,
+		1682329320.029091,
+		1682329380.042537,
+		1682329440.0546875,
+		1682329500.004274,
+		1682329560.013719,
+		1682329620.021747,
+		1682329680.0
+	],
+	"scope": "Native exported new observed-event result, real orbit and paired comparison only; old unified/particle/physics/CUDA suites not rerun"
+}

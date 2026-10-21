@@ -1,0 +1,62 @@
+extends RefCounted
+## CPU and CUDA execute the same Float64 subcycled Boris kernel.
+var kernel: RefCounted
+var constants:=PackedFloat64Array()
+var sources:=PackedFloat64Array()
+var backend_label: String="GDScript Float64"
+
+func _init() -> void:
+	if ClassDB.class_exists("SolarWindKernel"): kernel=ClassDB.instantiate("SolarWindKernel")
+
+func configure(c: Dictionary,shield: bool) -> void:
+	constants=PackedFloat64Array([
+		c.radius_m,c.planet_b_t,c.planet_angle_deg,c.planet_elevation_deg,c.distance_au,c.speed_m_s,c.density_1au_m3,c.temperature_1au_k,c.electron_temperature_1au_k,c.imf_1au_t,c.imf_angle_deg,c.imf_elevation_deg,c.wind_angle_deg,c.ion_mass_kg,c.ion_charge_c,
+		c.sat_moment_am2,c.sat_angle_deg,c.sat_elevation_deg,c.sat_radius_m,c.sat_ampere_turns,c.sat_distance_m,c.sat_y_m,["Fixed axis","L1 region","GEO orbit"].find(c.placement),c.orbit_phase_deg,c.mass_kg,["Dipole","Toroidal","Multipole","Custom"].find(c.geometry),float(c.planet_field_enabled),float(c.satellite_enabled),float(shield),float(c.source_mode=="Solar launch"),
+		float(c.storm_enabled),c.storm_start_s,c.storm_duration_s,c.storm_speed_m_s,c.storm_density_factor,c.storm_b_factor,c.storm_temperature_factor,c.storm_imf_angle_deg,0,0,0,0,c.dt_s,c.gyro_limit_rad,c.max_substeps,c.measurement_x_r,c.measurement_halfheight_r,float(c.species=="Electrons"),0,c.custom_sources.size()
+	])
+	sources=PackedFloat64Array()
+	for source in c.custom_sources: sources.append_array(PackedFloat64Array([source.x_m,source.y_m,source.radius_m,source.moment_am2,source.angle_deg,source.elevation_deg]))
+
+func enabled(c: Dictionary) -> bool:
+	return kernel!=null and c.get("compute_backend","GDScript")!="GDScript"
+
+func advance(c: Dictionary,domain: Dictionary,particles: Array,time: float) -> Array:
+	constants[38]=domain.xmin
+	constants[39]=domain.xmax
+	constants[40]=domain.height
+	constants[41]=time
+	constants[48]=particles.size()
+	var packed:=PackedFloat64Array()
+	packed.resize(particles.size()*24)
+	for i in range(particles.size()):
+		var p: Dictionary=particles[i]
+		var offset: int=i*24
+		for j in range(3):
+			packed[offset+j]=p.p[j]
+			packed[offset+3+j]=p.v[j]
+			packed[offset+6+j]=p.initial_v[j]
+		packed[offset+9]=p.mass
+		packed[offset+10]=p.charge
+		packed[offset+11]=p.weight
+		packed[offset+12]=float(p.kind=="Electrons")
+		packed[offset+13]=float(p.measured)
+		packed[offset+14]=p.id
+	# On this workload the measured native CPU outperforms FP64 CUDA on RTX 4060.
+	# Auto therefore chooses CPU; CUDA remains an explicit, verified option.
+	var mode: int=1 if c.compute_backend=="CUDA GPU" else 0
+	var output: Variant=kernel.call("advance",constants,sources,packed,mode)
+	backend_label=kernel.call("backend")
+	if not output is PackedFloat64Array or output.size()!=packed.size(): return [{"error":"Native kernel rejected the batch; state was rolled back."}]
+	var results: Array=[]
+	for i in range(particles.size()):
+		var offset: int=i*24
+		var error: int=int(output[offset+15])
+		if error!=0:
+			var messages: Array=["","Substep budget exceeded","Numerical step underflow","Nonrelativistic validity limit/non-finite state","CUDA batch failed: "+backend_label]
+			return [{"error":messages[clampi(error,1,4)]+". State was rolled back."}]
+		var p: Dictionary=particles[i].duplicate()
+		p.p=PackedFloat64Array([output[offset],output[offset+1],output[offset+2]])
+		p.v=PackedFloat64Array([output[offset+3],output[offset+4],output[offset+5]])
+		p.measured=bool(output[offset+13])
+		results.append({"particle":p,"alive":bool(output[offset+16]),"hit":bool(output[offset+17]),"number":output[offset+18],"energy":output[offset+19],"count":int(output[offset+20]),"deflection":output[offset+21],"gyro":output[offset+22]})
+	return results

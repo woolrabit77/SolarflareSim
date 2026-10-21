@@ -1,0 +1,6 @@
+{
+  "source_url": "https://services.swpc.noaa.gov/json/goes/primary/magnetometers-7-day.json",
+  "sha256": "4a6f4812ed293f40c307e137363dc2da9bf9735038f6411a034866dc709006a3",
+  "retrieved_at_utc": "2026-10-17T08:14:30.581256+00:00",
+  "bytes": 1830936
+}

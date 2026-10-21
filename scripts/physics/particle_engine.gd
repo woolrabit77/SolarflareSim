@@ -1,0 +1,347 @@
+extends RefCounted
+## 2D space, 3 velocity components; no self-consistent plasma/current solver.
+const EM = preload("res://scripts/physics/em.gd")
+const Fields = preload("res://scripts/physics/fields.gd")
+const Solar = preload("res://scripts/physics/solar_source.gd")
+var config: Dictionary
+var fields: RefCounted
+var shield: bool
+var time_s: float = 0.0
+var particles: Array = []
+var rng := RandomNumberGenerator.new()
+var emission_remainder: float = 0.0
+var next_id: int = 0
+var measured_number: float = 0.0
+var measured_energy_j: float = 0.0
+var measured_tracers: int = 0
+var deflection_sum_deg: float = 0.0
+var impacts: int = 0
+var impact_points: Array = []
+var max_gyro_angle: float = 0.0
+var last_error: String = ""
+var injected_tracers: int = 0
+var expired_tracers: int = 0
+var active_artificial_field: bool = false
+var measurement_epoch_s: float = 0.0
+var accelerator:=preload("res://scripts/physics/native_accelerator.gd").new()
+const LATITUDE_BINS: int=18
+var latitude_number:=PackedFloat64Array()
+var latitude_energy:=PackedFloat64Array()
+var latitude_samples:=PackedInt32Array()
+
+func _init(c: Dictionary, enabled: bool) -> void:
+	config = c.duplicate(true)
+	fields = Fields.new(config)
+	shield = enabled
+	configure_field()
+	measurement_epoch_s = Solar.first_arrival(config, fields.domain().xmin)
+	rng.seed = int(config.seed)
+	reset_latitude()
+	initialize_population()
+
+func reset_latitude() -> void:
+	latitude_number.resize(LATITUDE_BINS)
+	latitude_energy.resize(LATITUDE_BINS)
+	latitude_samples.resize(LATITUDE_BINS)
+	latitude_number.fill(0)
+	latitude_energy.fill(0)
+	latitude_samples.fill(0)
+
+func latitude_rows() -> Array:
+	var elapsed: float=maxf(time_s-measurement_epoch_s,0.0)
+	# Both meridian arcs, each extruded by 1 m. This is not a spherical ring.
+	var area: float=2.0*config.radius_m*PI/LATITUDE_BINS
+	var rows: Array=[]
+	for i in range(LATITUDE_BINS):
+		rows.append({"latitude_deg":-85.0+i*10.0,"samples":latitude_samples[i],"number":latitude_number[i],"energy_j":latitude_energy[i],"particle_flux_m2_s":latitude_number[i]/(area*elapsed) if elapsed>0 else NAN,"energy_flux_w_m2":latitude_energy[i]/(area*elapsed) if elapsed>0 else NAN})
+	return rows
+
+func configure_field() -> void:
+	fields.config = config
+	accelerator.configure(config,shield)
+	active_artificial_field = shield and config.get("satellite_enabled", true) and ((config.geometry in ["Dipole", "Multipole"] and config.sat_moment_am2 != 0.0) or (config.geometry == "Toroidal" and config.sat_ampere_turns != 0.0))
+	if shield and config.get("satellite_enabled", true) and config.geometry == "Custom":
+		for source in config.custom_sources:
+			active_artificial_field = active_artificial_field or source.moment_am2 != 0.0
+
+func start_measurement(epoch: float) -> void:
+	measurement_epoch_s = epoch
+	measured_number = 0.0
+	measured_energy_j = 0.0
+	measured_tracers = 0
+	deflection_sum_deg = 0.0
+	impacts = 0
+	impact_points = []
+	max_gyro_angle = 0.0
+	reset_latitude()
+
+func species_list() -> Array:
+	if config.species == "Both":
+		return ["Protons", "Electrons"]
+	return [config.species]
+
+func sample_particle(x: float, initial: bool, species: String) -> Dictionary:
+	var dom: Dictionary = fields.domain()
+	var w: Dictionary = fields.wind(time_s, x)
+	var mass: float = EM.ME if species == "Electrons" else config.ion_mass_kg
+	var charge: float = -EM.QE if species == "Electrons" else config.ion_charge_c
+	var temp: float = w.electron_temperature if species == "Electrons" else w.temperature
+	var sigma := sqrt(EM.KB * temp / mass)
+	var velocity := EM.vec(w.u[0] + rng.randfn(0.0, sigma), w.u[1] + rng.randfn(0.0, sigma), rng.randfn(0.0, sigma))
+	var y := rng.randf_range(-dom.height, dom.height)
+	var length_x: float = dom.xmax - dom.xmin
+	var weight: float
+	# Per-species quasi-neutral electron density is scaled by ion charge state.
+	var density: float = w.density * (config.ion_charge_c / EM.QE if species == "Electrons" else 1.0)
+	if initial:
+		weight = density * length_x * 2.0 * dom.height / float(config.tracers)
+	else:
+		# Maxwellian velocity proposals, positive crossing flux carried in the weight.
+		var rate: float = float(config.tracers) * config.speed_m_s / length_x
+		weight = density * maxf(velocity[0], 0.0) * 2.0 * dom.height / rate
+	var particle := {"id": next_id, "born_time_s":time_s, "p": EM.vec(x, y), "source_y_m": y, "v": velocity, "initial_v": velocity.duplicate(), "mass": mass, "charge": charge, "weight": weight, "kind": species, "measured": false}
+	next_id += 1
+	return particle
+
+func initialize_population() -> void:
+	if Solar.enabled(config):
+		return
+	var dom: Dictionary = fields.domain()
+	for i in range(int(config.tracers)):
+		var x := rng.randf_range(dom.xmin, dom.xmax)
+		# Draw for every species even if a candidate is inside the planet.
+		for species in species_list():
+			var p := sample_particle(x, true, species)
+			if EM.length(p.p) >= config.radius_m:
+				particles.append(p)
+
+func advance_particle(input: Dictionary, dt: float) -> Dictionary:
+	var p: Dictionary = input.duplicate(true)
+	var remaining := dt
+	var elapsed := 0.0
+	var substeps := 0
+	var event_number := 0.0
+	var event_energy := 0.0
+	var event_deflection := 0.0
+	var event_count := 0
+	var hit := false
+	var angle_max := 0.0
+	var dom: Dictionary = fields.domain()
+	var qm: float = p.charge / p.mass
+	while remaining > dt * 1e-12:
+		if substeps >= int(config.max_substeps):
+			return {"error": "Substep budget exceeded (particle %d, %s). Reduce dt or field strength; state was rolled back." % [p.id, p.kind]}
+		var now := time_s + elapsed
+		var b: PackedFloat64Array = fields.magnetic(p.p, now, shield)
+		var gyro := absf(qm) * EM.length(b)
+		var length_scale := maxf(EM.length(p.p), config.radius_m)
+		if active_artificial_field:
+			var sr: PackedFloat64Array = EM.add(p.p, EM.mul(fields.satellite_position(now), -1.0))
+			length_scale = minf(length_scale, maxf(EM.length(sr), config.sat_radius_m * 0.25))
+			for source in config.custom_sources if config.geometry == "Custom" else []:
+				var rr := EM.add(sr, EM.vec(-source.x_m, -source.y_m))
+				length_scale = minf(length_scale, maxf(EM.length(rr), source.radius_m))
+		var h := minf(remaining, config.gyro_limit_rad / maxf(gyro, 1e-30))
+		h = minf(h, 0.08 * length_scale / maxf(EM.length(p.v), 1.0))
+		# Respect both sides of a moving slab discontinuity in the chosen time step.
+		var midpoint: PackedFloat64Array
+		var wm: Dictionary
+		var bm: PackedFloat64Array
+		for retry in range(12):
+			midpoint = EM.add(p.p, EM.mul(p.v, h * 0.5))
+			midpoint[2] = 0.0
+			wm = fields.wind(now + h * 0.5, midpoint[0])
+			bm = fields.magnetic(midpoint, now + h * 0.5, shield)
+			var midgyro := absf(qm) * EM.length(bm)
+			if midgyro * h <= config.gyro_limit_rad * 1.001:
+				break
+			h = minf(h * 0.5, config.gyro_limit_rad / maxf(midgyro, 1e-30))
+		if h < 1e-16 or not is_finite(h):
+			return {"error": "Numerical step underflow. State was rolled back."}
+		var old_position: PackedFloat64Array = p.p
+		var new_velocity := EM.boris_velocity(p.v, wm.e, bm, qm, h)
+		var new_position := EM.add(midpoint, EM.mul(new_velocity, h * 0.5))
+		new_position[2] = 0.0
+		if not is_finite(EM.length(new_velocity)) or EM.length(new_velocity) > 0.1 * 299792458.0:
+			return {"error": "Nonrelativistic validity limit (v > 0.1 c) or non-finite state. Reduce temperature/field/dt."}
+		angle_max = maxf(angle_max, absf(qm) * EM.length(bm) * h)
+		# Segment-circle intersection prevents particles tunneling through the planet.
+		var dx: float = new_position[0] - old_position[0]
+		var dy: float = new_position[1] - old_position[1]
+		var denom := dx * dx + dy * dy
+		var nearest := clampf(-(old_position[0] * dx + old_position[1] * dy) / maxf(denom, 1e-30), 0.0, 1.0)
+		var minimum_r := sqrt(pow(old_position[0] + nearest * dx, 2.0) + pow(old_position[1] + nearest * dy, 2.0))
+		var hit_fraction := 2.0
+		if minimum_r <= config.radius_m:
+			var qb: float = 2.0 * (old_position[0] * dx + old_position[1] * dy)
+			var qc: float = pow(EM.length(old_position), 2.0) - config.radius_m * config.radius_m
+			hit_fraction = clampf((-qb - sqrt(maxf(qb * qb - 4.0 * denom * qc, 0.0))) / maxf(2.0 * denom, 1e-30), 0.0, 1.0)
+		var plane: float = config.measurement_x_r * config.radius_m
+		if not p.measured and old_position[0] < plane and new_position[0] >= plane and dx > 0.0:
+			var f := (plane - old_position[0]) / dx
+			var crossing_y: float = old_position[1] + f * dy
+			if f <= hit_fraction and absf(crossing_y) <= config.measurement_halfheight_r * config.radius_m:
+				p.measured = true
+				# Flux telemetry refers to ions unless electron-only mode is selected.
+				if p.kind == "Protons" or config.species == "Electrons":
+					event_number += p.weight
+					event_energy += p.weight * 0.5 * p.mass * EM.dot(new_velocity, new_velocity)
+					event_deflection = rad_to_deg(acos(clampf(EM.dot(p.initial_v, new_velocity) / maxf(EM.length(p.initial_v) * EM.length(new_velocity), 1e-30), -1.0, 1.0)))
+					event_count += 1
+		p.p = new_position
+		p.v = new_velocity
+		if hit_fraction <= 1.0:
+			p.p = EM.vec(old_position[0] + hit_fraction * dx, old_position[1] + hit_fraction * dy)
+			hit = true
+			break
+		remaining -= h
+		elapsed += h
+		substeps += 1
+		if new_position[0] < dom.xmin or new_position[0] > dom.xmax or absf(new_position[1]) > dom.height:
+			break
+	var outside: bool = p.p[0] < dom.xmin or p.p[0] > dom.xmax or absf(p.p[1]) > dom.height
+	return {"particle": p, "alive": not hit and not outside, "hit": hit, "number": event_number, "energy": event_energy, "count": event_count, "deflection": event_deflection, "gyro": angle_max}
+
+func residence_limit_s() -> float:
+	# Numerical residence cutoff, not a physical loss mechanism or an Earth impact.
+	var dom: Dictionary=fields.domain()
+	return 3.0*(dom.xmax-dom.xmin)/config.speed_m_s
+
+func step() -> bool:
+	last_error = ""
+	var previous_backend: String=accelerator.backend_label
+	var saved_rng := rng.state
+	var saved_id := next_id
+	var dom: Dictionary = fields.domain()
+	var rate: float = float(config.tracers) * config.speed_m_s / (dom.xmax - dom.xmin)
+	if not fields.wind(time_s, dom.xmin).present:
+		rate = 0.0
+	var remainder: float = emission_remainder + rate * config.dt_s
+	var candidates: Array=[]
+	var expired: int=0
+	var lifetime: float=residence_limit_s()
+	for p in particles:
+		if time_s-p.get("born_time_s",time_s)>=lifetime:
+			expired+=1
+		else:
+			var candidate: Dictionary=p.duplicate()
+			candidate.born_time_s=p.get("born_time_s",time_s)
+			candidates.append(candidate)
+	var emitted := 0
+	if floorf(remainder) * species_list().size() + candidates.size() > 10000:
+		last_error = "Population budget exceeded. Reduce dt/tracers or increase domain length; state was rolled back."
+		return false
+	while remainder >= 1.0:
+		for species in species_list():
+			var p := sample_particle(dom.xmin, false, species)
+			if p.weight > 0.0:
+				candidates.append(p)
+				emitted += 1
+		remainder -= 1.0
+	if candidates.size() > 10000:
+		last_error = "Population budget exceeded. Reset with fewer tracers; state was rolled back."
+		rng.state = saved_rng
+		next_id = saved_id
+		return false
+	var results: Array = []
+	if accelerator.enabled(config):
+		results=accelerator.advance(config,dom,candidates,time_s)
+	else:
+		for p in candidates: results.append(advance_particle(p,config.dt_s))
+	for result in results:
+		if result.has("error"):
+			last_error = result.error
+			accelerator.backend_label=previous_backend
+			rng.state = saved_rng
+			next_id = saved_id
+			return false
+	particles = []
+	impact_points = impact_points.duplicate()
+	latitude_number=latitude_number.duplicate()
+	latitude_energy=latitude_energy.duplicate()
+	latitude_samples=latitude_samples.duplicate()
+	for result in results:
+		if result.alive:
+			particles.append(result.particle)
+		if result.hit:
+			impacts += 1
+			var p: Dictionary=result.particle
+			if p.kind=="Protons" or config.species=="Electrons":
+				var latitude: float=rad_to_deg(atan2(p.p[1],absf(p.p[0])))
+				var bin_index: int=clampi(int(floor((latitude+90.0)/10.0)),0,LATITUDE_BINS-1)
+				latitude_number[bin_index]+=p.weight
+				latitude_energy[bin_index]+=p.weight*0.5*p.mass*EM.dot(p.v,p.v)
+				latitude_samples[bin_index]+=1
+			impact_points.append([result.particle.p[0], result.particle.p[1]])
+			if impact_points.size() > 256:
+				impact_points.pop_front()
+		measured_number += result.number
+		measured_energy_j += result.energy
+		measured_tracers += result.count
+		deflection_sum_deg += result.deflection
+		max_gyro_angle = maxf(max_gyro_angle, result.gyro)
+	emission_remainder = remainder
+	expired_tracers+=expired
+	injected_tracers += emitted
+	time_s += config.dt_s
+	return true
+
+func telemetry() -> Dictionary:
+	var w: Dictionary = fields.wind(time_s)
+	var estimate: Dictionary = fields.estimates(time_s)
+	var area: float = 2.0 * config.measurement_halfheight_r * config.radius_m # times 1 m extrusion depth
+	var arrival := Solar.first_arrival(config, fields.domain().xmin)
+	var measurement_time := maxf(time_s - measurement_epoch_s, 0.0)
+	return {"time_s": time_s, "measurement_elapsed_s": measurement_time, "solar_arrival_s": arrival, "dt_s": config.dt_s, "active_tracers": particles.size(), "crossing_tracers": measured_tracers, "number_crossed": measured_number, "energy_crossed_j": measured_energy_j, "particle_flux_m2_s": measured_number / (area * measurement_time) if measurement_time > 0.0 else NAN, "energy_flux_w_m2": measured_energy_j / (area * measurement_time) if measurement_time > 0.0 else NAN, "deflection_deg": deflection_sum_deg / measured_tracers if measured_tracers > 0 else NAN, "impacts": impacts, "density_m3": w.density, "speed_m_s": w.speed, "temperature_k": w.temperature, "dynamic_pressure_pa": w.dynamic_pressure, "thermal_pressure_pa": w.thermal_pressure, "magnetopause_m": estimate.magnetopause_m, "bow_shock_m": estimate.bow_shock_m, "max_gyro_angle_rad": max_gyro_angle}
+
+func snapshot() -> Dictionary:
+	var ps: Array = []
+	for p in particles:
+		var item: Dictionary = p.duplicate()
+		item.p = Array(p.p)
+		item.v = Array(p.v)
+		item.initial_v = Array(p.initial_v)
+		ps.append(item)
+	return {"compute_backend_actual": accelerator.backend_label, "time_s": time_s, "measurement_epoch_s": measurement_epoch_s, "rng_state": str(rng.state), "emission_remainder": emission_remainder, "next_id": next_id, "number": measured_number, "energy_j": measured_energy_j, "crossings": measured_tracers, "deflection_sum": deflection_sum_deg, "impacts": impacts, "impact_points": impact_points.duplicate(true), "max_gyro": max_gyro_angle, "injected": injected_tracers, "expired_tracers":expired_tracers, "latitude_number": Array(latitude_number), "latitude_energy": Array(latitude_energy), "latitude_samples": Array(latitude_samples), "particles": ps}
+
+func checkpoint() -> Dictionary:
+	# Step commits replace arrays; previous Float64 particle arrays can be shared
+	# until both branches succeed, avoiding serialization on every numerical tick.
+	return {"accelerator_backend": accelerator.backend_label, "particles": particles, "impact_points": impact_points, "time_s": time_s, "rng_state": rng.state, "emission_remainder": emission_remainder, "next_id": next_id, "measured_number": measured_number, "measured_energy_j": measured_energy_j, "measured_tracers": measured_tracers, "deflection_sum_deg": deflection_sum_deg, "impacts": impacts, "max_gyro_angle": max_gyro_angle, "injected_tracers": injected_tracers, "expired_tracers":expired_tracers, "latitude_number": latitude_number, "latitude_energy": latitude_energy, "latitude_samples": latitude_samples}
+
+func restore_checkpoint(state: Dictionary) -> void:
+	for key in state:
+		if key=="accelerator_backend":accelerator.backend_label=state[key]
+		elif key != "rng_state":
+			set(key, state[key])
+	rng.state = state.rng_state
+
+func restore(s: Dictionary) -> void:
+	time_s = s.time_s
+	measurement_epoch_s = s.get("measurement_epoch_s", Solar.first_arrival(config, fields.domain().xmin))
+	rng.state = int(s.rng_state)
+	emission_remainder = s.emission_remainder
+	next_id = int(s.next_id)
+	measured_number = s.number
+	measured_energy_j = s.energy_j
+	measured_tracers = int(s.crossings)
+	deflection_sum_deg = s.deflection_sum
+	impacts = int(s.impacts)
+	impact_points = s.impact_points.duplicate(true)
+	max_gyro_angle = s.max_gyro
+	accelerator.backend_label=s.get("compute_backend_actual","GDScript Float64")
+	injected_tracers = int(s.injected)
+	expired_tracers = int(s.get("expired_tracers",0))
+	reset_latitude()
+	if s.has("latitude_number"):
+		latitude_number=PackedFloat64Array(s.latitude_number)
+		latitude_energy=PackedFloat64Array(s.latitude_energy)
+		latitude_samples=PackedInt32Array(s.latitude_samples)
+	particles.clear()
+	for item in s.particles:
+		var p: Dictionary = item.duplicate(true)
+		p.p = PackedFloat64Array(item.p)
+		p.v = PackedFloat64Array(item.v)
+		p.initial_v = PackedFloat64Array(item.initial_v)
+		p.born_time_s=item.get("born_time_s",time_s)
+		particles.append(p)

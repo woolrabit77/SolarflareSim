@@ -1,0 +1,139 @@
+{
+	"checks": [
+		{
+			"name": "Satellite-only condition removes planetary field but keeps independent source",
+			"passed": true
+		},
+		{
+			"name": "Satellite-only ON/OFF isolates the artificial field",
+			"passed": true
+		},
+		{
+			"name": "Physical satellite switch removes source rather than changing display branch",
+			"passed": true
+		},
+		{
+			"name": "Planet field can be restored independently",
+			"passed": true
+		},
+		{
+			"name": "Older saved configurations preserve both original field sources",
+			"passed": true
+		},
+		{
+			"name": "Pressure-balance guide visibly contracts with increased wind pressure",
+			"passed": true
+		},
+		{
+			"name": "Live satellite edit preserves current clock and integration step",
+			"passed": true
+		},
+		{
+			"name": "Live edit keeps existing particle positions, velocities, weights and RNG",
+			"passed": true
+		},
+		{
+			"name": "Live field changes reach both engines before next integration",
+			"passed": true
+		},
+		{
+			"name": "Live satellite movement retains fixed injection and measurement domain",
+			"passed": true
+		},
+		{
+			"name": "Live conditions start an explicitly recorded new measurement window",
+			"passed": true
+		},
+		{
+			"name": "Out-of-domain live movement is rejected atomically",
+			"passed": true
+		},
+		{
+			"name": "Live satellite interface cannot silently change solar wind",
+			"passed": true
+		},
+		{
+			"name": "New measurement time excludes all previous satellite conditions",
+			"passed": true
+		},
+		{
+			"name": "Recording captures live change at its exact timestamp without fake physical step",
+			"passed": true
+		},
+		{
+			"name": "Recording with evolving field configuration validates and loads",
+			"passed": true
+		},
+		{
+			"name": "Replay restores exact historical configuration, domain and measurement epoch",
+			"passed": true
+		},
+		{
+			"name": "Numerical continuation after live-state replay stays deterministic",
+			"passed": true
+		},
+		{
+			"name": "Export preserves initial/final conditions and separate live-change events",
+			"passed": true
+		},
+		{
+			"name": "Optimized transaction checkpoint restores full state without Float64 serialization",
+			"passed": true
+		},
+		{
+			"name": "ON branch failure rolls back already completed OFF branch exactly",
+			"passed": true
+		},
+		{
+			"name": "Render optimization leaves exact field-free SI displacement unchanged",
+			"passed": true
+		},
+		{
+			"name": "Sun and local trajectories share one continuous canvas from launch",
+			"passed": true
+		},
+		{
+			"name": "Closed popups free the full observation width",
+			"passed": true
+		},
+		{
+			"name": "Settings open as a separate closable popup",
+			"passed": true
+		},
+		{
+			"name": "nPa strength input produces independently known density while retaining km/s speed",
+			"passed": true
+		},
+		{
+			"name": "Playback locks staged buttons while keeping the observation camera usable",
+			"passed": true
+		},
+		{
+			"name": "Mouse wheel zooms the observation camera during playback without touching numerical state",
+			"passed": true
+		},
+		{
+			"name": "Bottom satellite control changes live field without pausing or resetting",
+			"passed": true
+		},
+		{
+			"name": "Pause restores popup and camera controls",
+			"passed": true
+		},
+		{
+			"name": "Changing field units preserves actual Tesla limits",
+			"passed": true
+		},
+		{
+			"name": "Weak and strong magnetic fields have visibly separated fixed colors",
+			"passed": true
+		},
+		{
+			"name": "Native settings apply a physical satellite-only experiment",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 33,
+	"scope": "new continuous view, live-field conditions, optimized transaction and unit controls; prior successful suites not repeated"
+}

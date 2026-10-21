@@ -1,0 +1,11 @@
+[configuration]
+entry_symbol = "solar_wind_init"
+compatibility_minimum = "4.4"
+reloadable = false
+
+[libraries]
+windows.debug.x86_64 = "res://native/bin/solar_wind.dll"
+windows.release.x86_64 = "res://native/bin/solar_wind.dll"
+
+[dependencies]
+windows.x86_64 = {"res://native/bin/nvrtc64_120_0.dll": "", "res://native/bin/nvrtc-builtins64_129.dll": ""}

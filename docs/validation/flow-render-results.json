@@ -1,0 +1,15 @@
+{
+	"adapter": "NVIDIA GeForce RTX 4060 Laptop GPU",
+	"detailed_60_frames_fps": 60.00426030248148,
+	"detailed_lines": 378,
+	"lines": 32,
+	"mesh_builds": 1,
+	"paced_120_frames_fps": 60.82626396976529,
+	"passed": true,
+	"physics_batches": 0,
+	"precise_particles_enabled": false,
+	"quiet_barrier_r": 8.14014548221792,
+	"renderer": "gl_compatibility",
+	"scope": "native 120-frame overview and 60-frame detailed flow capture; pressure guide only, no MHD or measured shielding; not a general benchmark",
+	"storm_barrier_r": 4.9381846075284095
+}

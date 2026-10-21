@@ -1,0 +1,19 @@
+{
+	"checks": [
+		{
+			"name": "Pause starts independent replacement geometry through the actual view cache after a pending density change",
+			"passed": true
+		},
+		{
+			"name": "The discarded pre-pause numerical state and its geometry do not publish late",
+			"passed": true
+		},
+		{
+			"name": "Same-epoch integrated geometry invalidates the view cache and becomes visible",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 3,
+	"scope": "New review-found pause and same-epoch view-cache transitions only; prior successful 5/8 playback/display checks not repeated"
+}

@@ -1,0 +1,26 @@
+{
+  "source_pins": {
+    "BATSRUS": "18794b493c1a39654fe7c7c7a068b5340b17be0a",
+    "share": "31b0f9beea135274b4efd76a349db3159bf8dd3f",
+    "util": "b7a24a6cc31a4f860f48da0d85c9485967c1aa6a",
+    "srcBATL": "389779b1f1afd9414fea0dbbe6b5e47751e0db34"
+  },
+  "toolchain": "w64devkit x64 2.10.1",
+  "toolchain_archive_sha256": "add1edf984ce4d473cfeb7c52e0ab38db73a855bba6c7f564d5e16648eb2896a",
+  "mode": "3D Mhd / Default / NOMPI / OpenMP / double / 10,10,10 / ng=2",
+  "physics_adaptations": "None. Runtime ModOptimizeParam restored, not input-specialized.",
+  "os_adapters": [
+    "MinGW OS recognition",
+    "_mkdir signature",
+    "ASCII make path",
+    "serial compiler/link settings",
+    "_USE_MATH_DEFINES",
+    "missing single-rank MPI_SCATTER copy and fail-fast unsupported MPI_FILE_CLOSE"
+  ],
+  "sha256": {
+    "BATSRUS.exe": "59bd26f6a909bfcc444fcf74639a2456676ca60cedb7d8646881f1c531a29e09",
+    "PostIDL.exe": "2e4f6ec1ac26cfc40ff5a77dd47f258785ab29b79ac24235dbf0b2df7f0e218a",
+    "mhd_launcher.exe": "04ce12d943c341a5ef3e5ff5be026cd979ca74c8a12bd46764dde8469cc056c2"
+  },
+  "source_url": "https://github.com/SWMFsoftware/BATSRUS/tree/18794b493c1a39654fe7c7c7a068b5340b17be0a"
+}

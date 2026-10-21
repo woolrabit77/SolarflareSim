@@ -1,0 +1,11 @@
+{
+	"field": "total B nT",
+	"field_time_s": 1200.0,
+	"passed": true,
+	"range": [
+		0.0,
+		100.0
+	],
+	"scope": "New completed direct-3D physical evolution at the same 0-100 nT scale; not a repeat of paired-event UI captures",
+	"source_sha256": "3bad809e9f06076315c6501674b48a4dea9515dc52ddc522119ae131521b1f67"
+}

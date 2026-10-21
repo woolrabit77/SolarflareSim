@@ -1,0 +1,15 @@
+{
+	"checks": [
+		{
+			"name": "New native failed notification clears old comparison/export state",
+			"passed": true
+		},
+		{
+			"name": "New native cancelled notification clears old comparison/export state",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 2,
+	"scope": "New native failure and cancellation signal regressions only; no solver launched and no earlier passing scope rerun"
+}

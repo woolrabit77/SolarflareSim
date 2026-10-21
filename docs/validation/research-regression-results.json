@@ -1,0 +1,35 @@
+{
+	"checks": [
+		{
+			"name": "Malformed internal radius rejected before render",
+			"passed": true
+		},
+		{
+			"name": "Held MHD snapshot reports its actual saved field time",
+			"passed": true
+		},
+		{
+			"name": "Outside slice is missing instead of clamped",
+			"passed": true
+		},
+		{
+			"name": "Completed geometry publishes with its own time during faster playback",
+			"passed": true
+		},
+		{
+			"name": "Repeated real plus-button signals use active research camera",
+			"passed": true
+		},
+		{
+			"name": "One step moves observer to next track point without advancing steady field",
+			"passed": true
+		},
+		{
+			"name": "Switch to observations clears previous MHD observer curve",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 7,
+	"scope": "review-discovered scientific display and metadata regressions only; previous successful suites not rerun"
+}

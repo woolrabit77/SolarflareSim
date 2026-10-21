@@ -1,0 +1,11 @@
+{
+	"cancel_button_completed": true,
+	"captures": [
+		"coupled-comparison.png",
+		"coupled-comparison-narrow.png"
+	],
+	"compute_button_started": true,
+	"renderer": "gl_compatibility",
+	"same_event_geometry_ms": 723.969,
+	"scope": "New native same-event comparison screen and real compute/cancel buttons; previous popup/keyboard/physics suites not repeated"
+}

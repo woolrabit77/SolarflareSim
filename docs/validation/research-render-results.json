@@ -1,0 +1,8 @@
+{
+	"magnetic_lines": 32,
+	"mhd_geometry_ms": 187.237,
+	"passed": true,
+	"scope": "actual packaged OMNI event and author-deposited steady 3D MHD display; no event-matched observational validation",
+	"source_sha256": "dc608f9fe27ea3ad72f86f71077ee79a1209d14376bd52efcb7dd6a80e25a746",
+	"velocity_lines": 24
+}

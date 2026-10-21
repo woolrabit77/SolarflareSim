@@ -1,0 +1,27 @@
+{
+	"adapter": "NVIDIA GeForce RTX 4060 Laptop GPU",
+	"exported_gpu_probe_backend": "CUDA GPU Float64",
+	"main_backend": "Native CPU Float64",
+	"main_fixture": {
+		"dt_s": 0.05,
+		"local_elapsed_s": 360,
+		"tracers": 96
+	},
+	"measurement_fixture": {
+		"dt_s": 0.05,
+		"elapsed_s": 200,
+		"planet_field_enabled": false,
+		"source_mode": "Local boundary",
+		"surface_samples": {
+			"off": 10,
+			"on": 6
+		},
+		"tracers": 512
+	},
+	"paced_120_frames_fps": 52.90093286386694,
+	"passed": true,
+	"physics_job_ms": 6.913,
+	"publish_ms": 0.368,
+	"renderer": "gl_compatibility",
+	"scope": "one native precise-view capture plus actual exported CUDA step and actual 2D impact chart; no observational/MHD/convergence claim"
+}

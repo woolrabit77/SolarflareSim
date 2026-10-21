@@ -1,0 +1,23 @@
+{
+	"checks": [
+		{
+			"name": "Same-event action opens actual MMS1 orbit with explicit observer identity",
+			"passed": true
+		},
+		{
+			"name": "Orbit endpoints equal original colocated comparison positions without extrapolation",
+			"passed": true
+		},
+		{
+			"name": "Derived display current is omitted from exported source-field observations",
+			"passed": true
+		},
+		{
+			"name": "Selected-index SHA scope is displayed explicitly after review fix",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 4,
+	"scope": "New actual MMS orbit linkage and identified provenance/derived-current export fixes only. Prior successful comparison statistics and UI suites not repeated."
+}

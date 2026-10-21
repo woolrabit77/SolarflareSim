@@ -1,0 +1,19 @@
+{
+	"checks": [
+		{
+			"name": "Numerical initialization is not physical elapsed time",
+			"passed": true
+		},
+		{
+			"name": "Scientific-notation physical clock and boundary pulse format for users",
+			"passed": true
+		},
+		{
+			"name": "Latest progress line wins over prior steady iterations",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 3,
+	"scope": "New human-readable progress clock only; prior successful process/physics suites not repeated"
+}

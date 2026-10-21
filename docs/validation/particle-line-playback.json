@@ -1,0 +1,29 @@
+{
+	"checks": [
+		{
+			"name": "Particle B geometry is visible before playback",
+			"passed": true
+		},
+		{
+			"name": "Actual numerical batches continue while line density changes",
+			"passed": true
+		},
+		{
+			"name": "B lines remain visible during advancing playback after changing line count",
+			"passed": true
+		},
+		{
+			"name": "Visible dynamic B lines share the exact published particle/map epoch",
+			"passed": true
+		},
+		{
+			"name": "The requested density completes and remains visible after pause",
+			"passed": true
+		}
+	],
+	"exact_epoch_batches": 8,
+	"failed": 0,
+	"passed": 5,
+	"scope": "Only reported density change during moving-satellite particle playback; old physics/CUDA/unified suites not rerun",
+	"visible_advancing_batches": 8
+}

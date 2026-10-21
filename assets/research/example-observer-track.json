@@ -1,0 +1,24 @@
+{
+  "coordinate": "LOCAL_SUN_MINUS_X_NORTH_PLUS_Y",
+  "units": "SI",
+  "time_basis": "steady_state",
+  "description": "가상 관측기 예제. 실제 우주선 궤도가 아님. 정상장 고정, 관측기만 이동.",
+  "rows": [
+    {
+      "time_s": 0.0,
+      "position_m": [
+        -89194000.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "time_s": 300.0,
+      "position_m": [
+        -31855000.0,
+        12742000.0,
+        6371000.0
+      ]
+    }
+  ]
+}

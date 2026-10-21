@@ -1,0 +1,31 @@
+{
+	"checks": [
+		{
+			"name": "Default requested playback rate is 100x in visual and precise controls",
+			"passed": true
+		},
+		{
+			"name": "Maximum 7 days per second reaches the solver and transit rates",
+			"passed": true
+		},
+		{
+			"name": "Rate slider reaches 7 days/s and displays understandable units",
+			"passed": true
+		},
+		{
+			"name": "Solar-release start is still in source transit",
+			"passed": true
+		},
+		{
+			"name": "Jump across source transit regenerates geometry for arrived IMF",
+			"passed": true
+		},
+		{
+			"name": "Continue from recorded frame synchronizes the display clock",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 6,
+	"scope": "2026-10-21 trimmed: rate limits, transit-jump geometry and replay continuation after GPU wind-line retirement"
+}

@@ -1,0 +1,84 @@
+{
+	"checks": [
+		{
+			"name": "Presentation cap is 15 fps, not a changed integration step",
+			"passed": true
+		},
+		{
+			"name": "Hiding paths preserves the calculator and the exact numerical state",
+			"passed": true
+		},
+		{
+			"name": "Prescribed-field particles cannot claim an unsupported plasma velocity field",
+			"passed": true
+		},
+		{
+			"name": "Both display adapters occupy one shared result canvas",
+			"passed": true
+		},
+		{
+			"name": "Changing units preserves the physical color range",
+			"passed": true
+		},
+		{
+			"name": "Transient source fixture accepted for new common result contract",
+			"passed": true
+		},
+		{
+			"name": "Vector-only lookup preserves original interpolation while skipping unused quantities",
+			"passed": true
+		},
+		{
+			"name": "MHD material path follows actual time-varying U and saved-time transitions",
+			"passed": true
+		},
+		{
+			"name": "A steady snapshot never invents a material trajectory",
+			"passed": true
+		},
+		{
+			"name": "Readout uses the published field time when playback requests a later frame",
+			"passed": true
+		},
+		{
+			"name": "Graph and on-canvas probe use the same point, time and sampling method",
+			"passed": true
+		},
+		{
+			"name": "Both display adapters receive one SI-backed color range",
+			"passed": true
+		},
+		{
+			"name": "MHD map and shared physical palette use the same color transform",
+			"passed": true
+		},
+		{
+			"name": "Common checkboxes independently control map, field lines, velocity lines and graph",
+			"passed": true
+		},
+		{
+			"name": "A canvas-selected physical point is shared with observer tools",
+			"passed": true
+		},
+		{
+			"name": "Observation input keeps source identity and disables unsupported spatial layers",
+			"passed": true
+		},
+		{
+			"name": "Returning to particles preserves its numerical result and the shared color criterion",
+			"passed": true
+		},
+		{
+			"name": "Calculator dispatch is limited to 15 batches per second even with 1000 caller ticks",
+			"passed": true
+		},
+		{
+			"name": "Disabled calculation dispatches no new work",
+			"passed": true
+		}
+	],
+	"dispatches_per_simulated_wall_second": 14,
+	"failed": 0,
+	"passed": 19,
+	"scope": "New unified result/UI/palette/published-clock/material-path contract and 15 Hz dispatch cap; prior successful suites and production MHD solver not rerun"
+}

@@ -1,0 +1,63 @@
+{
+	"checks": [
+		{
+			"name": "Space starts playback while settings remain open",
+			"passed": true
+		},
+		{
+			"name": "Space pauses without closing settings",
+			"passed": true
+		},
+		{
+			"name": "Focused settings Window routes playback shortcut",
+			"passed": true
+		},
+		{
+			"name": "Pinned popup button pauses playback",
+			"passed": true
+		},
+		{
+			"name": "Pinned popup button resumes with panel open",
+			"passed": true
+		},
+		{
+			"name": "Live satellite controls remain available during playback",
+			"passed": true
+		},
+		{
+			"name": "Initial wind conditions stay locked during playback",
+			"passed": true
+		},
+		{
+			"name": "Typing in a focused numeric field does not start playback",
+			"passed": true
+		},
+		{
+			"name": "Apply/reset is visible for staged satellite settings",
+			"passed": true
+		},
+		{
+			"name": "Playback header stays above scrolling settings",
+			"passed": true
+		},
+		{
+			"name": "Right popup leaves scene and bottom transport clear at 1100x700",
+			"passed": true
+		},
+		{
+			"name": "Right popup leaves scene and bottom transport clear at 1920x1080",
+			"passed": true
+		},
+		{
+			"name": "Pinned playback also controls actual observation replay",
+			"passed": true
+		},
+		{
+			"name": "Popup shortcut pauses research replay",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 14,
+	"scope": "Changed settings playback and layout only; old successful suites not rerun"
+}

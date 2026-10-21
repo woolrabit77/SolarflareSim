@@ -1,0 +1,27 @@
+{
+	"checks": [
+		{
+			"name": "Particle switch off holds numerical time, positions, velocities and source transit",
+			"passed": true
+		},
+		{
+			"name": "Single-step cannot integrate while particles are disabled",
+			"passed": true
+		},
+		{
+			"name": "Automatic experiments cannot bypass the disabled particle computation",
+			"passed": true
+		},
+		{
+			"name": "Field and satellite edits still apply while particle motion is held",
+			"passed": true
+		},
+		{
+			"name": "Re-enabling particles resumes saved state with a single synchronized switch",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 5,
+	"scope": "latest user-requested particle-computation gate only; prior successful checks not repeated"
+}

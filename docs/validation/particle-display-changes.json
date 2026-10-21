@@ -1,0 +1,39 @@
+{
+	"checks": [
+		{
+			"name": "Enabling coupled B geometry leaves exact numerical state, RNG and measurements unchanged",
+			"passed": true
+		},
+		{
+			"name": "Hidden B lines request no extra geometry work",
+			"passed": true
+		},
+		{
+			"name": "An unchanged static B shape is reused without retracing",
+			"passed": true
+		},
+		{
+			"name": "Local storm trailing edge remains dynamic while crossing the domain",
+			"passed": true
+		},
+		{
+			"name": "A front beyond the particle box still updates B lines within their extended trace range",
+			"passed": true
+		},
+		{
+			"name": "Old samples are dropped; all retained recent points stay consecutive without decimation chords",
+			"passed": true
+		},
+		{
+			"name": "Only recorded local path segments are drawn, with no synthetic Sun-to-inlet connector",
+			"passed": true
+		},
+		{
+			"name": "An expired history disappears instead of bridging the time gap with a line",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 8,
+	"scope": "New coupled field geometry state independence/cache/gating and requested old path removal only; previous successful playback/physics/CUDA/MHD suites not repeated"
+}

@@ -1,0 +1,47 @@
+{
+	"checks": [
+		{
+			"name": "Actual MMS1/GAMERA same-event asset loads with provenance",
+			"passed": true
+		},
+		{
+			"name": "Twenty original-cell B pairs accepted; flagged FPI speed remains absent",
+			"passed": true
+		},
+		{
+			"name": "Independent original first MMS GSM vector maps to local (-X,Z,Y)",
+			"passed": true
+		},
+		{
+			"name": "Actual fractional MJD time preserved, not an invented 10:00 frame",
+			"passed": true
+		},
+		{
+			"name": "Three same-event 3D frames preserve source radius and SI contract",
+			"passed": true
+		},
+		{
+			"name": "Derived display current is explicitly marked instead of native J",
+			"passed": true
+		},
+		{
+			"name": "PostIDL axes come from declared bins, never repeated/averaged row coordinates",
+			"passed": true
+		},
+		{
+			"name": "3D vectors and dimensional n/U/P/B/J rotate with proper signs",
+			"passed": true
+		},
+		{
+			"name": "Right popup exposes real comparison and direct MHD compute controls",
+			"passed": true
+		},
+		{
+			"name": "Comparison stays usable in research playback; unverified native current is disabled",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 10,
+	"scope": "New modern event assets, actual-UTC comparison/UI and PostIDL conversion contract only; not a rerun of prior suites or a solver accuracy certification"
+}

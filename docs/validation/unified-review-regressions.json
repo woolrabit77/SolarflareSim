@@ -1,0 +1,47 @@
+{
+	"checks": [
+		{
+			"name": "MHD worker receives invariant SI bounds when nT changes to microtesla",
+			"passed": true
+		},
+		{
+			"name": "MHD map color uses SI values with the common palette after a unit switch",
+			"passed": true
+		},
+		{
+			"name": "MHD streamline colors carry the same SI magnetic magnitude as the map",
+			"passed": true
+		},
+		{
+			"name": "Earth MHD owns its body renderer independently of an inactive Mars experiment",
+			"passed": true
+		},
+		{
+			"name": "Unknown imported body is rendered neutrally instead of borrowing another model's planet",
+			"passed": true
+		},
+		{
+			"name": "Plot preserves values beyond the map color range rather than flattening them at its ceiling",
+			"passed": true
+		},
+		{
+			"name": "All hidden spatial layers request zero field samples",
+			"passed": true
+		},
+		{
+			"name": "Late GEO field-line geometry is hidden instead of being relabeled with the current time",
+			"passed": true
+		},
+		{
+			"name": "Paused dynamic field lines publish at the exact same epoch as the map and probe",
+			"passed": true
+		},
+		{
+			"name": "Hidden particle trajectories still record each published position without inventing a reappearance chord",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 10,
+	"scope": "Only newly discovered SI-unit, hidden-history, stale-epoch, body-source, graph-clipping and hidden-work regressions; no previous successful suite or physical solver rerun"
+}

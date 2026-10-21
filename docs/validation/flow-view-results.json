@@ -1,0 +1,51 @@
+{
+	"checks": [
+		{
+			"name": "Display uses the solver clock; no separate visual clock",
+			"passed": true
+		},
+		{
+			"name": "Bottom zoom works during playback",
+			"passed": true
+		},
+		{
+			"name": "Satellite focus also supports zoom out",
+			"passed": true
+		},
+		{
+			"name": "Log moment slider applies SI moment immediately",
+			"passed": true
+		},
+		{
+			"name": "Scientific coefficient preserves the selected exponent",
+			"passed": true
+		},
+		{
+			"name": "Zero dipole moment remains available",
+			"passed": true
+		},
+		{
+			"name": "Ordinary wind and finite CME settings share the same tab",
+			"passed": true
+		},
+		{
+			"name": "Duration info explains finite CME duration versus continuous quiet supply",
+			"passed": true
+		},
+		{
+			"name": "Info icon opens a native explanatory popup",
+			"passed": true
+		},
+		{
+			"name": "Single-step holds numerical state while particle calculation is off",
+			"passed": true
+		},
+		{
+			"name": "Particle-off mode cannot record fake particle frames",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 11,
+	"scope": "2026-10-21 trimmed: remaining zoom/moment/settings-tab/particle-off controls after GPU wind-line view retirement"
+}

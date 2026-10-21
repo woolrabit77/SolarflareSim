@@ -1,0 +1,39 @@
+{
+	"checks": [
+		{
+			"name": "Complete original physical-time output converts with official units, headers and proper rotation",
+			"passed": true
+		},
+		{
+			"name": "Steady iterations excluded; actual saved physical times reach 20 minutes",
+			"passed": true
+		},
+		{
+			"name": "Pressure-pulse density and Sun-to-Earth velocity survive SI/local display conversion",
+			"passed": true
+		},
+		{
+			"name": "Packaged time series is the completed validated computation, not generated display deformation",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 4,
+	"radius_m": 6378000.0,
+	"saved_frames": 11,
+	"scope": "New complete BATS-R-US physical-time output conversion and actual pressure boundary. No repeat of prior numerical/UI suites; not observed-accuracy or grid-convergence certification",
+	"source_sha256": "3bad809e9f06076315c6501674b48a4dea9515dc52ddc522119ae131521b1f67",
+	"times_s": [
+		0.0,
+		120.12323202,
+		240.06306705,
+		360.00648694,
+		480.13457437,
+		600.07975104,
+		720.02195265,
+		840.14545608,
+		960.08518657,
+		1080.0212976,
+		1200.0
+	]
+}
