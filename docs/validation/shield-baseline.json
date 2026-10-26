@@ -1,0 +1,58 @@
+{
+	"rows": [
+		{
+			"backend": "Native CPU Float64",
+			"domain_halfheight_r": 14.59781060125805,
+			"eta_energy_pct": 100.0,
+			"eta_particle_pct": 100.0,
+			"measure_s": 3100.0883780205004,
+			"off_crossings": 54,
+			"off_energy_j": 2400302.834788829,
+			"off_impacts": 54,
+			"off_number": 3.178632119315856e+22,
+			"on_crossings": 0,
+			"on_energy_j": 0.0,
+			"on_impacts": 0,
+			"on_number": 0.0,
+			"overflow_retired": 76,
+			"particle_steps": 1399236,
+			"planet_field_enabled": false,
+			"timing": {
+				"expected_off_crossings": 59.99999999999999,
+				"measure_s": 3100.0883780205004,
+				"particle_steps": 1670400.0,
+				"steps": 6960,
+				"warm_s": 379.7116
+			},
+			"wall_s": 29.922732,
+			"warm_s": 379.7116
+		},
+		{
+			"backend": "Native CPU Float64",
+			"domain_halfheight_r": 14.59781060125805,
+			"eta_energy_pct": null,
+			"eta_particle_pct": null,
+			"measure_s": 3100.0883780205004,
+			"off_crossings": 0,
+			"off_energy_j": 0.0,
+			"off_impacts": 0,
+			"off_number": 0.0,
+			"on_crossings": 0,
+			"on_energy_j": 0.0,
+			"on_impacts": 0,
+			"on_number": 0.0,
+			"overflow_retired": 158,
+			"particle_steps": 1815820,
+			"planet_field_enabled": true,
+			"timing": {
+				"expected_off_crossings": 59.99999999999999,
+				"measure_s": 3100.0883780205004,
+				"particle_steps": 1670400.0,
+				"steps": 6960,
+				"warm_s": 379.7116
+			},
+			"wall_s": 72.254795,
+			"warm_s": 379.7116
+		}
+	]
+}

@@ -31,10 +31,18 @@ func advance(c: Dictionary,domain: Dictionary,particles: Array,time: float) -> A
 	for i in range(particles.size()):
 		var p: Dictionary=particles[i]
 		var offset: int=i*24
-		for j in range(3):
-			packed[offset+j]=p.p[j]
-			packed[offset+3+j]=p.v[j]
-			packed[offset+6+j]=p.initial_v[j]
+		var position: PackedFloat64Array=p.p
+		var velocity: PackedFloat64Array=p.v
+		var initial: PackedFloat64Array=p.initial_v
+		packed[offset]=position[0]
+		packed[offset+1]=position[1]
+		packed[offset+2]=position[2]
+		packed[offset+3]=velocity[0]
+		packed[offset+4]=velocity[1]
+		packed[offset+5]=velocity[2]
+		packed[offset+6]=initial[0]
+		packed[offset+7]=initial[1]
+		packed[offset+8]=initial[2]
 		packed[offset+9]=p.mass
 		packed[offset+10]=p.charge
 		packed[offset+11]=p.weight

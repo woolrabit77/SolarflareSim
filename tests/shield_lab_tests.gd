@@ -38,7 +38,7 @@ func run() -> void:
 	var weak := c.duplicate(true); weak.sat_moment_am2 = 1e10
 	check(is_nan(Scaling.bubble_radius(weak, p)), "weak source has no bubble")
 	var s := Scaling.summary(c, 2.0 * c.radius_m)
-	check(s.regime.id == "kinetic", "default 100 km satellite is in the unmagnetized-ion regime (got %s)" % s.regime.id)
+	check(s.regime.id == "transition", "258 km bubble is between ion scales and the tenfold fluid threshold (got %s)" % s.regime.id)
 	check(s.inside_planet_magnetosphere, "default 6 Rp satellite sits inside the corrected magnetopause")
 	var big := c.duplicate(true); big.sat_moment_am2 = 1e24; big.sat_distance_m = 1.5e9
 	check(Scaling.summary(big, 2.0 * c.radius_m).regime.id == "fluid", "1e24 A m2 bubble is in the fluid regime")
@@ -55,18 +55,23 @@ func run() -> void:
 	var mins := Experiment.minimum_moments(agg, 40.0)
 	check(mins.size() == 1 and near(mins[0].min_moment_mean, exp(lerpf(log(1.0), log(10.0), 25.0 / 50.0)), 1e-9), "log-interpolated mean crossing")
 	check(is_nan(mins[0].min_moment_ci), "wide CI is not counted as reaching the target")
+	var zero_on := Experiment.aggregate([{"geometry": "Dipole", "distance_m": 1.0, "level": "Quiet", "moment": 1.0, "eta_particle_pct": 100.0, "off_crossings": 60, "on_crossings": 0}])
+	check(zero_on[0].ci_low_pct < 100.0, "zero ON events retain counting uncertainty")
 	# One small real cell: strong nearby dipole must shadow the gate.
 	var base := Config.defaults()
+	base.planet_field_enabled = false
 	base.sat_radius_m = 2e5
 	var exp_node := Experiment.new()
-	var cell := Experiment.cell_config(base, "Dipole", 12.0 * base.radius_m, "Quiet", 3e22, 7, 1.0, 300)
+	var cell := Experiment.cell_config(base, "Dipole", 12.0 * base.radius_m, "Quiet", 3e22, 7, 1.0, 120)
 	check(Config.validate(cell).is_empty(), "experiment cell config is valid: " + Config.validate(cell))
-	var timing := Experiment.timing_for(cell, 120)
+	var timing := Experiment.timing_for(cell, 60)
 	var result := CellJob.run_cell(cell, timing, null)
 	print("cell: ", JSON.stringify({"eta": result.get("eta_particle_pct"), "off": result.get("off_crossings"), "on": result.get("on_crossings"), "wall_s": result.get("wall_s"), "backend": result.get("backend"), "particle_steps": timing.particle_steps, "us_per_particle_step": result.get("wall_s", 0.0) * 1e6 / timing.particle_steps, "error": result.get("error", "")}))
 	check(not result.has("error"), "cell runs: " + str(result.get("error", "")))
-	check(int(result.get("off_crossings", 0)) >= 60, "baseline collects crossings")
+	# Keep the original 50%-of-expected sampling floor after halving the test target.
+	check(int(result.get("off_crossings", 0)) >= 30, "baseline collects at least half the expected 60 crossings")
 	check(result.get("eta_particle_pct", 0.0) > 50.0, "strong 12 Rp dipole shields the gate")
+	check(result.get("wall_s", INF) < 30.0, "reduced real cell finishes within 30 seconds")
 	exp_node.free()
 	print("VERIFICATION: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)

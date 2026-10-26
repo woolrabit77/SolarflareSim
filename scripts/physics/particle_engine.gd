@@ -230,9 +230,14 @@ func step() -> bool:
 		if time_s-p.get("born_time_s",time_s)>=lifetime:
 			expired+=1
 		else:
-			var candidate: Dictionary=p.duplicate()
-			candidate.born_time_s=p.get("born_time_s",time_s)
-			candidates.append(candidate)
+			# Both integrators copy before updating a particle. Share immutable input
+			# dictionaries here; only legacy snapshots need a birth-time migration.
+			if p.has("born_time_s"):
+				candidates.append(p)
+			else:
+				var candidate: Dictionary=p.duplicate()
+				candidate.born_time_s=time_s
+				candidates.append(candidate)
 	var emitted := 0
 	if floorf(remainder) * species_list().size() + candidates.size() > 10000:
 		last_error = "Population budget exceeded. Reduce dt/tracers or increase domain length; state was rolled back."

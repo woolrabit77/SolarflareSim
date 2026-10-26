@@ -21,6 +21,7 @@ static func run_cell(c: Dictionary, timing: Dictionary, flag: RefCounted) -> Dic
 	var measure_start: float = sim.on.time_s + timing.warm_s
 	var stop: float = measure_start + timing.measure_s
 	var measuring := false
+	var particle_steps := 0
 	while sim.on.time_s < stop - 1e-9:
 		if flag != null and flag.cancelled:
 			return {"error": "cancelled"}
@@ -30,8 +31,12 @@ static func run_cell(c: Dictionary, timing: Dictionary, flag: RefCounted) -> Dic
 			measuring = true
 		if sim.in_transit():
 			sim.advance_transit(minf(sim.next_source_event(), stop))
-		elif not sim.step():
-			return {"error": sim.last_error}
+		else:
+			var population: int = sim.off.particles.size() + sim.on.particles.size()
+			var injected: int = sim.off.injected_tracers + sim.on.injected_tracers
+			var expired: int = sim.off.expired_tracers + sim.on.expired_tracers
+			if not sim.step(): return {"error": sim.last_error}
+			particle_steps += population + sim.off.injected_tracers + sim.on.injected_tracers - injected - (sim.off.expired_tracers + sim.on.expired_tracers - expired)
 	var off_n: float = sim.off.measured_number
 	var on_n: float = sim.on.measured_number
 	return {"off_number": off_n, "on_number": on_n, "off_energy_j": sim.off.measured_energy_j, "on_energy_j": sim.on.measured_energy_j,
@@ -39,4 +44,5 @@ static func run_cell(c: Dictionary, timing: Dictionary, flag: RefCounted) -> Dic
 		"eta_particle_pct": (1.0 - on_n / off_n) * 100.0 if off_n > 0.0 else NAN,
 		"eta_energy_pct": (1.0 - sim.on.measured_energy_j / sim.off.measured_energy_j) * 100.0 if sim.off.measured_energy_j > 0.0 else NAN,
 		"measure_s": timing.measure_s, "warm_s": timing.warm_s, "domain_halfheight_r": c.domain_halfheight_r,
+		"particle_steps": particle_steps, "planet_field_enabled": c.planet_field_enabled,
 		"wall_s": float(Time.get_ticks_usec() - started) / 1e6, "backend": sim.on.accelerator.backend_label}

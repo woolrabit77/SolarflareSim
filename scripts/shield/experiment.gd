@@ -27,6 +27,7 @@ var flag := Flag.new()
 var started_ms: int = 0
 var last_error: String = ""
 var workers: int = clampi(OS.get_processor_count() - 2, 1, 8)
+var measured_us_per_step: float = 30.0
 
 static func cell_config(base: Dictionary, geometry: String, distance_m: float, level: String, moment: float, seed: int, gate_halfheight_r: float, tracers: int) -> Dictionary:
 	var c := base.duplicate(true)
@@ -66,7 +67,7 @@ static func cell_config(base: Dictionary, geometry: String, distance_m: float, l
 	var spread_r: float = length_x * w.thermal_speed_m_s / w.speed_m_s / r
 	var bubble: float = Scaling.bubble_radius(c, w.total_pressure_pa)
 	var bubble_r: float = bubble / r if is_finite(bubble) else 0.0
-	c.domain_halfheight_r = clampf(gate_halfheight_r + maxf(3.0 * spread_r, 2.0) + minf(bubble_r, 200.0), gate_halfheight_r + 2.0, 1000.0)
+	c.domain_halfheight_r = clampf(gate_halfheight_r + maxf(3.0 * spread_r, 2.0) + bubble_r, gate_halfheight_r + 2.0, 1000.0)
 	return c
 
 ## Warm-up until the inflow crosses the gate, then a measurement window sized
@@ -94,7 +95,7 @@ func build_cells(s: Dictionary) -> Array:
 							"meta": {"geometry": geometry, "distance_m": distance, "level": level, "moment": moment, "seed": seed, "seed_index": k}})
 	return cells
 
-func estimate(s: Dictionary, microseconds_per_particle_step: float = 12.0) -> Dictionary:
+func estimate(s: Dictionary, microseconds_per_particle_step: float = 30.0) -> Dictionary:
 	var cells := build_cells(s)
 	var work := 0.0
 	var invalid := 0
@@ -119,6 +120,7 @@ func start(s: Dictionary) -> String:
 	flag = Flag.new()
 	last_error = ""
 	started_ms = Time.get_ticks_msec()
+	measured_us_per_step = 30.0
 	active = true
 	return ""
 
@@ -134,6 +136,9 @@ func _process(_delta: float) -> void:
 			var row: Dictionary = item.job.result
 			if row.get("error", "") == "cancelled": continue
 			results.append(row)
+			if row.get("particle_steps", 0.0) > 0.0:
+				var sample: float = row.wall_s * 1e6 / row.particle_steps
+				measured_us_per_step = sample if results.size() == 1 else lerpf(measured_us_per_step, sample, 0.3)
 			if row.has("error") and last_error.is_empty(): last_error = row.error
 			progressed.emit()
 	while not flag.cancelled and running.size() < workers and not queue.is_empty():
@@ -154,9 +159,10 @@ func elapsed_s() -> float:
 	return float(Time.get_ticks_msec() - started_ms) / 1000.0
 
 func eta_remaining_s() -> float:
-	var done := results.size()
-	if done == 0: return NAN
-	return elapsed_s() / float(done) * float(total - done)
+	var work := 0.0
+	for cell in queue: work += cell.timing.particle_steps
+	for item in running: work += item.job.timing.particle_steps
+	return work * measured_us_per_step / 1e6 / maxf(mini(workers, queue.size() + running.size()), 1)
 
 static func t95(df: int) -> float:
 	return T95[clampi(df, 1, T95.size()) - 1] if df > 0 else NAN
@@ -188,8 +194,8 @@ static func aggregate(rows: Array, key: String = "eta_particle_pct") -> Array:
 			half = t95(n - 1) * sqrt(ss / (n - 1)) / sqrt(n)
 		elif n == 1 and g.off_crossings > 0:
 			var ratio: float = 1.0 - mean / 100.0
-			var rel := sqrt(1.0 / maxf(g.on_crossings, 1) + 1.0 / g.off_crossings)
-			half = 196.0 * ratio * rel
+			# A zero ON count still has counting uncertainty; never publish [100,100].
+			half = 196.0 * sqrt(maxf(g.on_crossings, 1) / (float(g.off_crossings) * g.off_crossings) + ratio * ratio / g.off_crossings)
 		g.erase("values")
 		g.merge({"seeds": n, "mean_pct": mean, "ci_low_pct": mean - half, "ci_high_pct": mean + half, "ci_method": "Student t over seeds" if n >= 2 else "counting (Poisson) approximation"})
 		out.append(g)

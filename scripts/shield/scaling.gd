@@ -54,6 +54,8 @@ static func sunward_field(c: Dictionary, r: float) -> float:
 
 ## Distance sunward of the satellite where its field balances the wind. NAN: no bubble.
 static func bubble_radius(c: Dictionary, pressure_pa: float) -> float:
+	if c.geometry == "Toroidal":
+		return NAN
 	var target := balance_field(pressure_pa)
 	var s := satellite_config(c, 1.0)
 	var inner: float = maxf(s.sat_radius_m, 1.0)
@@ -134,7 +136,10 @@ static func summary(c: Dictionary, protected_half_width_m: float) -> Dictionary:
 	var bubble := bubble_radius(c, p)
 	var need_r := required_radius(w, protected_half_width_m, distance)
 	var need_m := required_moment(c, need_r, p)
-	var planet_mp := planet_standoff(c, p)
+	# The theoretical intrinsic magnetosphere remains visible in satellite-only runs.
+	var planet_c := c.duplicate(true)
+	planet_c.planet_field_enabled = true
+	var planet_mp := planet_standoff(planet_c, p)
 	return {"wind": w, "balance_field_t": balance_field(p), "boundary_field_t": balance_field(p) * COMPRESSION,
 		"distance_m": distance, "bubble_m": bubble, "shadow": shadow(c, w, bubble, distance),
 		"required_radius_m": need_r, "required_moment": need_m, "earth_moment_ratio": need_m / EARTH_MOMENT_AM2 if c.geometry != "Toroidal" else INF,
