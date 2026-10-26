@@ -1,0 +1,577 @@
+extends Control
+const Config = preload("res://scripts/model/config.gd")
+const Scaling = preload("res://scripts/shield/scaling.gd")
+const Experiment = preload("res://scripts/shield/experiment.gd")
+const Runner = preload("res://scripts/shield/lab_runner.gd")
+const ShieldView = preload("res://scripts/shield/shield_view.gd")
+const Chart = preload("res://scripts/shield/chart.gd")
+const IO = preload("res://scripts/controller/data_io.gd")
+const Lang = preload("res://scripts/ui/language.gd")
+const Format = preload("res://scripts/shield/format.gd")
+const LEVELS := ["Quiet", "Moderate", "Severe", "Extreme"]
+const COLORS := [Color("65d2df"), Color("8fabef"), Color("e9b978"), Color("f58f9b")]
+var config: Dictionary
+var theory: Dictionary = {}
+var runner: Node
+var experiment: Node
+var view: Control
+var inputs: Dictionary = {}
+var experiment_inputs: Dictionary = {}
+var geometry_checks: Dictionary = {}
+var level_checks: Dictionary = {}
+var preset: OptionButton
+var wind_option: OptionButton
+var geometry_option: OptionButton
+var play_button: Button
+var time_label: Label
+var status_label: Label
+var backend_label: Label
+var pressure_label: Label
+var planet_warning: Label
+var regime_title: Label
+var regime_values: Label
+var regime_detail: Label
+var eta_label: Label
+var live_detail: Label
+var probe_label: Label
+var theory_detail: Label
+var estimate_label: Label
+var progress_label: Label
+var progress_bar: ProgressBar
+var minima: Tree
+var live_chart: Control
+var theory_chart: Control
+var experiment_chart: Control
+var distance_list: LineEdit
+var include_geo: CheckBox
+var include_l1: CheckBox
+var settings_path: LineEdit
+var coefficient: SpinBox
+var exponent: SpinBox
+var moment_slider: HSlider
+var tabs: TabContainer
+var left_scroll: ScrollContainer
+var right_panel: VBoxContainer
+var _debounce: Timer
+var _sync: bool = false
+var _history: Array = []
+var _last_sample: float = -1.0
+var _status_clock: float = 0.0
+
+func _ready() -> void:
+	if "--classic" in OS.get_cmdline_user_args():
+		get_tree().change_scene_to_file.call_deferred("res://scenes/main.tscn")
+		return
+	config = Config.wind_preset(Config.defaults(), "Quiet")
+	config.planet_field_enabled = false
+	config.sat_distance_m = 12.0 * config.radius_m
+	config.tracers = 120
+	runner = Runner.new(); add_child(runner)
+	experiment = Experiment.new(); add_child(experiment)
+	_theme()
+	_build()
+	_debounce = Timer.new(); _debounce.one_shot = true; _debounce.wait_time = 0.3
+	add_child(_debounce); _debounce.timeout.connect(reset_simulation)
+	runner.published.connect(_published)
+	runner.failed.connect(_message)
+	experiment.progressed.connect(_experiment_updated)
+	experiment.finished.connect(_experiment_finished)
+	_sync_inputs()
+	reset_simulation()
+	view.focus_all.call_deferred()
+	_update_estimate()
+	_message("위성 단독 조건 · 재생하면 입자가 유입됩니다. 점선과 색지도는 이론·정상상태 표시입니다.")
+	resized.connect(_responsive)
+	_responsive.call_deferred()
+
+func _theme() -> void:
+	var t := Theme.new()
+	t.default_font = Lang.font(); t.default_font_size = 13
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color("111f31"); panel.border_color = Color("293d55")
+	panel.set_border_width_all(1); panel.set_corner_radius_all(6); panel.set_content_margin_all(10)
+	t.set_stylebox("panel", "PanelContainer", panel)
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var button := panel.duplicate()
+		button.bg_color = Color("1b3048") if state == "normal" else Color("29455f")
+		if state == "disabled": button.bg_color = Color("142237")
+		button.set_content_margin_all(6)
+		t.set_stylebox(state, "Button", button)
+	t.set_color("font_color", "Label", Color("cbd9ea"))
+	t.set_color("font_color", "Button", Color("d8e6f5"))
+	t.set_color("font_color", "CheckBox", Color("becfe2"))
+	t.set_constant("separation", "VBoxContainer", 7)
+	t.set_constant("separation", "HBoxContainer", 7)
+	theme = t
+
+func _label(parent: Node, text: String, font_size: int = 13, wrap: bool = true) -> Label:
+	var label := Label.new(); label.text = text
+	label.add_theme_font_size_override("font_size", font_size)
+	if wrap: label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(label)
+	return label
+
+func _button(parent: Node, text: String, action: Callable) -> Button:
+	var button := Button.new(); button.text = text; parent.add_child(button)
+	button.pressed.connect(action)
+	return button
+
+func _section(parent: Node, title: String) -> VBoxContainer:
+	var box := VBoxContainer.new(); parent.add_child(box)
+	var toggle := Button.new(); toggle.text = "▾  " + title
+	toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT; toggle.toggle_mode = true; toggle.button_pressed = true
+	box.add_child(toggle)
+	var content := VBoxContainer.new(); box.add_child(content)
+	toggle.toggled.connect(func(open: bool): content.visible = open; toggle.text = ("▾  " if open else "▸  ") + title)
+	return content
+
+func _scroll(parent: Node, title: String = "") -> VBoxContainer:
+	var scroll := ScrollContainer.new(); scroll.name = title if not title.is_empty() else "Scroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(scroll)
+	var box := VBoxContainer.new(); box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 9); scroll.add_child(box)
+	return box
+
+func _number(parent: Node, title: String, key: String, minimum: float, maximum: float, step: float, value: float, factor: float = 1.0, logarithmic: bool = false, live: bool = false) -> SpinBox:
+	_label(parent, title, 12)
+	var row := HBoxContainer.new(); parent.add_child(row)
+	var slider := HSlider.new(); slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.min_value = log(minimum) / log(10.0) if logarithmic else minimum
+	slider.max_value = log(maximum) / log(10.0) if logarithmic else maximum
+	slider.step = 0.001 if logarithmic else step
+	row.add_child(slider)
+	var spin := SpinBox.new(); spin.min_value = minimum; spin.max_value = maximum; spin.step = step; spin.value = value
+	spin.custom_minimum_size.x = 111; spin.update_on_text_changed = false; row.add_child(spin)
+	slider.value = log(value) / log(10.0) if logarithmic else value
+	spin.set_meta("factor", factor); spin.set_meta("slider", slider); spin.set_meta("logarithmic", logarithmic)
+	inputs[key] = spin
+	slider.value_changed.connect(func(v: float): spin.value = pow(10.0, v) if logarithmic else v)
+	spin.value_changed.connect(func(v: float):
+		slider.set_value_no_signal(log(maxf(v, 1e-30)) / log(10.0) if logarithmic else v)
+		if not _sync: set_parameter(key, v * factor, live))
+	return spin
+
+func _build() -> void:
+	var background := ColorRect.new(); background.color = Color("091321")
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); background.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(background)
+	var margin := MarginContainer.new(); margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + side, 10)
+	add_child(margin)
+	var root := VBoxContainer.new(); margin.add_child(root)
+	var heading := HBoxContainer.new(); root.add_child(heading)
+	var title := _label(heading, "자기 방패 위성 실험실", 21, false); title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(heading, "시험 입자 · 압력 균형 · 자동 실험", 12, false).modulate = Color("829cb8")
+	var toolbar := HBoxContainer.new(); root.add_child(toolbar)
+	preset = OptionButton.new()
+	for text in ["근접 · 12 Rp", "정지궤도 · 6.6 Rp (정오 고정)", "L1 · 약 235 Rp", "사용자"]: preset.add_item(text)
+	toolbar.add_child(preset); preset.item_selected.connect(select_preset)
+	play_button = _button(toolbar, "▶ 재생", toggle_play)
+	_button(toolbar, "한 단계", func(): runner.step_once())
+	_button(toolbar, "⟲ 초기화", reset_simulation)
+	_label(toolbar, "배속", 12, false)
+	var speed_slider := HSlider.new(); speed_slider.min_value = 0; speed_slider.max_value = log(2000.0) / log(10.0); speed_slider.step = 0.001; speed_slider.custom_minimum_size.x = 65
+	toolbar.add_child(speed_slider)
+	var speed := SpinBox.new(); speed.min_value = 1; speed.max_value = 2000; speed.value = runner.speed; speed.suffix = "×"; speed.custom_minimum_size.x = 90; toolbar.add_child(speed)
+	speed_slider.value = log(speed.value) / log(10.0)
+	speed_slider.value_changed.connect(func(v: float): speed.value = pow(10.0, v))
+	speed.value_changed.connect(func(v: float): runner.speed = v; speed_slider.set_value_no_signal(log(v) / log(10.0)))
+	time_label = _label(toolbar, "t = 0 s", 12, false); time_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_button(toolbar, "설정 저장", save_settings)
+	_button(toolbar, "불러오기", load_settings)
+	_button(toolbar, "결과 내보내기", export_results)
+	var body := HBoxContainer.new(); body.size_flags_vertical = Control.SIZE_EXPAND_FILL; root.add_child(body)
+	left_scroll = ScrollContainer.new(); left_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; body.add_child(left_scroll)
+	var left := VBoxContainer.new(); left.size_flags_horizontal = Control.SIZE_EXPAND_FILL; left_scroll.add_child(left)
+	_build_inputs(left)
+	var middle := VBoxContainer.new(); middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL; middle.custom_minimum_size.x = 290; body.add_child(middle)
+	var navigation := HBoxContainer.new(); middle.add_child(navigation)
+	_button(navigation, "전체 R", func(): view.focus_all())
+	_button(navigation, "지구 F", func(): view.focus_planet())
+	_button(navigation, "위성 S", func(): view.focus_satellite())
+	_button(navigation, "↶ Q", func(): view.rotate_camera(-0.1))
+	_button(navigation, "↷ E", func(): view.rotate_camera(0.1))
+	view = ShieldView.new(); view.size_flags_vertical = Control.SIZE_EXPAND_FILL; middle.add_child(view)
+	view.observation_changed.connect(func(_point: Vector2): _update_probe())
+	_label(middle, "휠 확대 · 우/가운데 드래그 이동 · Shift+휠 회전 · 클릭 관측점", 11)
+	right_panel = VBoxContainer.new(); body.add_child(right_panel)
+	_build_results(right_panel)
+	var status := HBoxContainer.new(); root.add_child(status)
+	status_label = _label(status, "준비 중", 11, false); status_label.clip_text = true; status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	backend_label = _label(status, "", 11, false)
+
+func _build_inputs(parent: VBoxContainer) -> void:
+	var wind := _section(parent, "태양풍")
+	wind_option = OptionButton.new()
+	for level in LEVELS: wind_option.add_item(Lang.text(level))
+	wind_option.add_item("사용자 설정"); wind.add_child(wind_option)
+	wind_option.item_selected.connect(func(index: int):
+		if _sync or index >= LEVELS.size(): return
+		config = Config.wind_preset(config, LEVELS[index]); _sync_inputs(); _update_theory(); _debounce.start())
+	_number(wind, "속도 · km/s", "speed_m_s", 10, 5000, 1, config.speed_m_s / 1000, 1000)
+	_number(wind, "밀도 · cm⁻³", "density_1au_m3", 0.01, 1000, 0.01, config.density_1au_m3 / 1e6, 1e6)
+	_number(wind, "이온 온도 · K", "temperature_1au_k", 100, 1e7, 100, config.temperature_1au_k, 1, true)
+	_number(wind, "전자 온도 · K", "electron_temperature_1au_k", 100, 1e7, 100, config.electron_temperature_1au_k, 1, true)
+	_number(wind, "IMF · nT", "imf_1au_t", 0, 1000, 0.1, config.imf_1au_t / 1e-9, 1e-9)
+	_number(wind, "IMF 방향 · °", "imf_angle_deg", -180, 180, 1, config.imf_angle_deg)
+	pressure_label = _label(wind, "", 12)
+	var satellite := _section(parent, "방패 위성")
+	geometry_option = OptionButton.new()
+	for geometry in ["Dipole", "Toroidal", "Multipole"]: geometry_option.add_item(Lang.text(geometry))
+	satellite.add_child(geometry_option)
+	geometry_option.item_selected.connect(func(index: int):
+		if not _sync: set_parameter("geometry", ["Dipole", "Toroidal", "Multipole"][index], true))
+	_number(satellite, "태양 방향 거리 · Rp", "sat_distance_m", 2, 300, 0.01, 12, config.radius_m, true, true)
+	_label(satellite, "자기 모멘트 · A·m² (토로이드: 등가 m=NI·πa²)", 12)
+	moment_slider = HSlider.new(); moment_slider.min_value = 12; moment_slider.max_value = 25; moment_slider.step = 0.01; satellite.add_child(moment_slider)
+	var moment_row := HBoxContainer.new(); satellite.add_child(moment_row)
+	coefficient = SpinBox.new(); coefficient.min_value = 1; coefficient.max_value = 9.99; coefficient.step = 0.01; coefficient.size_flags_horizontal = Control.SIZE_EXPAND_FILL; moment_row.add_child(coefficient)
+	_label(moment_row, "× 10 ^", 12, false)
+	exponent = SpinBox.new(); exponent.min_value = 12; exponent.max_value = 25; exponent.step = 1; moment_row.add_child(exponent)
+	coefficient.value_changed.connect(_moment_input); exponent.value_changed.connect(_moment_input)
+	moment_slider.value_changed.connect(func(v: float):
+		if not _sync: set_parameter("sat_moment_am2", pow(10.0, v), true); _sync_moment())
+	_number(satellite, "축 방향 · °", "sat_angle_deg", -180, 180, 1, config.sat_angle_deg, 1, false, true)
+	_number(satellite, "위성 반지름 · km", "sat_radius_m", 1, 5000, 1, config.sat_radius_m / 1000, 1000, true, true)
+	var gate := _section(parent, "보호 대상 · 측정")
+	_number(gate, "측정면 반폭 · Rp", "measurement_halfheight_r", 0.1, 30, 0.1, 2)
+	var planet := CheckBox.new(); planet.text = "행성 고유 자기장 포함"; gate.add_child(planet); inputs.planet_field_enabled = planet
+	planet.toggled.connect(func(value: bool):
+		if not _sync: set_parameter("planet_field_enabled", value))
+	planet_warning = _label(gate, "", 11); planet_warning.modulate = Color("edb874")
+	_number(gate, "추적 입자 수", "tracers", 16, 2000, 1, config.tracers)
+	_number(gate, "난수 seed", "seed", 0, 2147483647, 1, config.seed)
+	var display := _section(parent, "표시 레이어")
+	for pair in [["map", "자기장 세기 · 정상상태 log|B|"], ["lines", "자기력선"], ["particles", "ON 입자"], ["tails", "궤적 꼬리 · 최근 24점"], ["off", "OFF 비교 입자"], ["impacts", "표면 충돌점"], ["gate", "측정면"], ["bubble", "이론 자기 거품"], ["shadow", "그림자 · 음속 재충전 근사"], ["magnetopause", "보정 지구 자기권계면"], ["grid", "좌표 격자"], ["axis", "태양–지구 축"]]:
+		var check := CheckBox.new(); check.text = pair[1]; check.button_pressed = true; display.add_child(check)
+		check.toggled.connect(func(value: bool): view.set_layer(pair[0], value))
+	var files := _section(parent, "설정 파일 경로")
+	settings_path = LineEdit.new(); settings_path.text = IO.directory().path_join("shield-settings.json"); files.add_child(settings_path)
+	_label(files, "상단의 저장·불러오기는 이 경로를 사용합니다.", 11)
+
+func _build_results(parent: VBoxContainer) -> void:
+	var card := PanelContainer.new(); parent.add_child(card)
+	var applicability := VBoxContainer.new(); card.add_child(applicability)
+	_label(applicability, "물리 적용 범위", 13)
+	regime_title = _label(applicability, "", 17)
+	regime_values = _label(applicability, "", 11)
+	regime_detail = _label(applicability, "", 11)
+	tabs = TabContainer.new(); tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL; parent.add_child(tabs)
+	var live := _scroll(tabs, "실시간")
+	eta_label = _label(live, "η  N/A", 24)
+	live_detail = _label(live, "기준 통과를 기다립니다.", 12)
+	live_chart = Chart.new(); live_chart.x_title = "측정 시각 · s"; live_chart.y_title = "입자 감소율 η · %"; live.add_child(live_chart)
+	probe_label = _label(live, "화면을 클릭하여 관측점을 선택하세요.", 12)
+	var theory_box := _scroll(tabs, "이론")
+	_label(theory_box, "Chapman–Ferraro 근사 · 압축 계수 2", 12)
+	theory_chart = Chart.new(); theory_chart.log_x = true; theory_chart.log_y = true; theory_chart.x_title = "태양 방향 거리 · Rp"; theory_chart.y_title = "필요 모멘트 · A·m²"; theory_box.add_child(theory_chart)
+	theory_detail = _label(theory_box, "", 12)
+	var automatic := _scroll(tabs, "자동 실험")
+	_build_experiment(automatic)
+
+func _exp_number(parent: Node, label: String, key: String, low: float, high: float, step: float, value: float) -> SpinBox:
+	var row := HBoxContainer.new(); parent.add_child(row)
+	var title := _label(row, label, 12); title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var spin := SpinBox.new(); spin.min_value = low; spin.max_value = high; spin.step = step; spin.value = value; spin.custom_minimum_size.x = 104; row.add_child(spin)
+	experiment_inputs[key] = spin
+	spin.value_changed.connect(func(_v: float): _update_estimate())
+	return spin
+
+func _build_experiment(parent: VBoxContainer) -> void:
+	var shapes := HBoxContainer.new(); parent.add_child(shapes)
+	for geometry in ["Dipole", "Toroidal", "Multipole"]:
+		var check := CheckBox.new(); check.text = Lang.text(geometry); check.button_pressed = geometry == "Dipole"; shapes.add_child(check); geometry_checks[geometry] = check
+		check.toggled.connect(func(_v: bool): _update_estimate())
+	_label(parent, "거리 목록 · Rp (쉼표로 구분)", 12)
+	distance_list = LineEdit.new(); distance_list.text = "12"; parent.add_child(distance_list); distance_list.text_changed.connect(func(_v: String): _update_estimate())
+	var distances := HBoxContainer.new(); parent.add_child(distances)
+	include_geo = CheckBox.new(); include_geo.text = "+ 정지궤도"; distances.add_child(include_geo)
+	include_l1 = CheckBox.new(); include_l1.text = "+ L1"; distances.add_child(include_l1)
+	for check in [include_geo, include_l1]: check.toggled.connect(func(_v: bool): _update_estimate())
+	var levels := GridContainer.new(); levels.columns = 2; parent.add_child(levels)
+	for level in LEVELS:
+		var check := CheckBox.new(); check.text = Lang.text(level); check.button_pressed = level == "Quiet"; levels.add_child(check); level_checks[level] = check
+		check.toggled.connect(func(_v: bool): _update_estimate())
+	_exp_number(parent, "최소 모멘트 · 10^", "moment_min_exp", 12, 25, 0.1, 21)
+	_exp_number(parent, "최대 모멘트 · 10^", "moment_max_exp", 12, 25, 0.1, 23)
+	_exp_number(parent, "모멘트 개수 · 로그 간격", "moment_count", 1, 20, 1, 3)
+	_exp_number(parent, "seed 수", "seeds", 1, 30, 1, 2)
+	_exp_number(parent, "목표 감소율 η · %", "target_pct", 0, 100, 1, 50)
+	_exp_number(parent, "목표 OFF 통과 수", "target_crossings", 1, 10000, 1, 60)
+	_exp_number(parent, "추적 입자 수 / 칸", "tracers", 16, 2000, 1, 120)
+	estimate_label = _label(parent, "", 12)
+	var controls := HBoxContainer.new(); parent.add_child(controls)
+	_button(controls, "실험 시작", func(): start_experiment())
+	_button(controls, "중단", func(): experiment.cancel(); _message("현재 계산 단계를 마치면 중단합니다. 완료된 칸은 내보낼 수 있습니다."))
+	_button(controls, "실험 내보내기", export_experiment)
+	progress_bar = ProgressBar.new(); progress_bar.custom_minimum_size.y = 16; parent.add_child(progress_bar)
+	progress_label = _label(parent, "실험 대기 중", 12)
+	experiment_chart = Chart.new(); experiment_chart.log_x = true; experiment_chart.x_title = "자기 모멘트 · A·m²"; experiment_chart.y_title = "입자 감소율 η · % (95% 구간)"; parent.add_child(experiment_chart)
+	_label(parent, "최소 모멘트 · 표를 가로로 스크롤할 수 있습니다.", 12)
+	minima = Tree.new(); minima.columns = 5; minima.hide_root = true; minima.column_titles_visible = true; minima.custom_minimum_size = Vector2(0, 170); parent.add_child(minima)
+	var titles := ["형상 / 거리 / 강도", "CI 기준", "평균 보간", "같은 조건 이론", "상태 / 주의"]
+	for i in range(5): minima.set_column_title(i, titles[i]); minima.set_column_custom_minimum_width(i, 130 if i == 0 or i == 4 else 115)
+	_label(parent, "기준 0 → N/A. seed ≥2: Student t 95%, seed 1: 계수 근사. 수치 퇴역은 물리적 차폐가 아닙니다.", 11)
+
+func _responsive() -> void:
+	if left_scroll == null: return
+	left_scroll.custom_minimum_size.x = 270 if size.x < 1250 else 300
+	right_panel.custom_minimum_size.x = 325 if size.x < 1250 else 375
+
+func _moment_input(_value: float) -> void:
+	if _sync: return
+	set_parameter("sat_moment_am2", minf(coefficient.value * pow(10.0, exponent.value), 1e25), true)
+	_sync_moment()
+
+func _sync_moment() -> void:
+	var was_sync := _sync; _sync = true
+	var m: float = maxf(config.sat_moment_am2, 1e12)
+	var power: float = floorf(log(m) / log(10.0))
+	exponent.set_value_no_signal(power); coefficient.set_value_no_signal(m / pow(10.0, power))
+	moment_slider.set_value_no_signal(log(m) / log(10.0))
+	_sync = was_sync
+
+func _sync_inputs() -> void:
+	_sync = true
+	for key in inputs:
+		var control: Control = inputs[key]
+		if control is CheckBox: control.set_pressed_no_signal(config[key]); continue
+		var value: float = config[key] / control.get_meta("factor", 1.0)
+		control.set_value_no_signal(value)
+		var slider: HSlider = control.get_meta("slider")
+		slider.set_value_no_signal(log(maxf(value, 1e-30)) / log(10.0) if control.get_meta("logarithmic") else value)
+	geometry_option.select(maxi(["Dipole", "Toroidal", "Multipole"].find(config.geometry), 0))
+	_sync_moment()
+	_sync = false
+
+func set_parameter(key: String, value: Variant, live: bool = false) -> void:
+	var candidate := config.duplicate(true)
+	candidate[key] = value
+	if key in ["seed", "tracers"]: candidate[key] = int(value)
+	if key in ["sat_moment_am2", "sat_radius_m", "geometry"]:
+		candidate.sat_ampere_turns = candidate.sat_moment_am2 / (PI * candidate.sat_radius_m * candidate.sat_radius_m)
+	var prepared := _prepared(candidate)
+	var error := Config.validate(prepared)
+	if not error.is_empty(): _message(error); _sync_inputs(); return
+	if live and runner.sim != null and _debounce.is_stopped():
+		var patch := {key: candidate[key]}
+		if key in ["sat_moment_am2", "sat_radius_m", "geometry"]: patch.sat_ampere_turns = candidate.sat_ampere_turns
+		error = runner.apply_satellite(patch)
+		if not error.is_empty(): _message(error); _sync_inputs(); return
+		_history.clear(); _last_sample = -1
+	else: _debounce.start()
+	config = candidate
+	_sync_inputs()
+	if key in ["density_1au_m3", "speed_m_s", "temperature_1au_k", "imf_1au_t"]: wind_option.select(4)
+	preset.select(3)
+	_update_theory()
+	_update_estimate()
+
+func _prepared(c: Dictionary) -> Dictionary:
+	var prepared := Experiment.cell_config(c, c.geometry, c.sat_distance_m, "Custom", c.sat_moment_am2, c.seed, c.measurement_halfheight_r, c.tracers)
+	return prepared
+
+func select_preset(index: int) -> void:
+	if _sync or index > 2: return
+	config.sat_distance_m = [12.0 * config.radius_m, 42164000.0, 1.5e9][index]
+	config.placement = "Fixed axis"; config.sat_y_m = 0.0
+	_sync_inputs(); reset_simulation(); view.focus_all()
+	preset.select(index)
+
+func reset_simulation() -> void:
+	if _debounce != null: _debounce.stop()
+	var was_playing: bool = runner.playing
+	runner.set_playing(false)
+	config = _prepared(config)
+	var error: String = runner.configure(config)
+	if not error.is_empty(): _message(error); return
+	_history.clear(); _last_sample = -1.0; view.trails.clear()
+	_update_theory(); _sync_inputs()
+	runner.set_playing(was_playing)
+	play_button.text = "⏸ 정지" if was_playing else "▶ 재생"
+
+func toggle_play() -> void:
+	if not _debounce.is_stopped(): reset_simulation()
+	runner.set_playing(not runner.playing)
+	play_button.text = "⏸ 정지" if runner.playing else "▶ 재생"
+
+func _update_theory() -> void:
+	if regime_title == null: return
+	theory = Scaling.summary(config, config.measurement_halfheight_r * config.radius_m)
+	var regime: Dictionary = theory.regime
+	regime_title.text = regime.title
+	regime_title.modulate = Color("f0bb78") if regime.id in ["fluid", "transition"] else Color("72d5c6")
+	regime_values.text = "시험 입자: %s  ·  이론: %s\n거품 %s km · dᵢ %s km · rɡ %s km" % [regime.particle, regime.theory, _fmt(theory.bubble_m / 1000), _fmt(regime.ion_inertial_m / 1000), _fmt(regime.boundary_gyroradius_m / 1000)]
+	regime_detail.text = regime.detail + "\n" + "\n".join(regime.notes)
+	pressure_label.text = "동압 %s nPa · 총압 %s nPa" % [_fmt(theory.wind.dynamic_pressure_pa * 1e9), _fmt(theory.wind.total_pressure_pa * 1e9)]
+	planet_warning.text = "진공 쌍극자에서는 지구 장이 측정면을 가려 기준값이 0이 될 수 있습니다 (Störmer)." if config.planet_field_enabled else "위성 단독 조건 · 지구 몸체의 흡수는 유지"
+	view.set_config(config, theory)
+	var curves: Array = []
+	for i in range(LEVELS.size()):
+		var condition := Config.wind_preset(config, LEVELS[i])
+		var points: Array = []
+		for p in Scaling.requirement_curve(condition, config.measurement_halfheight_r * config.radius_m, 6.6 * config.radius_m, 1.5e9): points.append({"x": p.x / config.radius_m, "y": p.y})
+		curves.append({"name": Lang.text(LEVELS[i]), "color": COLORS[i], "points": points, "dots": false})
+	if is_finite(theory.required_moment): curves.append({"name": "현재", "color": Color.WHITE, "line": false, "points": [{"x": config.sat_distance_m / config.radius_m, "y": theory.required_moment}]})
+	theory_chart.set_data(curves, [{"axis": 0, "value": 6.6, "label": "GEO"}, {"axis": 0, "value": 1.5e9 / config.radius_m, "label": "L1"}, {"axis": 1, "value": 8e22, "label": "지구 m"}])
+	theory_detail.text = "압력 균형 · (2B)²/(2µ₀)=P\n필요 원천장 B: %s nT\n압축 경계장 2B: %s nT\n현재 거품 반경: %s Rp\n그림자 길이: %s Rp\n지구에서 남은 그림자 반폭: %s Rp\n보호 단면에 필요한 반경: %s Rp\n필요 모멘트: %s A·m²\n지구 모멘트 대비: %s 배\n보정 자기권계면: %s Rp\n위치: %s\n재충전 기울기 cₛ/U = %.4f\n이상적 토로이드는 코일 밖 B=0입니다." % [_fmt(theory.balance_field_t * 1e9), _fmt(theory.boundary_field_t * 1e9), _fmt(theory.bubble_m / config.radius_m), _fmt(theory.shadow.length_m / config.radius_m), _fmt(theory.shadow.half_width_at_planet_m / config.radius_m), _fmt(theory.required_radius_m / config.radius_m), _fmt(theory.required_moment), _fmt(theory.earth_moment_ratio), _fmt(theory.planet_standoff_m / config.radius_m), "이론 자기권계면 내부" if theory.inside_planet_magnetosphere else "이론 자기권계면 외부", theory.shadow.slope]
+	_update_probe()
+
+static func _fmt(value: float) -> String:
+	return Format.number(value)
+
+static func _interval(eta: float, off: int, on: int) -> String:
+	if not is_finite(eta) or off == 0: return "N/A"
+	var ratio: float = 1.0 - eta / 100.0
+	var half: float = 196.0 * sqrt(maxf(on, 1) / (float(off) * off) + ratio * ratio / off)
+	return "[%.1f, %.1f]%%" % [eta - half, eta + half]
+
+func _published() -> void:
+	if view == null or runner.frame.is_empty(): return
+	var frame: Dictionary = runner.frame
+	view.set_frame(frame)
+	time_label.text = "Δt %s s" % _fmt(frame.elapsed_s)
+	time_label.tooltip_text = "태양 방출 기준 절대 시각: %.3f s" % frame.time_s
+	var row: Dictionary = frame.row
+	var particle: float = row.particle_pct; var energy: float = row.energy_pct
+	eta_label.text = "η 입자  %s%%\nη 에너지  %s%%" % [_fmt(particle), _fmt(energy)]
+	if not is_finite(particle): eta_label.text = "η 입자  N/A\nη 에너지  N/A"
+	var off: int = row.off_crossing_tracers; var on: int = row.crossing_tracers
+	live_detail.text = "95%% 계수 근사: %s\n에너지 95%% 계수 근사: %s\nOFF / ON 통과: %d / %d\n플럭스 OFF: %s m⁻²s⁻¹\n플럭스 ON: %s m⁻²s⁻¹\n동압: %s nPa\n보정 자기권계면: %s Rp\n충격파 코: %s Rp (1.3 Rmp 근사)\n위성 거품: %s km\n수치 한도 퇴역: %d" % [_interval(particle, off, on), _interval(energy, off, on), off, on, _fmt(row.off_particle_flux_m2_s), _fmt(row.particle_flux_m2_s), _fmt(row.dynamic_pressure_pa * 1e9), _fmt(theory.get("planet_standoff_m", NAN) / config.radius_m), _fmt(theory.get("planet_standoff_m", NAN) * 1.3 / config.radius_m), _fmt(theory.get("bubble_m", NAN) / 1000), frame.overflow_retired]
+	if frame.overflow_retired > 0.05 * maxi(off + on, 1): live_detail.text += "\n주의: 수치 한도 퇴역이 측정 통과의 5% 초과"
+	if is_finite(particle) and frame.time_s != _last_sample:
+		_history.append({"x": row.measurement_elapsed_s, "y": particle})
+		if _history.size() > 400: _history.pop_front()
+		live_chart.set_data([{"name": "입자 η", "color": COLORS[0], "points": _history}], [{"value": 0, "label": "0%"}])
+		_last_sample = frame.time_s
+	_update_probe()
+
+func _update_probe() -> void:
+	if probe_label == null or view == null: return
+	var p: Dictionary = view.observation_values()
+	if p.is_empty(): return
+	probe_label.text = "관측점 (%s, %s) Rp\n|B| 합성 %s nT\n행성 %s · 위성 %s · IMF %s nT" % [_fmt(p.x_r), _fmt(p.y_r), _fmt(p.total_t * 1e9), _fmt(p.planet_t * 1e9), _fmt(p.satellite_t * 1e9), _fmt(p.imf_t * 1e9)]
+
+func experiment_spec() -> Dictionary:
+	var geometries: Array = []; var levels: Array = []; var distances: Array = []
+	for geometry in geometry_checks:
+		if geometry_checks[geometry].button_pressed: geometries.append(geometry)
+	for level in level_checks:
+		if level_checks[level].button_pressed: levels.append(level)
+	for text in distance_list.text.split(",", false):
+		if not text.strip_edges().is_valid_float(): return {"error": "거리 목록에 숫자와 쉼표를 입력하세요."}
+		var value: float = text.to_float() * config.radius_m
+		if value < 2 * config.radius_m or value > 300 * config.radius_m: return {"error": "거리 범위: 2–300 Rp"}
+		if not value in distances: distances.append(value)
+	if include_geo.button_pressed and not 42164000.0 in distances: distances.append(42164000.0)
+	if include_l1.button_pressed and not 1.5e9 in distances: distances.append(1.5e9)
+	if geometries.is_empty() or levels.is_empty() or distances.is_empty(): return {"error": "형상·거리·폭풍 강도를 하나 이상 선택하세요."}
+	var count := int(experiment_inputs.moment_count.value)
+	var low: float = experiment_inputs.moment_min_exp.value; var high: float = experiment_inputs.moment_max_exp.value
+	if high < low: return {"error": "모멘트 최댓값은 최솟값 이상이어야 합니다."}
+	var moments: Array = []
+	for i in range(count): moments.append(pow(10, lerpf(low, high, float(i) / maxi(count - 1, 1))))
+	return {"base": config.duplicate(true), "geometries": geometries, "distances_m": distances, "levels": levels, "moments": moments, "seeds": int(experiment_inputs.seeds.value), "gate_halfheight_r": config.measurement_halfheight_r, "target_crossings": int(experiment_inputs.target_crossings.value), "tracers": int(experiment_inputs.tracers.value), "target_pct": experiment_inputs.target_pct.value}
+
+func _update_estimate() -> void:
+	if estimate_label == null or not experiment_inputs.has("tracers"): return
+	var spec := experiment_spec()
+	if spec.has("error"): estimate_label.text = spec.error; return
+	var estimate: Dictionary = experiment.estimate(spec)
+	estimate_label.text = "%d칸 · 예상 %s · 병렬 %d개\n30 µs/입자·단계 기준" % [estimate.cells, _duration(estimate.wall_s), experiment.workers]
+	if estimate.invalid > 0: estimate_label.text += "\n조건 오류: " + estimate.first_error
+	elif estimate.wall_s > 1800: estimate_label.text += "\n주의: 30분을 넘는 계산입니다. 범위를 줄일 수 있습니다."
+
+static func _duration(seconds: float) -> String:
+	if not is_finite(seconds): return "계산 중"
+	return "%.0f초" % seconds if seconds < 60 else "%.1f분" % (seconds / 60)
+
+func start_experiment(override_spec: Dictionary = {}) -> String:
+	var spec := experiment_spec() if override_spec.is_empty() else override_spec
+	if spec.has("error"): _message(spec.error); return spec.error
+	var error: String = experiment.start(spec)
+	if not error.is_empty(): _message(error); return error
+	runner.set_playing(false); play_button.text = "▶ 재생"
+	progress_bar.value = 0; minima.clear()
+	_message("자동 실험을 시작했습니다. 완료된 칸부터 결과가 표시됩니다.")
+	tabs.current_tab = 2
+	return ""
+
+func _experiment_updated() -> void:
+	var aggregate: Array = Experiment.aggregate(experiment.results)
+	var groups := {}
+	for row in aggregate:
+		var name := "%s %.1fRp %s" % [Lang.text(row.geometry), row.distance_m / config.radius_m, Lang.text(row.level)]
+		if not groups.has(name): groups[name] = []
+		groups[name].append({"x": row.moment, "y": row.mean_pct, "lo": row.ci_low_pct, "hi": row.ci_high_pct})
+	var curves: Array = []
+	for name in groups: curves.append({"name": name, "color": COLORS[curves.size() % COLORS.size()], "points": groups[name]})
+	var target: float = experiment.spec.get("target_pct", experiment_inputs.target_pct.value)
+	experiment_chart.set_data(curves, [{"value": target, "label": "목표 %.0f%%" % target}])
+	minima.clear(); var root := minima.create_item()
+	for row in Experiment.minimum_moments(aggregate, target):
+		var item := minima.create_item(root)
+		var c := Experiment.cell_config(experiment.spec.base, row.geometry, row.distance_m, row.level, 1e16, experiment.spec.base.seed, experiment.spec.gate_halfheight_r, experiment.spec.tracers)
+		var theoretical := Scaling.summary(c, experiment.spec.gate_halfheight_r * c.radius_m)
+		var warning := false
+		for cell in experiment.results:
+			if not cell.has("error") and cell.geometry == row.geometry and cell.distance_m == row.distance_m and cell.level == row.level:
+				warning = warning or cell.get("overflow_retired", 0) > 0.05 * (cell.off_crossings + cell.on_crossings)
+		var values := ["%s / %.1f Rp / %s" % [Lang.text(row.geometry), row.distance_m / config.radius_m, Lang.text(row.level)], _fmt(row.min_moment_ci), _fmt(row.min_moment_mean), _fmt(theoretical.required_moment), row.status + (" · 수치 퇴역 >5%" if warning else "")]
+		for i in range(5): item.set_text(i, values[i]); item.set_tooltip_text(i, values[i])
+		if warning: item.set_custom_color(4, Color("edb874"))
+	progress_bar.value = 100.0 * experiment.results.size() / maxi(experiment.total, 1)
+
+func _experiment_finished() -> void:
+	_experiment_updated()
+	_message("실험 %s · %d/%d칸 · %s%s" % ["중단" if experiment.flag.cancelled else "완료", experiment.results.size(), experiment.total, _duration(experiment.elapsed_s()), " · " + experiment.last_error if not experiment.last_error.is_empty() else ""])
+
+func export_experiment() -> void:
+	if experiment.spec.is_empty(): _message("내보낼 실험이 없습니다."); return
+	var result: Dictionary = experiment.export_results(experiment.spec.get("target_pct", 50.0))
+	_message(result.get("error", "실험 CSV 3개 + JSON 저장: " + result.get("base", "")))
+
+func export_results() -> void:
+	var result: Dictionary = runner.export_run()
+	_message(result.get("error", "실시간 결과 저장: " + result.get("csv", "")))
+
+func save_settings() -> void:
+	var error := IO.save_config(settings_path.text, _prepared(config))
+	_message(error if not error.is_empty() else "설정 저장: " + settings_path.text)
+
+func load_settings() -> void:
+	var result := IO.load_config(settings_path.text)
+	if result.has("error"): _message(result.error); return
+	config = result.config; config.placement = "Fixed axis"
+	reset_simulation(); _update_estimate(); view.focus_all()
+	_message("설정을 불러왔습니다: " + settings_path.text)
+
+func _message(message: String) -> void:
+	if status_label == null: return
+	status_label.text = message; status_label.tooltip_text = message
+
+func _process(delta: float) -> void:
+	if runner == null or backend_label == null: return
+	_status_clock += delta
+	if _status_clock < 0.25: return
+	_status_clock = 0
+	backend_label.text = "%s · %d fps · %.1f ms" % [runner.frame.get("backend", "준비 중"), Engine.get_frames_per_second(), runner.last_job_ms]
+	if experiment.active: progress_label.text = "%d/%d칸 · 남은 시간 %s (완료 칸 비용으로 보정)" % [experiment.results.size(), experiment.total, _duration(experiment.eta_remaining_s())]
+	else: progress_label.text = "%d/%d칸 · %s" % [experiment.results.size(), experiment.total, "중단" if experiment.flag.cancelled else "대기 / 완료"]
+	if not runner.playing: play_button.text = "▶ 재생"
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo or runner == null: return
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is LineEdit or focus is TextEdit: return
+	match event.keycode:
+		KEY_SPACE: toggle_play()
+		KEY_ESCAPE: runner.set_playing(false); play_button.text = "▶ 재생"
+		KEY_R: view.focus_all()
+		KEY_F: view.focus_planet()
+		KEY_S: view.focus_satellite()
+		KEY_Q: view.rotate_camera(-0.1)
+		KEY_E: view.rotate_camera(0.1)
+		_: return
+	get_viewport().set_input_as_handled()

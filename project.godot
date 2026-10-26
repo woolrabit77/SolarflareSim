@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 config/name="Solar Wind Lab"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/shield_lab.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/description="Solar wind laboratory: test particles, matched observations and 3D MHD"
 
