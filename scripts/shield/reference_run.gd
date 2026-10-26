@@ -49,6 +49,7 @@ func run() -> void:
 	if "--estimate-only" in OS.get_cmdline_user_args():
 		plan["code_fingerprints"] = code_fingerprints(); IO.write_json(OUTPUT + "plan.json", plan); quit(); return
 	var versions := code_fingerprints()
+	prior_elapsed = plan.get("prior_attempt_wall_s", 0.0)
 	var resume := read_checkpoint()
 	if resume.has("error"): printerr(resume.error); quit(1); return
 	if not resume.is_empty() and (resume.get("code_fingerprints", {}) != versions or resume.get("spec", {}) != IO.clean_json(plan.spec)):

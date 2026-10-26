@@ -97,7 +97,8 @@ static func timing_for(c: Dictionary, target_crossings: int) -> Dictionary:
 		var model := Confined.new(c)
 		var geometry: Dictionary = model.exposure(1e12)
 		rate = float(c.tracers) * u / length_x * geometry.projected_width_m / (2.0 * dom.height)
-	var measure: float = clampf(float(target_crossings) / maxf(rate, 1e-12), 0.5 * length_x / u, 40.0 * length_x / u)
+	# A large box must not silently cap the requested statistical sample.
+	var measure: float = maxf(float(target_crossings) / maxf(rate, 1e-12), 0.5 * length_x / u)
 	return {"warm_s": warm, "measure_s": measure, "expected_off_crossings": rate * measure, "steps": ceili((warm + measure) / c.dt_s), "particle_steps": 2.0 * float(c.tracers) * ceilf((warm + measure) / c.dt_s)}
 
 func build_cells(s: Dictionary) -> Array:

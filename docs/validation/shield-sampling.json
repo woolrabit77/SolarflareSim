@@ -1,0 +1,114 @@
+{
+	"checks": [
+		{
+			"name": "vacuum wide L1 box retains the 400 target sample",
+			"passed": true
+		},
+		{
+			"name": "confined wide L1 box retains the 400 target sample",
+			"passed": true
+		},
+		{
+			"name": "original vacuum regression keeps its exact measurement window after removing the sample cap",
+			"passed": true
+		},
+		{
+			"name": "Dipole satellite-only quiet parity on Native CPU",
+			"passed": true
+		},
+		{
+			"name": "Dipole satellite-only quiet parity on CUDA GPU",
+			"passed": true
+		},
+		{
+			"name": "Dipole satellite-only storm parity on Native CPU",
+			"passed": true
+		},
+		{
+			"name": "Dipole satellite-only storm parity on CUDA GPU",
+			"passed": true
+		},
+		{
+			"name": "Dipole satellite-only absent parity on Native CPU",
+			"passed": true
+		},
+		{
+			"name": "Dipole satellite-only absent parity on CUDA GPU",
+			"passed": true
+		},
+		{
+			"name": "Multipole satellite-only quiet parity on Native CPU",
+			"passed": true
+		},
+		{
+			"name": "Multipole satellite-only quiet parity on CUDA GPU",
+			"passed": true
+		},
+		{
+			"name": "Multipole satellite-only storm parity on Native CPU",
+			"passed": true
+		},
+		{
+			"name": "Multipole satellite-only storm parity on CUDA GPU",
+			"passed": true
+		},
+		{
+			"name": "Multipole satellite-only absent parity on Native CPU",
+			"passed": true
+		},
+		{
+			"name": "Multipole satellite-only absent parity on CUDA GPU",
+			"passed": true
+		},
+		{
+			"name": "Custom satellite-only quiet parity on Native CPU",
+			"passed": true
+		},
+		{
+			"name": "Custom satellite-only quiet parity on CUDA GPU",
+			"passed": true
+		},
+		{
+			"name": "Custom satellite-only storm parity on Native CPU",
+			"passed": true
+		},
+		{
+			"name": "Custom satellite-only storm parity on CUDA GPU",
+			"passed": true
+		},
+		{
+			"name": "Custom satellite-only absent parity on Native CPU",
+			"passed": true
+		},
+		{
+			"name": "Custom satellite-only absent parity on CUDA GPU",
+			"passed": true
+		},
+		{
+			"name": "Toroidal satellite-only quiet parity on Native CPU",
+			"passed": true
+		},
+		{
+			"name": "Toroidal satellite-only quiet parity on CUDA GPU",
+			"passed": true
+		},
+		{
+			"name": "Toroidal satellite-only storm parity on Native CPU",
+			"passed": true
+		},
+		{
+			"name": "Toroidal satellite-only storm parity on CUDA GPU",
+			"passed": true
+		},
+		{
+			"name": "Toroidal satellite-only absent parity on Native CPU",
+			"passed": true
+		},
+		{
+			"name": "Toroidal satellite-only absent parity on CUDA GPU",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 27
+}
