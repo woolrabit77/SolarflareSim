@@ -5,6 +5,9 @@ const Fields = preload("res://scripts/physics/fields.gd")
 const Confined = preload("res://scripts/shield/confined_field.gd")
 const Particle = preload("res://scripts/physics/particle_engine.gd")
 const IO = preload("res://scripts/controller/data_io.gd")
+const Experiment = preload("res://scripts/shield/experiment.gd")
+const Job = preload("res://scripts/shield/cell_job.gd")
+const Scaling = preload("res://scripts/shield/scaling.gd")
 var passed: int = 0
 var failed: int = 0
 var checks: Array = []
@@ -72,8 +75,68 @@ func run() -> void:
 		var b := EM.add(f.planet_field(p), Confined.image_sum(model.planet_sources, p, EM.vec(), r0))
 		ratios.append(absf(EM.dot(b, normal)) / EM.length(b))
 	ratios.sort()
+	var beam := Config.defaults(); beam.field_model = "confined"; beam.measurement_kind = "planet_exposure"
+	beam.temperature_1au_k = 1.0; beam.electron_temperature_1au_k = 1.0; beam.imf_1au_t = 0.0
+	var cell := Experiment.cell_config(beam, "Dipole", 12 * beam.radius_m, "Custom", 0.0, beam.seed, 2, 80)
+	var exposure := Job.run_cell(cell, Experiment.timing_for(cell, 80), null)
+	var geo: Dictionary = Confined.new(cell).exposure(1e12)
+	var upstream := Scaling.upstream(cell)
+	var expected: float = upstream.density_m3 * upstream.speed_m_s * geo.projected_width_m / geo.length_m
+	var sigma: float = sqrt(exposure.off_number_sq) / exposure.area_time_m2_s
+	check(absf(exposure.off_particle_flux_m2_s - expected) <= 1.96 * sigma, "planet ON confined exposure flux matches projected upstream expectation at 95%")
+	var inner: Dictionary = cell.duplicate(true); inner.measurement_kind = "gate"
+	var gate := Job.run_cell(inner, Experiment.timing_for(inner, 40), null)
+	check(gate.off_crossings <= 1, "closed Earth magnetosphere leaves the old -1.1 Rp gate nearly empty")
+	# A controlled segment crosses the curved exposure surface once in all backends.
+	var crossing := beam.duplicate(true); crossing.source_mode = "Local boundary"; crossing.satellite_enabled = false; crossing.dt_s = 0.01; crossing.tracers = 16
+	var cr0: float = Confined.new(crossing).planet_r0[0]
+	var cross_state := Particle.new(crossing, false).snapshot()
+	cross_state.particles = [{"id": 1, "born_time_s": 0.0, "p": [-cr0 - 0.3 * crossing.radius_m - 100, 0.0, 0.0], "v": [crossing.speed_m_s, 0.0, 0.0], "initial_v": [crossing.speed_m_s, 0.0, 0.0], "mass": EM.MP, "charge": EM.QE, "weight": 1e12, "kind": "Protons", "measured": false}]
+	for backend in ["GDScript", "Native CPU", "CUDA GPU"]:
+		crossing.compute_backend = backend
+		var engine := Particle.new(crossing, false); engine.restore(cross_state)
+		check(engine.step() and engine.measured_tracers == 1 and engine.measured_number == 1e12, "curved exposure first crossing on " + backend)
+		check(engine.step() and engine.measured_tracers == 1, "curved exposure never counts the same ion twice on " + backend)
+	var attempts: Array = []
+	var fake := func(settings, _window, _flag):
+		attempts.append(settings.dt_s)
+		return {"off_crossings": 100, "on_crossings": 0, "overflow_retired": 10 if settings.dt_s > 0.125 else 4, "wall_s": 0.01, "particle_steps": 10}
+	var retry := Job.run_reliable({"dt_s": 0.5}, {}, null, fake)
+	check(attempts == [0.5, 0.25, 0.125] and retry.numerically_reliable and retry.final_dt_s == 0.125 and retry.retirement_ratio == 0.04, "retirement control re-runs exactly twice at half dt and accepts final 4%")
+	var bad := func(_settings, _window, _flag): return {"off_crossings": 100, "on_crossings": 0, "overflow_retired": 6}
+	check(not Job.run_reliable({"dt_s": 0.5}, {}, null, bad).numerically_reliable, "persistent retirement above 5% is marked unreliable")
+	var template := {"geometry": "Dipole", "distance_m": 1.0, "level": "Quiet", "moment": 1.0, "eta_particle_pct": 100.0, "off_crossings": 100, "on_crossings": 0}
+	var bad_row: Dictionary = template.duplicate(); bad_row.numerically_reliable = false
+	var excluded: Dictionary = Experiment.minimum_moments(Experiment.aggregate([bad_row]), 50)[0]
+	check(is_nan(excluded.min_moment_ci) and excluded.excluded_points == 1, "unreliable cells are excluded from required moment inference")
+	var preview_row: Dictionary = template.duplicate(); preview_row.preview = true
+	check(is_nan(Experiment.minimum_moments(Experiment.aggregate([preview_row]), 50)[0].min_moment_ci), "preview results cannot create a quantitative required moment")
+	var raw_ci: Dictionary = Experiment.aggregate([template])[0]
+	check(raw_ci.ci_high_pct > 100 and raw_ci.display_ci_high_pct == 100, "export retains raw CI while display is clipped to physical endpoints")
+	var exp_node := Experiment.new()
+	var spec := {"base": Config.defaults(), "geometries": ["Dipole"], "distances_m": [12 * beam.radius_m], "levels": ["Quiet"], "moments": [1e20], "gate_halfheight_r": 2, "both_models": true}
+	var cells := exp_node.build_cells(spec)
+	check(cells.size() == 10 and cells[0].config.tracers == 300 and cells[0].timing.expected_off_crossings >= 399.9, "quantitative defaults are 5 seeds, 400 target crossings, 300 tracers with two model groups")
+	exp_node.free()
+	var lab: Control = load("res://scenes/shield_lab.tscn").instantiate(); root.add_child(lab)
+	await process_frame
+	lab.quick_preview.button_pressed = true
+	check(lab.sample_label.text.contains("미리보기 · 정량 사용 불가") and lab.experiment_inputs.seeds.value == 2 and lab.experiment_inputs.target_crossings.value == 60, "quick preview is visibly labelled and selects 2 seeds / 60 crossings")
+	lab.experiment.spec = lab.experiment_spec()
+	lab._experiment_updated()
+	lab.quick_preview.button_pressed = false
+	check(lab.result_sample_label.text.contains("미리보기 · 정량 사용 불가") and not lab.sample_label.text.contains("미리보기"), "published preview label survives changes to the next-run settings")
+	lab.set_parameter("measurement_kind", "planet_exposure")
+	check(lab.config.planet_field_enabled and lab.config.field_model == "confined" and lab.both_models.disabled, "exposure selection atomically enables Earth field and the compatible confined model")
+	var exported_metadata := IO.metadata(lab.config)
+	check(exported_metadata.measurement.kind == "planet_exposure" and not exported_metadata.measurement.has("plane_x_m") and exported_metadata.measurement.normalization.contains("integral"), "exposure export defines the actual curve and area-time normalization")
+	lab.view.frame["time_s"] = 1e12
+	lab.view.observation = Vector2(-30, 20)
+	var probe: Dictionary = lab.view.observation_values()
+	check(probe.planet_t == 0 and probe.satellite_t == 0 and probe.imf_t > 0, "confined observation outside both sources displays only IMF")
+	lab.queue_free(); await process_frame
 	var diag := {"samples": 64, "theta": "full curve, midpoint samples excluding tail singularity", "planet_angle_deg": c.planet_angle_deg, "planet_elevation_deg": c.planet_elevation_deg, "median_abs_bn_over_b": (ratios[31] + ratios[32]) * 0.5, "p95_abs_bn_over_b": ratios[60], "r0_m": r0}
 	print("BOUNDARY DIAGNOSTIC: ", JSON.stringify(diag))
-	IO.write_json("res://docs/validation/shield-fidelity-fields.json", {"passed": passed, "failed": failed, "checks": checks, "boundary": diag})
+	IO.write_json("res://docs/validation/shield-fidelity-fields.json", {"passed": passed, "failed": failed, "checks": checks, "boundary": diag, "exposure": {"result": exposure, "expected_flux_m2_s": expected, "sigma": sigma}, "inner_gate": gate, "retry": retry})
 	print("VERIFICATION: %d passed, %d failed" % [passed, failed])
 	quit(0 if failed == 0 else 1)

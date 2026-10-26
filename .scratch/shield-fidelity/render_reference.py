@@ -25,16 +25,18 @@ lines = ['# 자기 방패 기준 실행', '',
          '| 축소 단계 | 칸 수 | 예상 벽시계 |', '|---|---:|---:|']
 labels = ['전체 8모멘트', 'L1 극심함 제외', 'L1 강함 추가 제외', '다중극자 L1 추가 제외', '모멘트 8→6점']
 for stage in plan['estimates']:
-    lines.append(f"| {labels[stage['stage']]} | {stage['estimate']['cells']} | {duration(stage['estimate']['wall_s'])} |")
+    lines.append(f"| {labels[int(stage['stage'])]} | {stage['estimate']['cells']:.0f} | {duration(stage['estimate']['wall_s'])} |")
 lines += ['', '초기 30 µs/입자·단계, 병렬 8개 슬롯의 estimate() 결과다. 재실행은 제외한 예상이며 최대 두 번 재실행하면 기본 단계 수의 최대 7배다. 가둔 모델의 유입면을 위성 거품 코보다 4 Rp 바깥에 두어 초기부터 경계 안에서 주입하지 않는다. 이 조정 전의 첫 예상 94.38시간·최종 35.55시간보다 계산 영역이 늘었다.', '',
           f"허용된 네 차례 축소 뒤에도 {duration(plan['estimates'][-1]['estimate']['wall_s'])}로 6시간을 넘는다. 추가 임의 축소나 통계 약화는 하지 않았다. 6시간의 실제 실행 상한에서 미완료 칸은 미확인으로 보존한다. 별도 필수 비교 30칸(12 Rp·조용함·세 모멘트·두 모델·seed 5)을 먼저 실행한다. 그 예상은 {duration(plan['comparison_estimate']['wall_s']) if 'comparison_estimate' in plan else '실행 시작 때 산정'}다.", '',
-          '정량 설정은 seed 5·OFF 목표 400·tracers 300, 위성 반지름 200 km, 측정면 반폭 2 Rp, Native CPU Float64다. OFF 목표는 고정 물리 창의 기대 계수이며 실제 계수는 표본 변동을 갖는다. 폭풍은 일정한 Config.WIND 프리셋이며 CME 시간열이 아니다. 전자 온도는 150,000 K다. dt는 0.5 s에서 시작하고 수치 퇴역 비율이 5%를 넘으면 0.25·0.125 s로 다시 실행한다.', '',
+          '정량 설정은 seed 5·OFF 목표 400·tracers 300, 위성 반지름 200 km, 측정면 반폭 2 Rp, Native CPU Float64다. OFF 목표는 고정 물리 창의 기대 계수이며 실제 계수는 표본 변동을 갖는다. 큰 영역에서 이 목표를 줄이던 예전 40X/U 상한은 제거했다. 초기 상한이 있던 실행의 완료 7칸은 initial-capped-window에 따로 보존하며 새 집계에 섞지 않는다. 최초 실행부터 계획 수정·재시작 간격까지 실제 6시간에 포함한다. 다중극자의 모멘트는 각 반대 구성 쌍극자의 크기이며 순 모멘트는 0이다. 폭풍은 일정한 Config.WIND 프리셋이며 CME 시간열이 아니다. 전자 온도는 150,000 K다. dt는 0.5 s에서 시작하고 수치 퇴역 비율이 5%를 넘으면 0.25·0.125 s로 다시 실행한다.', '',
           '## 12 Rp 조용한 태양풍의 두 모델 비교', '',
-          '| 모멘트 A·m² | 모델 | 유효 seed | 평균 η % | 95% 구간 원값 | 계수 근사 원값 | 적용 범위 |', '|---:|---|---:|---:|---|---|---|']
+         '| 모멘트 A·m² | 모델 | 유효 seed | 유효 평균 η % | 전체 칸 참고 평균 η % | 95% 구간 원값 | 계수 근사 원값 | 적용 범위 |', '|---:|---|---:|---:|---:|---|---|---|']
 for moment in [1e20, 3e21, 3e22]:
     for model in ['vacuum', 'confined']:
         row = next((r for r in analysis.get('summary', []) if r.get('comparison') and r['moment'] == moment and r['field_model'] == model), {})
-        lines.append(f"| {moment:.3g} | {'진공' if model=='vacuum' else '가둔'} | {row.get('seeds', 0)}/5 | {fmt(row.get('mean_pct'))} | [{fmt(row.get('ci_low_pct'))}, {fmt(row.get('ci_high_pct'))}] | [{fmt(row.get('counting_ci_low_pct'))}, {fmt(row.get('counting_ci_high_pct'))}] | {row.get('regime', {}).get('title', '미확인')} |")
+        raw = [r['eta_particle_pct'] for r in saved.get('results', []) if r.get('comparison') and r['moment']==moment and r['field_model']==model and r.get('eta_particle_pct') is not None]
+        raw_mean = sum(raw)/len(raw) if raw else None
+        lines.append(f"| {moment:.3g} | {'진공' if model=='vacuum' else '가둔'} | {row.get('seeds', 0)}/5 | {fmt(row.get('mean_pct'))} | {fmt(raw_mean)} ({len(raw)}/5) | [{fmt(row.get('ci_low_pct'))}, {fmt(row.get('ci_high_pct'))}] | [{fmt(row.get('counting_ci_low_pct'))}, {fmt(row.get('counting_ci_high_pct'))}] | {row.get('regime', {}).get('title', '미확인')} |")
 lines += ['', '평면 그림자 이론 필요 모멘트는 같은 12 Rp·조용함·반폭 2 Rp에서 약 1.45×10²¹ A·m²다. 수치 신뢰 부족 seed는 평균·구간에서 제외하며, 요청한 seed가 다 모이지 않은 점은 최소 모멘트에서 제외한다. Student t 구간은 seed 간 변동만 포함한다. 모든 ON 계수가 0이면 t 구간이 0폭이 될 수 있으므로 별도 계수 근사도 함께 읽어야 한다. 두 구간 모두 물리 모형 오차를 포함하지 않는다.', '',
           '## 최소 모멘트 표', '',
           'CI 기준은 95% 하한이 목표를 넘는 가장 작은 유효 시험점이다. 평균 보간은 인접한 유효 모멘트 사이의 로그 보간이며 결측·제외 점을 가로질러 보간하지 않는다. 미확인은 미실행·미완료 또는 유효 표본 없음이다. 이론 열은 평면 측정면의 그림자 근사이며 곡선 노출면에는 대응하는 해석식을 검증하지 않아 미적용으로 적는다.', '',

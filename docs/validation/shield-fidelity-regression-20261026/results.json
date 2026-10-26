@@ -1,0 +1,413 @@
+[
+  {
+    "test": "shield_lab_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 16.647,
+    "summary": "VERIFICATION: 22 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "run_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 2.59,
+    "summary": "VERIFICATION: 72 passed, 0 failed",
+    "initial_failure": "Recording telemetry rejected newly introduced, recognized enum labels",
+    "repaired_log": "run_tests.repaired.log",
+    "expected_skip": false
+  },
+  {
+    "test": "approximate_flow_regression.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 2.123,
+    "summary": "APPROXIMATE FLOW: 2 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "continuous_regressions.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 2.323,
+    "summary": "VERIFICATION: 13 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "continuous_view_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 2.247,
+    "summary": "VERIFICATION: 33 passed, 0 failed",
+    "initial_failure": "Recording telemetry rejected newly introduced, recognized enum labels",
+    "repaired_log": "continuous_view_tests.repaired.log",
+    "expected_skip": false
+  },
+  {
+    "test": "coupled_integration_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 3.642,
+    "summary": "VERIFICATION: 10 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "coupled_render_capture.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 0.367,
+    "summary": "SKIPPED: rendered capture requires a non-headless run",
+    "expected_skip": true
+  },
+  {
+    "test": "coupled_review_regression.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 0.539,
+    "summary": "VERIFICATION: 3 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "event_failure_state.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 2.116,
+    "summary": "EVENT FAILURE STATE: 2 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "event_mhd_contract.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 0.553,
+    "summary": "EVENT MHD: 10 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "event_native_format.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 0.453,
+    "summary": "EVENT NATIVE: 3 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "event_observer_match.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 0.465,
+    "summary": "EVENT OBSERVER: 8 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "event_position_precision.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 0.47,
+    "summary": "EVENT POSITION: 3 passed, 0 failed; max printed offset 381.259 m",
+    "expected_skip": false
+  },
+  {
+    "test": "event_review_regressions.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 2.148,
+    "summary": "EVENT REVIEW: 6 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "flow_detail_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 1.483,
+    "summary": "VERIFICATION: 11 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "flow_regression_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 3.616,
+    "summary": "VERIFICATION: 6 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "flow_view_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 1.458,
+    "summary": "VERIFICATION: 11 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "matched_event_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 0.455,
+    "summary": "VERIFICATION: 9 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "matched_orbit_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 2.579,
+    "summary": "VERIFICATION: 4 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "mhd_completed_capture.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 0.34,
+    "summary": "SKIPPED: rendered capture requires a non-headless run",
+    "expected_skip": true
+  },
+  {
+    "test": "mhd_completed_output.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 11.087,
+    "summary": "VERIFICATION: 4 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "mhd_progress_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 0.445,
+    "summary": "VERIFICATION: 3 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "mhd_publish_regression.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 1.548,
+    "summary": "VERIFICATION: 3 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "native_acceleration_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 6.392,
+    "summary": "VERIFICATION: 25 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "native_smoke.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 0.556,
+    "summary": "",
+    "expected_skip": false
+  },
+  {
+    "test": "observational_comparison.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 0.36,
+    "summary": "",
+    "expected_skip": false
+  },
+  {
+    "test": "particle_display_changes.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 1.758,
+    "summary": "PARTICLE DISPLAY CHANGES: 8 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "particle_gate_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 2.674,
+    "summary": "VERIFICATION: 5 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "particle_line_pause.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 3.323,
+    "summary": "PARTICLE LINE PAUSE: 3 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "particle_line_playback.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 6.57,
+    "summary": "PARTICLE LINE PLAYBACK: 5 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "particle_retirement_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 0.723,
+    "summary": "VERIFICATION: 10 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "popup_keyboard_regression.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 8.784,
+    "summary": "VERIFICATION: 4 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "popup_playback_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 2.32,
+    "summary": "VERIFICATION: 14 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "precision_regression_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 1.931,
+    "summary": "VERIFICATION: 6 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "precision_ui_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 1.569,
+    "summary": "VERIFICATION: 12 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "research_regressions.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 2.674,
+    "summary": "VERIFICATION: 7 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "research_replay_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 2.68,
+    "summary": "VERIFICATION: 26 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "shield_fidelity_tests.gd",
+    "passed": false,
+    "exit_code": 1,
+    "timeout": false,
+    "wall_s": 17.292,
+    "summary": "VERIFICATION: 36 passed, 1 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "shield_lab_ui_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 1.746,
+    "summary": "VERIFICATION: 18 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "solar_source_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 2.322,
+    "summary": "VERIFICATION: 32 passed, 0 failed",
+    "initial_failure": "Recording telemetry rejected newly introduced, recognized enum labels",
+    "repaired_log": "solar_source_tests.repaired.log",
+    "expected_skip": false
+  },
+  {
+    "test": "unified_color_cache_regressions.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 2.864,
+    "summary": "UNIFIED COLOR CACHE: 3 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "unified_review_regressions.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 2.2,
+    "summary": "UNIFIED REVIEW: 10 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "unified_visualization_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 1.834,
+    "summary": "UNIFIED: 19 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "worker_lifecycle_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "wall_s": 3.044,
+    "summary": "VERIFICATION: 5 passed, 0 failed",
+    "expected_skip": false
+  },
+  {
+    "test": "shield_sampling_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "timeout": false,
+    "summary": "VERIFICATION: 27 passed, 0 failed",
+    "focused_additional_check": true,
+    "expected_skip": false
+  }
+]

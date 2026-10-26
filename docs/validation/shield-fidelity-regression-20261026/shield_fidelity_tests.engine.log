@@ -1,0 +1,5 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+FAIL: closed Earth magnetosphere leaves the old -1.1 Rp gate nearly empty
+BOUNDARY DIAGNOSTIC: {"median_abs_bn_over_b":0.56058326110654,"p95_abs_bn_over_b":0.905287549976282,"planet_angle_deg":37.0,"planet_elevation_deg":21.0,"r0_m":75631572.7632061,"samples":64,"theta":"full curve, midpoint samples excluding tail singularity"}
+VERIFICATION: 36 passed, 1 failed

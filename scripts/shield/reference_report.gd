@@ -8,6 +8,7 @@ func _initialize() -> void: run.call_deferred()
 func run() -> void:
 	var saved := Reference.read_checkpoint()
 	if saved.is_empty() or saved.has("error"): printerr("No readable reference checkpoint"); quit(1); return
+	if saved.get("code_fingerprints", {}) != Reference.code_fingerprints(): printerr("Reference analysis requires the recorded code revision; preserve checkpoint before analysing modified physics."); quit(1); return
 	var rows: Array = saved.results
 	for row in rows: Reference.restore_numbers(row)
 	var aggregate := Experiment.aggregate(rows)

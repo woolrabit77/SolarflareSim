@@ -1,0 +1,22 @@
+{
+  "executable": "C:\\Users\\woolr\\Desktop\\자연재해 시뮬개발\\build\\SolarWindLab.exe",
+  "exe_sha256": "d562a2504f4e622d5c9bd56347cae5b3ce392ff338e22012c7eaa1dfc9348d82",
+  "startup": {
+    "lab": {
+      "stdout": "Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\n",
+      "stderr": "",
+      "exit_code": 0
+    },
+    "classic": {
+      "stdout": "Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\n\n",
+      "stderr": "",
+      "exit_code": 0
+    }
+  },
+  "scope": "headless startup and script loading only; no rendered visual review or interactive scientific validation",
+  "native_dll_sha256": {
+    "native/bin/solar_wind.dll": "265fca8880f53d2dbfd17b217bf2318dc89d8ea9ef3292f7262307f3f0b102fb",
+    "build/solar_wind.dll": "265fca8880f53d2dbfd17b217bf2318dc89d8ea9ef3292f7262307f3f0b102fb"
+  },
+  "built_native_matches_source": true
+}

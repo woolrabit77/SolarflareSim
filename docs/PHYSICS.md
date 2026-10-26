@@ -63,6 +63,10 @@ Substep, population and v≤0.1c checks report errors and roll back the paired m
 
 CSV includes SI-unit columns for both branches' fluxes and crossing counts, pressure and analytical estimates, plus reduction percentages. JSON supplies configuration, model classification, measurement definition, software version and final full state. Config and recording schemas are versioned. Sweep exports include the forced dipole/fixed-axis mode, all grid values, actual duration, seed, crossing counts, field-strength conversion and partial/complete status. Camera/visibility settings never enter the physical state.
 
+## Confined prescribed field
+
+`field_model`은 기존 기본값 `"vacuum"`과 지정 경계 근사 `"confined"`를 지원한다. 후자는 총압과 압축 계수 2로 원천별 코 거리를 탐색하고 Shue 함수형 `r=r0[2/(1+cosθ)]^0.58` 안에 원천+평면 영상 쌍극자, IMF=0·E=0을 적용한다. 밖에서는 IMF와 상류 대류 전기장만 쓴다. 진공 모드의 이론 경계 표시는 힘을 가하지 않지만 가둔 모드의 경계는 적분 장을 바꾼다. 동적 경계의 Faraday 유도장·곡면 전류·전자–이온 분리 전기장·충격파·자기초 감속은 풀지 않는다. 노출량은 낮쪽 경계에 방사 방향 0.3 Rp를 더한 곡선의 첫 안쪽 통과율이다. 곡면 Bn과 내부 침투 기준의 미달이 남았으므로 [검증 기록](SHIELD_FIDELITY_VALIDATION.md)을 함께 읽는다.
+
 ## References
 
 - [PlasmaPy Boris integrator documentation and source](https://docs.plasmapy.org/en/stable/api/plasmapy.simulation.particle_integrators.BorisIntegrator.html) — numerical velocity pusher; implementation here also uses symmetric position drift and subcycling.

@@ -1,0 +1,3 @@
+geometry,distance_m,level,target_pct,field_model,measurement_kind,planet_field_enabled,comparison,excluded_points,min_moment_ci,min_moment_mean,max_tested,status,theory_required_moment,overflow_warning
+Dipole,76452000.0,Quiet,50.0,confined,gate,false,true,1,,,100000000000000000000.0,기준 통과 없음 · N/A · 1점 제외(수치/표본/미리보기),3273727009156216900000.0,false
+Dipole,76452000.0,Quiet,50.0,vacuum,gate,false,true,1,,,100000000000000000000.0,기준 통과 없음 · N/A · 1점 제외(수치/표본/미리보기),3273727009156216900000.0,true

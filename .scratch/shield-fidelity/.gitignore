@@ -2,3 +2,5 @@ build-cache/
 profile/
 regression/
 *.log
+*.pid
+fix_metadata.py

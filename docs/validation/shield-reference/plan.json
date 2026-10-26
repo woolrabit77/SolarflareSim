@@ -1,25 +1,54 @@
 {
-	"cost_us_per_particle_step": 30,
+	"code_fingerprints": {
+		"native/bin/solar_wind.dll": "265fca8880f53d2dbfd17b217bf2318dc89d8ea9ef3292f7262307f3f0b102fb",
+		"native/kernel_model.h": "4726ddf43b879c17f4edd1d202a4f964f08f45b4ff1d047ba13d1e73e2fec197",
+		"scripts/controller/data_io.gd": "abef9fd0e493b5474ca122678c721fad2ab0013f283166f7de0ba01363aaea08",
+		"scripts/controller/simulation.gd": "9afe83e5b7856cdf6413158c2276f3d249eaf3a9c0781da87f5eccf8bfd4293e",
+		"scripts/model/config.gd": "bfca7bd373a54e56c3604fbb09bbad66cfdd9ac8d335b598a8dada8a3205dfee",
+		"scripts/physics/em.gd": "83bee6214d8b753ac678c6912f4416ada2e569626640813f91db003fe6b3f477",
+		"scripts/physics/fields.gd": "9c51e8cf05309b05e25e34e32aab66efd8f235e197a960b365d9f3ad3a6cd8ca",
+		"scripts/physics/native_accelerator.gd": "fdc2778834d4a4c5fb4d7d10a87ccb000e0ffd7098a38d54075c363e522ff31d",
+		"scripts/physics/particle_engine.gd": "120957b816d8b6b8c14b768e1f9380d45309cc4955da841f6cd3ee3d268e51a6",
+		"scripts/physics/solar_source.gd": "232bfdf8bc4e4bc39bd1ae1dbd238160a3f850148e582cd04fbbdcac2221aeec",
+		"scripts/shield/cell_job.gd": "2d1a8f3a14c069710229b3991fefe7c694d20bc6ffbf05f2968c2e3877f6eabb",
+		"scripts/shield/confined_field.gd": "5966d4d520f1599ac4be089c70ac788cfe5a8ead2399387856718ea18b739f57",
+		"scripts/shield/experiment.gd": "deb1ac3d99d601987fd2b244cd3c6a7c72ef565e9fba3b762727b2ad4dada3ec",
+		"scripts/shield/scaling.gd": "4b1866ab133b86ada1194e0b7d1a39fc9a4b4e47d8dfd18be4f2b73cce59d6e2"
+	},
+	"comparison_estimate": {
+		"cells": 30,
+		"first_error": "",
+		"invalid": 0,
+		"serial_s": 4725.18,
+		"wall_s": 685.4939999999999
+	},
+	"comparison_moments": [
+		1e+20,
+		3e+21,
+		3e+22
+	],
+	"cost_us_per_particle_step": 30.0,
+	"deadline_utc_s": 1793032542.8440015,
 	"estimates": [
 		{
 			"estimate": {
-				"cells": 2880,
+				"cells": 2880.0,
 				"first_error": "",
-				"invalid": 0,
-				"serial_s": 2848825.53,
-				"wall_s": 356468.77800000017
+				"invalid": 0.0,
+				"serial_s": 3174552.99,
+				"wall_s": 397168.7760000001
 			},
 			"excluded": [],
-			"moment_points": 8,
-			"stage": 0
+			"moment_points": 8.0,
+			"stage": 0.0
 		},
 		{
 			"estimate": {
-				"cells": 2640,
+				"cells": 2640.0,
 				"first_error": "",
-				"invalid": 0,
-				"serial_s": 2673905.04,
-				"wall_s": 335227.94999999995
+				"invalid": 0.0,
+				"serial_s": 2999365.38,
+				"wall_s": 376355.808
 			},
 			"excluded": [
 				{
@@ -27,37 +56,16 @@
 					"level": "Extreme"
 				}
 			],
-			"moment_points": 8,
-			"stage": 1
+			"moment_points": 8.0,
+			"stage": 1.0
 		},
 		{
 			"estimate": {
-				"cells": 2400,
+				"cells": 2400.0,
 				"first_error": "",
-				"invalid": 0,
-				"serial_s": 2145124.44,
-				"wall_s": 271851.3000000001
-			},
-			"excluded": [
-				{
-					"distance_m": 1500000000.0,
-					"level": "Extreme"
-				},
-				{
-					"distance_m": 1500000000.0,
-					"level": "Severe"
-				}
-			],
-			"moment_points": 8,
-			"stage": 2
-		},
-		{
-			"estimate": {
-				"cells": 2280,
-				"first_error": "",
-				"invalid": 0,
-				"serial_s": 1472561.37,
-				"wall_s": 184147.5779999998
+				"invalid": 0.0,
+				"serial_s": 2421233.01,
+				"wall_s": 307185.04799999995
 			},
 			"excluded": [
 				{
@@ -67,22 +75,18 @@
 				{
 					"distance_m": 1500000000.0,
 					"level": "Severe"
-				},
-				{
-					"distance_m": 1500000000.0,
-					"geometry": "Multipole"
 				}
 			],
-			"moment_points": 8,
-			"stage": 3
+			"moment_points": 8.0,
+			"stage": 2.0
 		},
 		{
 			"estimate": {
-				"cells": 1710,
+				"cells": 2280.0,
 				"first_error": "",
-				"invalid": 0,
-				"serial_s": 1118649.42,
-				"wall_s": 139909.55399999995
+				"invalid": 0.0,
+				"serial_s": 1692330.48,
+				"wall_s": 211618.36799999987
 			},
 			"excluded": [
 				{
@@ -98,12 +102,41 @@
 					"geometry": "Multipole"
 				}
 			],
-			"moment_points": 6,
-			"stage": 4
+			"moment_points": 8.0,
+			"stage": 3.0
+		},
+		{
+			"estimate": {
+				"cells": 1710.0,
+				"first_error": "",
+				"invalid": 0.0,
+				"serial_s": 1305051.93,
+				"wall_s": 163212.37200000003
+			},
+			"excluded": [
+				{
+					"distance_m": 1500000000.0,
+					"level": "Extreme"
+				},
+				{
+					"distance_m": 1500000000.0,
+					"level": "Severe"
+				},
+				{
+					"distance_m": 1500000000.0,
+					"geometry": "Multipole"
+				}
+			],
+			"moment_points": 6.0,
+			"stage": 4.0
 		}
 	],
+	"first_started_utc_s": 1793010942.8440015,
 	"partial_if_over_budget": true,
+	"prior_attempt_budget_note": "345.48s checkpoint plus one 30s export interval conservatively charged; initial capped-window results archived separately and not mixed",
+	"prior_attempt_wall_s": 375.479,
 	"retry_cost": "base estimate excludes retries; worst-case step multiplier 7",
+	"selected_plus_comparison_wall_s": 163897.86600000004,
 	"spec": {
 		"base": {
 			"compute_backend": "Auto",
@@ -124,7 +157,7 @@
 			"ion_charge_c": 1.6021766340000001e-19,
 			"ion_mass_kg": 1.67262192369e-27,
 			"mass_kg": 5.9722e+24,
-			"max_substeps": 2048,
+			"max_substeps": 2048.0,
 			"measurement_halfheight_r": 2.0,
 			"measurement_kind": "gate",
 			"measurement_x_r": -1.1,
@@ -144,7 +177,7 @@
 			"sat_radius_m": 200000.0,
 			"sat_y_m": 0.0,
 			"satellite_enabled": true,
-			"seed": 20261015,
+			"seed": 20261015.0,
 			"shield_on": true,
 			"source_mode": "Solar launch",
 			"species": "Protons",
@@ -159,7 +192,7 @@
 			"storm_start_s": 20.0,
 			"storm_temperature_factor": 3.0,
 			"temperature_1au_k": 100000.0,
-			"tracers": 160,
+			"tracers": 160.0,
 			"wind_angle_deg": 0.0
 		},
 		"conditions": [
@@ -218,11 +251,13 @@
 			3.9810717055349855e+23,
 			1e+25
 		],
-		"seeds": 5,
-		"target_crossings": 400,
+		"seeds": 5.0,
+		"target_crossings": 400.0,
 		"target_pct": 50.0,
-		"tracers": 300
+		"tracers": 300.0
 	},
+	"timing_policy": "no upper measurement-window cap; requested OFF count determines fixed measurement time",
 	"toroid": "외부장 없음 · 계산하지 않음",
+	"wall_budget_definition": "absolute six-hour wall clock from first run, including restart and planning gaps",
 	"wall_limit_s": 21600.0
 }

@@ -79,11 +79,11 @@ func run() -> void:
 	print("REFERENCE START: ", experiment.total, " cells; ", experiment.workers, " workers; six-hour wall limit; previous elapsed ", prior_elapsed)
 	experiment.progressed.connect(save_progress)
 	while experiment.active:
-		if prior_elapsed + float(Time.get_ticks_msec() - started_ms) / 1000 >= LIMIT_S: experiment.cancel()
+		if elapsed_s() >= LIMIT_S: experiment.cancel()
 		if Time.get_ticks_msec() - last_export_ms > 30000: save_progress()
 		await process_frame
 	save_progress()
-	print("REFERENCE DONE: ", experiment.results.size(), "/", experiment.total, " elapsed ", prior_elapsed + experiment.elapsed_s())
+	print("REFERENCE DONE: ", experiment.results.size(), "/", experiment.total, " elapsed ", elapsed_s())
 	quit()
 
 static func cell_key(row: Dictionary) -> String:
@@ -94,6 +94,12 @@ static func restore_numbers(row: Dictionary) -> Dictionary:
 	for key in ["eta_particle_pct", "eta_energy_pct"]:
 		if row.get(key) == null: row[key] = NAN
 	return row
+
+func elapsed_s() -> float:
+	var elapsed: float = prior_elapsed + float(Time.get_ticks_msec() - started_ms) / 1000
+	# An absolute budget anchor also counts planning/restart gaps, not only live worker time.
+	if plan.has("first_started_utc_s"): elapsed = maxf(elapsed, Time.get_unix_time_from_system() - plan.first_started_utc_s)
+	return elapsed
 
 static func read_checkpoint() -> Dictionary:
 	var found := false
@@ -116,7 +122,7 @@ static func write_checkpoint(data: Dictionary) -> String:
 
 func save_progress() -> void:
 	last_export_ms = Time.get_ticks_msec()
-	var elapsed: float = prior_elapsed + float(Time.get_ticks_msec() - started_ms) / 1000
+	var elapsed: float = elapsed_s()
 	var error := write_checkpoint({"spec": plan.spec, "code_fingerprints": plan.code_fingerprints, "results": experiment.results, "elapsed_s": elapsed, "total": experiment.total, "complete": not experiment.active and not experiment.flag.cancelled, "cancelled": experiment.flag.cancelled, "remaining_cells": experiment.queue.size() + experiment.running.size()})
 	if not error.is_empty(): printerr(error); experiment.cancel()
 	if not experiment.results.is_empty():
