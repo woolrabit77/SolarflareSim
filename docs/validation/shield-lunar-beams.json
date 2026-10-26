@@ -1,0 +1,26 @@
+{
+	"reports": [
+		{
+			"duration_s": 4.0,
+			"field_model": "vacuum",
+			"first_surface_crossings": 1000,
+			"method": "cold equal-weight rays uniformly spanning +/-180km; reflection = first vx<0 before first surface crossing; not ENA",
+			"rays": 1000,
+			"reflected_before_surface": 0,
+			"reflection_pct": 0.0,
+			"retired": 0,
+			"surface_reduction_pct": 0.0
+		},
+		{
+			"duration_s": 4.0,
+			"field_model": "confined",
+			"first_surface_crossings": 1000,
+			"method": "cold equal-weight rays uniformly spanning +/-180km; reflection = first vx<0 before first surface crossing; not ENA",
+			"rays": 1000,
+			"reflected_before_surface": 0,
+			"reflection_pct": 0.0,
+			"retired": 0,
+			"surface_reduction_pct": 0.0
+		}
+	]
+}
