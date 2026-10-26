@@ -48,7 +48,10 @@ static func satellite_config(c: Dictionary, moment_scale: float) -> Dictionary:
 
 ## |B| of the satellite alone at distance r sunward of its center.
 static func sunward_field(c: Dictionary, r: float) -> float:
-	var f := Fields.new(c)
+	# This solve asks for the uncompressed source alone. Avoid constructing a
+	# second confined-boundary solve at every bisection sample.
+	var raw := c.duplicate(false); raw.field_model = "vacuum"
+	var f := Fields.new(raw)
 	var center: PackedFloat64Array = f.satellite_position(0.0)
 	return EM.length(f.satellite_field(EM.vec(center[0] - r, center[1]), 0.0))
 

@@ -232,14 +232,21 @@ func _draw() -> void:
 		if layers.bubble: _ring(satellite, bubble, Color("62bda9"))
 	var mp: float = summary.get("planet_standoff_m", NAN) / config.radius_m
 	if layers.magnetopause and is_finite(mp):
+		var alpha: float = 0.58 if config.get("field_model", "vacuum") == "confined" else 0.5
 		for i in range(64):
 			var a: float = -2.2 + 4.4 * i / 64.0
 			var b: float = -2.2 + 4.4 * (i + 0.6) / 64.0
-			_world_line(Vector2(-cos(a), sin(a)) * mp * sqrt(2.0 / (1 + cos(a))), Vector2(-cos(b), sin(b)) * mp * sqrt(2.0 / (1 + cos(b))), Color("8f82b5"))
+			_world_line(Vector2(-cos(a), sin(a)) * mp * pow(2.0 / (1 + cos(a)), alpha), Vector2(-cos(b), sin(b)) * mp * pow(2.0 / (1 + cos(b)), alpha), Color("8f82b5"))
 	if layers.gate:
-		var gate: float = config.measurement_x_r
-		_world_line(Vector2(gate, -config.measurement_halfheight_r), Vector2(gate, config.measurement_halfheight_r), GOLD, true)
-		_text(world_to_screen(Vector2(gate, config.measurement_halfheight_r)) + Vector2(7, -8), "측정면  x=%.1f Rp" % gate, GOLD)
+		if config.get("measurement_kind", "gate") == "planet_exposure" and is_finite(mp):
+			for i in range(64):
+				var a: float = -PI / 2 + PI * i / 64; var b: float = -PI / 2 + PI * (i + 0.65) / 64
+				_world_line(Vector2(-cos(a), sin(a)) * (mp * pow(2 / (1 + cos(a)), 0.58) + 0.3), Vector2(-cos(b), sin(b)) * (mp * pow(2 / (1 + cos(b)), 0.58) + 0.3), GOLD)
+			_text(world_to_screen(Vector2(-mp - 0.3, 0)) + Vector2(7, -8), "지구 자기권 노출면 +0.3 Rp", GOLD)
+		else:
+			var gate: float = config.measurement_x_r
+			_world_line(Vector2(gate, -config.measurement_halfheight_r), Vector2(gate, config.measurement_halfheight_r), GOLD, true)
+			_text(world_to_screen(Vector2(gate, config.measurement_halfheight_r)) + Vector2(7, -8), "측정면  x=%.1f Rp" % gate, GOLD)
 	if layers.off:
 		for p in frame.get("off", []): draw_circle(world_to_screen(p.p), 1.8, Color(0.72, 0.77, 0.84, 0.33))
 	if layers.tails:

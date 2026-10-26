@@ -8,8 +8,28 @@ var flag: RefCounted
 var result: Dictionary = {}
 
 func run() -> void:
-	result = run_cell(config, timing, flag)
+	result = run_reliable(config, timing, flag)
 	result.merge(meta)
+
+## Re-run the same paired seed/window at dt/2, at most twice. The low-level
+## run_cell remains available for reproducing the original vacuum baseline.
+static func run_reliable(c: Dictionary, window: Dictionary, cancel_flag: RefCounted, attempt: Callable = Callable()) -> Dictionary:
+	var settings := c.duplicate(true)
+	var history: Array = []; var total_wall := 0.0; var total_work := 0
+	var row: Dictionary = {}
+	for retry in range(3):
+		if cancel_flag != null and cancel_flag.cancelled: return {"error": "cancelled", "attempts": history}
+		row = attempt.call(settings, window, cancel_flag) if attempt.is_valid() else run_cell(settings, window, cancel_flag)
+		if row.has("error"): return row
+		var crossings: int = row.off_crossings + row.on_crossings
+		var ratio: float = float(row.overflow_retired) / crossings if crossings > 0 else (INF if row.overflow_retired > 0 else 0.0)
+		total_wall += row.get("wall_s", 0.0); total_work += row.get("particle_steps", 0)
+		history.append({"dt_s": settings.dt_s, "retired": row.overflow_retired, "crossings": crossings, "retirement_ratio": ratio})
+		row.merge({"final_dt_s": settings.dt_s, "retirement_ratio": ratio, "retry_count": retry, "numerically_reliable": ratio <= 0.05, "numerical_status": "정상" if ratio <= 0.05 else "수치 신뢰 부족"}, true)
+		if ratio <= 0.05: break
+		settings.dt_s *= 0.5
+	row["attempts"] = history; row["wall_s"] = total_wall; row["particle_steps"] = total_work
+	return row
 
 ## Warm-up until the inflow reaches the gate, reset both branches' counters,
 ## then measure for a fixed physical window.

@@ -347,7 +347,7 @@ func snapshot() -> Dictionary:
 func checkpoint() -> Dictionary:
 	# Step commits replace arrays; previous Float64 particle arrays can be shared
 	# until both branches succeed, avoiding serialization on every numerical tick.
-	return {"accelerator_backend": accelerator.backend_label, "particles": particles, "impact_points": impact_points, "time_s": time_s, "rng_state": rng.state, "emission_remainder": emission_remainder, "next_id": next_id, "measured_number": measured_number, "measured_energy_j": measured_energy_j, "measured_tracers": measured_tracers, "deflection_sum_deg": deflection_sum_deg, "impacts": impacts, "max_gyro_angle": max_gyro_angle, "injected_tracers": injected_tracers, "expired_tracers":expired_tracers, "overflow_retired": overflow_retired, "latitude_number": latitude_number, "latitude_energy": latitude_energy, "latitude_samples": latitude_samples}
+	return {"accelerator_backend": accelerator.backend_label, "particles": particles, "impact_points": impact_points, "time_s": time_s, "measurement_epoch_s": measurement_epoch_s, "measured_number_sq": measured_number_sq, "measured_energy_sq": measured_energy_sq, "measured_area_time": measured_area_time, "rng_state": rng.state, "emission_remainder": emission_remainder, "next_id": next_id, "measured_number": measured_number, "measured_energy_j": measured_energy_j, "measured_tracers": measured_tracers, "deflection_sum_deg": deflection_sum_deg, "impacts": impacts, "max_gyro_angle": max_gyro_angle, "injected_tracers": injected_tracers, "expired_tracers":expired_tracers, "overflow_retired": overflow_retired, "latitude_number": latitude_number, "latitude_energy": latitude_energy, "latitude_samples": latitude_samples}
 
 func restore_checkpoint(state: Dictionary) -> void:
 	for key in state:

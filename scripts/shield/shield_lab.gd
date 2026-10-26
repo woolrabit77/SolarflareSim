@@ -22,6 +22,11 @@ var level_checks: Dictionary = {}
 var preset: OptionButton
 var wind_option: OptionButton
 var geometry_option: OptionButton
+var model_option: OptionButton
+var measurement_option: OptionButton
+var both_models: CheckBox
+var quick_preview: CheckBox
+var sample_label: Label
 var play_button: Button
 var time_label: Label
 var status_label: Label
@@ -235,6 +240,14 @@ func _build_inputs(parent: VBoxContainer) -> void:
 	_number(satellite, "축 방향 · °", "sat_angle_deg", -180, 180, 1, config.sat_angle_deg, 1, false, true)
 	_number(satellite, "위성 반지름 · km", "sat_radius_m", 1, 5000, 1, config.sat_radius_m / 1000, 1000, true, true)
 	var gate := _section(parent, "보호 대상 · 측정")
+	model_option = OptionButton.new(); model_option.add_item("진공 자기장"); model_option.add_item("가둔 자기장 · Shue 함수형 가정")
+	gate.add_child(model_option)
+	model_option.item_selected.connect(func(index: int):
+		if not _sync: set_parameter("field_model", "vacuum" if index == 0 else "confined"))
+	measurement_option = OptionButton.new(); measurement_option.add_item("위성 단독 측정면 · x=−1.1 Rp"); measurement_option.add_item("지구 자기권 노출 · 경계 +0.3 Rp")
+	gate.add_child(measurement_option)
+	measurement_option.item_selected.connect(func(index: int):
+		if not _sync: set_parameter("measurement_kind", "gate" if index == 0 else "planet_exposure"))
 	_number(gate, "측정면 반폭 · Rp", "measurement_halfheight_r", 0.1, 30, 0.1, 2)
 	var planet := CheckBox.new(); planet.text = "행성 고유 자기장 포함"; gate.add_child(planet); inputs.planet_field_enabled = planet
 	planet.toggled.connect(func(value: bool):
@@ -296,10 +309,15 @@ func _build_experiment(parent: VBoxContainer) -> void:
 	_exp_number(parent, "최소 모멘트 · 10^", "moment_min_exp", 12, 25, 0.1, 21)
 	_exp_number(parent, "최대 모멘트 · 10^", "moment_max_exp", 12, 25, 0.1, 23)
 	_exp_number(parent, "모멘트 개수 · 로그 간격", "moment_count", 1, 20, 1, 3)
-	_exp_number(parent, "seed 수", "seeds", 1, 30, 1, 2)
+	both_models = CheckBox.new(); both_models.text = "두 자기장 모델 모두 실행 · 비용 2배"; parent.add_child(both_models)
+	both_models.toggled.connect(func(_v: bool): _update_estimate())
+	quick_preview = CheckBox.new(); quick_preview.text = "빠른 미리보기 · 정량 사용 불가"; parent.add_child(quick_preview)
+	quick_preview.toggled.connect(set_statistics_preview)
+	_exp_number(parent, "seed 수", "seeds", 1, 30, 1, Experiment.DEFAULT_SEEDS)
 	_exp_number(parent, "목표 감소율 η · %", "target_pct", 0, 100, 1, 50)
-	_exp_number(parent, "목표 OFF 통과 수", "target_crossings", 1, 10000, 1, 60)
-	_exp_number(parent, "추적 입자 수 / 칸", "tracers", 16, 2000, 1, 120)
+	_exp_number(parent, "목표 OFF 통과 수", "target_crossings", 1, 10000, 1, Experiment.DEFAULT_CROSSINGS)
+	_exp_number(parent, "추적 입자 수 / 칸", "tracers", 16, 2000, 1, Experiment.DEFAULT_TRACERS)
+	sample_label = _label(parent, "정량 설정", 12)
 	estimate_label = _label(parent, "", 12)
 	var controls := HBoxContainer.new(); parent.add_child(controls)
 	_button(controls, "실험 시작", func(): start_experiment())
@@ -342,6 +360,10 @@ func _sync_inputs() -> void:
 		var slider: HSlider = control.get_meta("slider")
 		slider.set_value_no_signal(log(maxf(value, 1e-30)) / log(10.0) if control.get_meta("logarithmic") else value)
 	geometry_option.select(maxi(["Dipole", "Toroidal", "Multipole"].find(config.geometry), 0))
+	model_option.select(1 if config.field_model == "confined" else 0)
+	measurement_option.select(1 if config.measurement_kind == "planet_exposure" else 0)
+	both_models.disabled = config.measurement_kind == "planet_exposure"
+	if both_models.disabled: both_models.set_pressed_no_signal(false)
 	var wind_index := 4
 	for i in range(LEVELS.size()):
 		var w: Array = Config.WIND[LEVELS[i]]
@@ -353,6 +375,8 @@ func _sync_inputs() -> void:
 func set_parameter(key: String, value: Variant, live: bool = false) -> void:
 	var candidate := config.duplicate(true)
 	candidate[key] = value
+	if key == "measurement_kind" and value == "planet_exposure": candidate.field_model = "confined"; candidate.planet_field_enabled = true
+	if (key == "field_model" and value == "vacuum") or (key == "planet_field_enabled" and not value): candidate.measurement_kind = "gate"
 	if key in ["seed", "tracers"]: candidate[key] = int(value)
 	if key in ["sat_moment_am2", "sat_radius_m", "geometry"]:
 		candidate.sat_ampere_turns = candidate.sat_moment_am2 / (PI * candidate.sat_radius_m * candidate.sat_radius_m)
@@ -412,8 +436,11 @@ func _update_theory() -> void:
 	regime_title.modulate = Color("f0bb78") if regime.id in ["fluid", "transition"] else Color("72d5c6")
 	regime_values.text = "시험 입자: %s  ·  이론: %s\n거품 %s km · dᵢ %s km · rɡ %s km" % [regime.particle, regime.theory, _fmt(theory.bubble_m / 1000), _fmt(regime.ion_inertial_m / 1000), _fmt(regime.boundary_gyroradius_m / 1000)]
 	regime_detail.text = regime.detail + "\n" + "\n".join(regime.notes)
+	regime_detail.text += "\n" + {"fluid": "유체 영역: 가둔 모델을 우선 해석합니다.", "kinetic": "비자화 산란: 진공 모델은 한쪽 경계입니다. 전자–이온 분리 전기장이 빠집니다.", "transition": "전이 영역: 두 모델의 값을 범위로만 해석합니다."}.get(regime.id, "이상적 외부장 가정을 확인하세요.")
+	if config.field_model == "confined": regime_detail.text += "\nShue 함수형 가정 · α=0.58 · 평면 영상 전류 근사"
 	pressure_label.text = "동압 %s nPa · 총압 %s nPa" % [_fmt(theory.wind.dynamic_pressure_pa * 1e9), _fmt(theory.wind.total_pressure_pa * 1e9)]
-	planet_warning.text = "진공 쌍극자에서는 지구 장이 측정면을 가려 기준값이 0이 될 수 있습니다 (Störmer)." if config.planet_field_enabled else "위성 단독 조건 · 지구 몸체의 흡수는 유지"
+	planet_warning.text = ("지구 경계 바깥 노출 측정 · 닫힌 자기권 안쪽 E=0" if config.measurement_kind == "planet_exposure" else "지구 장 ON: 내부 측정면의 통과는 거의 0이 정상입니다.") if config.planet_field_enabled else "위성 단독 조건 · 지구 몸체의 흡수는 유지"
+	if theory.inside_planet_magnetosphere: planet_warning.text += "\n자기권계면 내부 · 위성은 행성 내부에서 진공 규칙"
 	view.set_config(config, theory)
 	var curves: Array = []
 	for i in range(LEVELS.size()):
@@ -434,7 +461,7 @@ static func _interval(eta: float, off: int, on: int) -> String:
 	if not is_finite(eta) or off == 0: return "N/A"
 	var ratio: float = 1.0 - eta / 100.0
 	var half: float = 196.0 * sqrt(maxf(on, 1) / (float(off) * off) + ratio * ratio / off)
-	return "[%.1f, %.1f]%%" % [eta - half, eta + half]
+	return "[%.1f, %.1f]%%" % [clampf(eta - half, 0, 100), clampf(eta + half, 0, 100)]
 
 func _published() -> void:
 	if view == null or runner.frame.is_empty(): return
@@ -446,6 +473,9 @@ func _published() -> void:
 	var particle: float = row.particle_pct; var energy: float = row.energy_pct
 	eta_label.text = "η 입자  %s%%\nη 에너지  %s%%" % [_fmt(particle), _fmt(energy)]
 	if not is_finite(particle): eta_label.text = "η 입자  N/A\nη 에너지  N/A"
+	var reliability: String = theory.get("regime", {}).get("particle", "낮음")
+	eta_label.text += "\n시험 입자 신뢰도: " + reliability + (" · 참고값" if reliability == "낮음" else "")
+	eta_label.modulate = Color("98a1ae") if reliability == "낮음" else Color.WHITE
 	var off: int = row.off_crossing_tracers; var on: int = row.crossing_tracers
 	live_detail.text = "95%% 계수 근사: %s\n에너지 95%% 계수 근사: %s\nOFF / ON 통과: %d / %d\n플럭스 OFF: %s m⁻²s⁻¹\n플럭스 ON: %s m⁻²s⁻¹\n동압: %s nPa\n보정 자기권계면: %s Rp\n충격파 코: %s Rp (Farris–Russell 근사)\n위성 거품: %s km\n수치 한도 퇴역: %d" % [_interval(particle, off, on), _interval(energy, off, on), off, on, _fmt(row.off_particle_flux_m2_s), _fmt(row.particle_flux_m2_s), _fmt(row.dynamic_pressure_pa * 1e9), _fmt(theory.get("planet_standoff_m", NAN) / config.radius_m), _fmt(theory.get("bow_shock_m", NAN) / config.radius_m), _fmt(theory.get("bubble_m", NAN) / 1000), frame.overflow_retired]
 	if frame.overflow_retired > 0.05 * maxi(off + on, 1): live_detail.text += "\n주의: 수치 한도 퇴역이 측정 통과의 5% 초과"
@@ -483,13 +513,20 @@ func experiment_spec() -> Dictionary:
 	for i in range(count):
 		var moment := pow(10, lerpf(low, high, float(i) / maxi(count - 1, 1)))
 		if not moment in moments: moments.append(moment)
-	return {"base": config.duplicate(true), "geometries": geometries, "distances_m": distances, "levels": levels, "moments": moments, "seeds": int(experiment_inputs.seeds.value), "gate_halfheight_r": config.measurement_halfheight_r, "target_crossings": int(experiment_inputs.target_crossings.value), "tracers": int(experiment_inputs.tracers.value), "target_pct": experiment_inputs.target_pct.value}
+	return {"base": config.duplicate(true), "geometries": geometries, "distances_m": distances, "levels": levels, "moments": moments, "seeds": int(experiment_inputs.seeds.value), "gate_halfheight_r": config.measurement_halfheight_r, "target_crossings": int(experiment_inputs.target_crossings.value), "tracers": int(experiment_inputs.tracers.value), "target_pct": experiment_inputs.target_pct.value, "both_models": both_models.button_pressed, "preview": quick_preview.button_pressed}
+
+func set_statistics_preview(value: bool) -> void:
+	experiment_inputs.seeds.value = 2 if value else Experiment.DEFAULT_SEEDS
+	experiment_inputs.target_crossings.value = 60 if value else Experiment.DEFAULT_CROSSINGS
+	experiment_inputs.tracers.value = 120 if value else Experiment.DEFAULT_TRACERS
+	_update_estimate()
 
 func _update_estimate() -> void:
 	if estimate_label == null or not experiment_inputs.has("tracers"): return
 	var spec := experiment_spec()
 	if spec.has("error"): estimate_label.text = spec.error; return
 	var estimate: Dictionary = experiment.estimate(spec)
+	if sample_label != null: sample_label.text = "미리보기 · 정량 사용 불가" if Experiment.is_preview(spec) else "정량 설정 · seed 5 이상 / OFF 목표 400 이상"
 	estimate_label.text = "%d칸 · 예상 %s · 병렬 %d개\n30 µs/입자·단계 기준" % [estimate.cells, _duration(estimate.wall_s), experiment.workers]
 	if estimate.invalid > 0: estimate_label.text += "\n조건 오류: " + estimate.first_error
 	elif estimate.wall_s > 1800: estimate_label.text += "\n주의: 30분을 넘는 계산입니다. 범위를 줄일 수 있습니다."
@@ -513,9 +550,9 @@ func _experiment_updated() -> void:
 	var aggregate: Array = Experiment.aggregate(experiment.results)
 	var groups := {}
 	for row in aggregate:
-		var name := "%s %.1fRp %s" % [Lang.text(row.geometry), row.distance_m / config.radius_m, Lang.text(row.level)]
+		var name := "%s %.1fRp %s · %s · %s" % [Lang.text(row.geometry), row.distance_m / config.radius_m, Lang.text(row.level), "진공" if row.field_model == "vacuum" else "가둔", "노출" if row.measurement_kind == "planet_exposure" else "측정면"]
 		if not groups.has(name): groups[name] = []
-		groups[name].append({"x": row.moment, "y": row.mean_pct, "lo": row.ci_low_pct, "hi": row.ci_high_pct})
+		groups[name].append({"x": row.moment, "y": row.mean_pct, "lo": row.display_ci_low_pct, "hi": row.display_ci_high_pct})
 	var curves: Array = []
 	for name in groups: curves.append({"name": name, "color": COLORS[curves.size() % COLORS.size()], "points": groups[name]})
 	var target: float = experiment.spec.get("target_pct", experiment_inputs.target_pct.value)
@@ -527,9 +564,9 @@ func _experiment_updated() -> void:
 		var theoretical := Scaling.summary(c, experiment.spec.gate_halfheight_r * c.radius_m)
 		var warning := false
 		for cell in experiment.results:
-			if not cell.has("error") and cell.geometry == row.geometry and cell.distance_m == row.distance_m and cell.level == row.level:
+			if not cell.has("error") and Experiment.group_id(cell, false) == Experiment.group_id(row, false):
 				warning = warning or cell.get("overflow_retired", 0) > 0.05 * (cell.off_crossings + cell.on_crossings)
-		var values := ["%s / %.1f Rp / %s" % [Lang.text(row.geometry), row.distance_m / config.radius_m, Lang.text(row.level)], _fmt(row.min_moment_ci), _fmt(row.min_moment_mean), _fmt(theoretical.required_moment), row.status + (" · 수치 퇴역 >5%" if warning else "")]
+		var values := ["%s / %.1f Rp / %s / %s" % [Lang.text(row.geometry), row.distance_m / config.radius_m, Lang.text(row.level), "진공" if row.field_model == "vacuum" else "가둔"], _fmt(row.min_moment_ci), _fmt(row.min_moment_mean), _fmt(theoretical.required_moment), row.status + (" · 수치 신뢰 부족" if warning else "")]
 		for i in range(5): item.set_text(i, values[i]); item.set_tooltip_text(i, values[i])
 		if warning: item.set_custom_color(4, Color("edb874"))
 	progress_bar.value = 100.0 * experiment.results.size() / maxi(experiment.total, 1)
