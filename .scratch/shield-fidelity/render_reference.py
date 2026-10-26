@@ -1,5 +1,6 @@
 """Generate the Korean reference record from local run evidence; never fill missing results."""
 import datetime as dt
+import csv
 import json
 from pathlib import Path
 root = Path(__file__).resolve().parents[2]
@@ -10,6 +11,7 @@ def read(name, fallback=None):
 plan = read('plan.json')
 saved = read('checkpoint.json') or read('checkpoint.json.bak')
 analysis = read('analysis.json')
+saved = analysis.get('source_checkpoint', saved)
 spec = plan['spec']; radius = spec['base']['radius_m']
 def fmt(value):
     return '미확인' if value is None else f'{value:.4g}'
@@ -40,7 +42,8 @@ for moment in [1e20, 3e21, 3e22]:
 lines += ['', '평면 그림자 이론 필요 모멘트는 같은 12 Rp·조용함·반폭 2 Rp에서 약 1.45×10²¹ A·m²다. 수치 신뢰 부족 seed는 평균·구간에서 제외하며, 요청한 seed가 다 모이지 않은 점은 최소 모멘트에서 제외한다. Student t 구간은 seed 간 변동만 포함한다. 모든 ON 계수가 0이면 t 구간이 0폭이 될 수 있으므로 별도 계수 근사도 함께 읽어야 한다. 두 구간 모두 물리 모형 오차를 포함하지 않는다.', '',
           '## 최소 모멘트 표', '',
           'CI 기준은 95% 하한이 목표를 넘는 가장 작은 유효 시험점이다. 평균 보간은 인접한 유효 모멘트 사이의 로그 보간이며 결측·제외 점을 가로질러 보간하지 않는다. 미확인은 미실행·미완료 또는 유효 표본 없음이다. 이론 열은 평면 측정면의 그림자 근사이며 곡선 노출면에는 대응하는 해석식을 검증하지 않아 미적용으로 적는다.', '',
-          '| 형상 | 거리 Rp | 강도 | 측정 | 목표 % | 진공 CI / 평균 | 가둔 CI / 평균 | 평면 이론 | 상태 |', '|---|---:|---|---|---:|---|---|---|---|']
+          '입자 계산을 기다리지 않아도 산출되는 이론·적용 영역은 선택된 모든 조건에 계산했다. 이론 열은 선택 폭 전체를 덮는 그림자 필요 모멘트로, η 50%·90%에 따로 맞춘 값이 아니다. 아래 상태의 유효 모멘트 개수를 함께 확인한다.', '',
+          '| 형상 | 거리 Rp | 강도 | 측정 | 목표 % | 진공 CI / 평균 | 가둔 CI / 평균 | 평면 이론 | 이론 적용 영역 범위 | 상태 |', '|---|---:|---|---|---:|---|---|---|---|---|']
 mins = {group_key(r): r for r in analysis.get('minimum', []) if not r.get('comparison')}
 for geometry in spec['geometries']:
     for distance in spec['distances_m']:
@@ -48,14 +51,26 @@ for geometry in spec['geometries']:
             if any(all(o.get(k, v) == v for k, v in [('geometry', geometry), ('distance_m', distance), ('level', level)]) for o in spec.get('exclude', [])): continue
             for measurement in ['gate', 'planet_exposure']:
                 for target in [50., 90.]:
-                    values, statuses, theory = [], [], None
+                    theoretical = [r for r in analysis.get('theory_grid', []) if r['geometry']==geometry and r['distance_m']==distance and r['level']==level]
+                    values, statuses = [], []
+                    theory = theoretical[0]['theory_gate_required_moment'] if theoretical else None
+                    regimes = sorted({r['regime']['title'] for r in theoretical})
                     for model in ['vacuum', 'confined']:
                         r = mins.get((geometry, distance, level, measurement, model, target), {})
                         values.append('미적용' if measurement=='planet_exposure' and model=='vacuum' else f"{fmt(r.get('min_moment_ci'))} / {fmt(r.get('min_moment_mean'))}")
-                        if r: statuses.append(('진공 ' if model=='vacuum' else '가둔 ') + r.get('status', '미확인')); theory = r.get('theory_gate_required_moment')
-                    lines.append(f"| {'쌍극자' if geometry=='Dipole' else '다중극자'} | {distance/radius:.2f} | {level} | {'측정면' if measurement=='gate' else '노출'} | {target:.0f} | {values[0]} | {values[1]} | {fmt(theory) if measurement=='gate' else '미적용'} | {'; '.join(statuses) or '미확인'} |")
+                        if r: statuses.append(('진공 ' if model=='vacuum' else '가둔 ') + r.get('status', '미확인') + f"; 유효 {r.get('eligible_moments',0)}/{r.get('expected_moments',6)}점, 수집 {r.get('received_moments',0)}점")
+                    lines.append(f"| {'쌍극자' if geometry=='Dipole' else '다중극자'} | {distance/radius:.2f} | {level} | {'측정면' if measurement=='gate' else '노출'} | {target:.0f} | {values[0]} | {values[1]} | {fmt(theory) if measurement=='gate' else '미적용'} | {' / '.join(regimes) or '미확인'} | {'; '.join(statuses) or '입자 계산 미확인'} |")
 lines += ['', '토로이드: 모든 거리·폭풍 조건에서 이상적 외부장 없음. 별도 입자 칸을 만들지 않았다.', '',
-          '## 수치 신뢰 부족 칸', '', '| 형상 | 거리 Rp | 강도 | 모멘트 | 모델 / 측정 | seed | 최종 dt s | 퇴역 비율 |', '|---|---:|---|---:|---|---:|---:|---:|']
+          '## 원래 축 전체의 이론 요약', '',
+          '입자 실행의 네 범위 축소와 별개로 원래 거리 4·강도 3·형상 2·모멘트 8점의 이론 192점도 계산했다. 아래 24조건의 이론 열은 입자 계산 완료를 뜻하지 않는다. 선택된 모멘트 범위의 적용 영역이며 η 목표별 실측 최소값이 아니다.', '',
+          '| 형상 | 거리 Rp | 강도 | 평면 그림자 필요 모멘트 A·m² | 8개 모멘트의 적용 영역 범위 |', '|---|---:|---|---:|---|']
+theory_groups = {}
+for row in analysis.get('theory_full_grid', []):
+    theory_groups.setdefault((row['geometry'], row['distance_m'], row['level']), []).append(row)
+for (geometry, distance, level), points in theory_groups.items():
+    regimes = sorted({r['regime']['title'] for r in points})
+    lines.append(f"| {'쌍극자' if geometry=='Dipole' else '다중극자'} | {distance/radius:.2f} | {level} | {fmt(points[0]['theory_gate_required_moment'])} | {' / '.join(regimes)} |")
+lines += ['', '## 수치 신뢰 부족 칸', '', '| 형상 | 거리 Rp | 강도 | 모멘트 | 모델 / 측정 | seed | 최종 dt s | 퇴역 비율 |', '|---|---:|---|---:|---|---:|---:|---:|']
 bad = [r for r in saved.get('results', []) if not r.get('numerically_reliable', True) or r.get('error')]
 for r in bad:
     lines.append(f"| {r['geometry']} | {r['distance_m']/radius:.2f} | {r['level']} | {r['moment']:.4g} | {r['field_model']} / {r['measurement_kind']} | {r['seed']} | {fmt(r.get('final_dt_s'))} | {fmt(r.get('retirement_ratio'))} |")
@@ -65,4 +80,9 @@ lines += ['', '## 한계와 재시작', '',
           '원자료는 `validation/shield-reference/`의 칸별 CSV·집계 CSV·최소 모멘트 CSV·JSON과 `checkpoint.json`이다. 체크포인트는 임시 파일 저장 뒤 이전 정상본 `.bak`을 보존하고 교체한다. 같은 코드 SHA256과 유효 설정·측정 창 fingerprint가 맞는 완료 칸만 복구한다. 코드가 바뀌면 이전 부분 결과를 별도 폴더에 보존한 뒤 새 실행을 시작해야 한다. 재시작에도 이전 누적 실행 시간을 6시간 상한에서 차감한다.', '',
           '실행: `.scratch/shield-fidelity/run_reference.ps1`. 진행 중 중단되면 마지막 정상 체크포인트에서 복구한다. 원자료의 raw CI는 자르지 않으며 화면에만 0–100%를 적용한다. [전체 테스트 기록](SHIELD_FIDELITY_TESTS.md).']
 (root / 'docs/SHIELD_REFERENCE_RUN.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+for key, name in [('theory_grid', 'theory-selected.csv'), ('theory_full_grid', 'theory-original.csv')]:
+    flat = [{'geometry': r['geometry'], 'distance_m': r['distance_m'], 'level': r['level'], 'moment_am2': r['moment'], 'theory_gate_required_moment_am2': r['theory_gate_required_moment'], 'bubble_m': r['bubble_m'], 'regime': r['regime']['id'], 'particle_reliability': r['regime']['particle'], 'theory_reliability': r['regime']['theory'], 'ion_inertial_m': r['regime']['ion_inertial_m'], 'boundary_gyroradius_m': r['regime']['boundary_gyroradius_m'], 'total_pressure_pa': r['wind']['total_pressure_pa']} for r in analysis.get(key, [])]
+    if flat:
+        with (folder/name).open('w', encoding='utf-8-sig', newline='') as f:
+            writer = csv.DictWriter(f, list(flat[0])); writer.writeheader(); writer.writerows(flat)
 print(f"Reference document: {len(saved.get('results', []))} completed cells")

@@ -342,8 +342,10 @@
     "exit_code": 1,
     "timeout": false,
     "wall_s": 17.292,
-    "summary": "VERIFICATION: 36 passed, 1 failed",
-    "expected_skip": false
+    "summary": "VERIFICATION: 37 passed, 1 failed",
+    "expected_skip": false,
+    "refined_log": "shield_fidelity_tests.refined.log",
+    "refinement_scope": "same inner-gate criterion after prescribed retirement dt-halving"
   },
   {
     "test": "shield_lab_ui_tests.gd",

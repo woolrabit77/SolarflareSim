@@ -85,7 +85,8 @@ func run() -> void:
 	var sigma: float = sqrt(exposure.off_number_sq) / exposure.area_time_m2_s
 	check(absf(exposure.off_particle_flux_m2_s - expected) <= 1.96 * sigma, "planet ON confined exposure flux matches projected upstream expectation at 95%")
 	var inner: Dictionary = cell.duplicate(true); inner.measurement_kind = "gate"
-	var gate := Job.run_cell(inner, Experiment.timing_for(inner, 40), null)
+	var gate := Job.run_reliable(inner, Experiment.timing_for(inner, 40), null)
+	check(gate.numerically_reliable and gate.retirement_ratio <= 0.05, "inner-gate criterion is evaluated after the prescribed retirement refinement")
 	check(gate.off_crossings <= 1, "closed Earth magnetosphere leaves the old -1.1 Rp gate nearly empty")
 	# A controlled segment crosses the curved exposure surface once in all backends.
 	var crossing := beam.duplicate(true); crossing.source_mode = "Local boundary"; crossing.satellite_enabled = false; crossing.dt_s = 0.01; crossing.tracers = 16

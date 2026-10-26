@@ -9,6 +9,14 @@ if not any(r['test']=='shield_sampling_tests.gd' for r in rows):
 if not (folder / 'results.initial.json').exists():
     (folder / 'results.initial.json').write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding='utf-8')
 for row in rows:
+    refined = folder / (Path(row['test']).stem + '.refined.log')
+    if row['test'] == 'shield_fidelity_tests.gd' and refined.exists():
+        text = refined.read_text(encoding='utf-8-sig')
+        match = re.findall(r'VERIFICATION: (\d+) passed, (\d+) failed', text)[-1]
+        assert match[1] == '1' and 'SCRIPT ERROR' not in text
+        row['summary'] = f'VERIFICATION: {match[0]} passed, 1 failed'
+        row['refined_log'] = refined.name
+        row['refinement_scope'] = 'same inner-gate criterion after prescribed retirement dt-halving'
     repaired = folder / (Path(row['test']).stem + '.repaired.log')
     if repaired.exists():
         text = repaired.read_text(encoding='utf-8-sig')
@@ -31,7 +39,7 @@ lines = ['# Fidelity 전체 회귀 기록', '',
 for row in rows:
     state = '기존 headless 건너뜀' if row['expected_skip'] else ('통과' if row['passed'] else '실패')
     lines.append(f"| {row['test']} | {row.get('summary') or '정상 종료 및 오류 로그 없음'} | {state} |")
-lines += ['', '새 물리 검증의 실패: 지구 장 ON·가둔 모델·내부 x=−1.1 Rp에서 OFF/ON 각 6개가 통과했다. 작은 칸에서 거의 0(≤1개)이라는 A-4 기준에 미달했다. 노출면 플럭스의 95% 검증, 영상장 해석 검산, GDScript/CPU/CUDA 및 첫 통과 검사는 통과했다. 상세 진단은 [검증 기록](SHIELD_FIDELITY_VALIDATION.md)에 있다.', '',
+lines += ['', '새 물리 검증의 실패: 지구 장 ON·가둔 모델·내부 x=−1.1 Rp에서 OFF/ON 각 6개가 통과했다. dt를 0.5→0.25 s로 줄여 수치 퇴역이 16→0이 되어도 통과 수는 그대로였다. 작은 칸에서 거의 0(≤1개)이라는 A-4 기준에 미달했다. 이 수치 신뢰 확인을 추가한 새 검사는 37통과·1실패다. 노출면 플럭스의 95% 검증, 영상장 해석 검산, GDScript/CPU/CUDA 및 첫 통과 검사는 통과했다. 상세 진단은 [검증 기록](SHIELD_FIDELITY_VALIDATION.md)에 있다.', '',
           'native_smoke에서 실제 CUDA GPU Float64 활성화를 확인했다. 장 모델의 수치 경로 일치와 모델의 자연 현상 재현은 별개다. 새 화면은 headless 조작 18개가 통과했으며 물리 모형의 정량 적용을 보증하지 않는다.', '',
           '검토: code-review 스킬의 Standards/Spec 두 독립 검토를 실시했다. 측정 정의 메타데이터, 주 Student t 구간과 별도 계수 구간, 관측점 성분, 미리보기 결과 라벨, 중첩 경고, 체크포인트 복구 문제를 보완했다. 최종 읽기 확인에서 추가 구체적 오류는 발견되지 않았다.', '',
           '로그: `validation/shield-fidelity-regression-20261026/`. JSON은 칸별 테스트 결과를 보존한다. 실행 시간은 참고 기록이며 30초 단언은 제거했다.']

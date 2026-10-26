@@ -45,7 +45,7 @@ Godot 4.7.2, 격리 복사본에서 tests/*.gd 45개를 실행했다. 42개 정�
 | precision_ui_tests.gd | VERIFICATION: 12 passed, 0 failed | 통과 |
 | research_regressions.gd | VERIFICATION: 7 passed, 0 failed | 통과 |
 | research_replay_tests.gd | VERIFICATION: 26 passed, 0 failed | 통과 |
-| shield_fidelity_tests.gd | VERIFICATION: 36 passed, 1 failed | 실패 |
+| shield_fidelity_tests.gd | VERIFICATION: 37 passed, 1 failed | 실패 |
 | shield_lab_ui_tests.gd | VERIFICATION: 18 passed, 0 failed | 통과 |
 | solar_source_tests.gd | VERIFICATION: 32 passed, 0 failed | 통과 |
 | unified_color_cache_regressions.gd | UNIFIED COLOR CACHE: 3 passed, 0 failed | 통과 |
@@ -54,7 +54,7 @@ Godot 4.7.2, 격리 복사본에서 tests/*.gd 45개를 실행했다. 42개 정�
 | worker_lifecycle_tests.gd | VERIFICATION: 5 passed, 0 failed | 통과 |
 | shield_sampling_tests.gd | VERIFICATION: 27 passed, 0 failed | 통과 |
 
-새 물리 검증의 실패: 지구 장 ON·가둔 모델·내부 x=−1.1 Rp에서 OFF/ON 각 6개가 통과했다. 작은 칸에서 거의 0(≤1개)이라는 A-4 기준에 미달했다. 노출면 플럭스의 95% 검증, 영상장 해석 검산, GDScript/CPU/CUDA 및 첫 통과 검사는 통과했다. 상세 진단은 [검증 기록](SHIELD_FIDELITY_VALIDATION.md)에 있다.
+새 물리 검증의 실패: 지구 장 ON·가둔 모델·내부 x=−1.1 Rp에서 OFF/ON 각 6개가 통과했다. dt를 0.5→0.25 s로 줄여 수치 퇴역이 16→0이 되어도 통과 수는 그대로였다. 작은 칸에서 거의 0(≤1개)이라는 A-4 기준에 미달했다. 이 수치 신뢰 확인을 추가한 새 검사는 37통과·1실패다. 노출면 플럭스의 95% 검증, 영상장 해석 검산, GDScript/CPU/CUDA 및 첫 통과 검사는 통과했다. 상세 진단은 [검증 기록](SHIELD_FIDELITY_VALIDATION.md)에 있다.
 
 native_smoke에서 실제 CUDA GPU Float64 활성화를 확인했다. 장 모델의 수치 경로 일치와 모델의 자연 현상 재현은 별개다. 새 화면은 headless 조작 18개가 통과했으며 물리 모형의 정량 적용을 보증하지 않는다.
 

@@ -86,6 +86,10 @@
 			"passed": true
 		},
 		{
+			"name": "inner-gate criterion is evaluated after the prescribed retirement refinement",
+			"passed": true
+		},
+		{
 			"name": "closed Earth magnetosphere leaves the old -1.1 Rp gate nearly empty",
 			"passed": false
 		},
@@ -185,7 +189,7 @@
 			"overflow_retired": 6,
 			"particle_steps": 171298,
 			"planet_field_enabled": true,
-			"wall_s": 2.465186,
+			"wall_s": 3.391176,
 			"warm_s": 284.7837
 		},
 		"sigma": 179928687656.83005
@@ -193,33 +197,52 @@
 	"failed": 1,
 	"inner_gate": {
 		"area_time_m2_s": 0.0,
+		"attempts": [
+			{
+				"crossings": 12,
+				"dt_s": 0.5,
+				"retired": 16,
+				"retirement_ratio": 1.3333333333333333
+			},
+			{
+				"crossings": 12,
+				"dt_s": 0.25,
+				"retired": 0,
+				"retirement_ratio": 0.0
+			}
+		],
 		"backend": "Native CPU Float64",
 		"domain_halfheight_r": 17.682600412196898,
 		"eta_energy_pct": 0.0,
 		"eta_particle_pct": 0.0,
 		"field_model": "confined",
+		"final_dt_s": 0.25,
 		"measure_s": 1408.1980903263304,
 		"measurement_area_m2": 25484000.0,
 		"measurement_kind": "gate",
+		"numerical_status": "정상",
+		"numerically_reliable": true,
 		"off_crossings": 6,
-		"off_energy_j": 1440392.7216248326,
-		"off_impacts": 0,
+		"off_energy_j": 1440392.7216248407,
+		"off_impacts": 8,
 		"off_number": 1.0765463864434693e+22,
 		"off_number_sq": 1.9315869850755773e+43,
 		"off_particle_flux_m2_s": 300028490036.15826,
 		"on_crossings": 6,
-		"on_energy_j": 1440392.7216248326,
-		"on_impacts": 0,
+		"on_energy_j": 1440392.7216248407,
+		"on_impacts": 8,
 		"on_number": 1.0765463864434693e+22,
 		"on_number_sq": 1.9315869850755773e+43,
 		"on_particle_flux_m2_s": 300028490036.15826,
-		"overflow_retired": 16,
-		"particle_steps": 645206,
+		"overflow_retired": 0,
+		"particle_steps": 1929272,
 		"planet_field_enabled": true,
-		"wall_s": 10.737676,
+		"retirement_ratio": 0.0,
+		"retry_count": 1,
+		"wall_s": 34.679291,
 		"warm_s": 284.7837
 	},
-	"passed": 36,
+	"passed": 37,
 	"retry": {
 		"attempts": [
 			{
