@@ -45,4 +45,4 @@ User explicitly requested persistent work and execution of docs/agents/CODEX_SHI
 
 No .runtime writes, downloads/new libraries, removal of old functionality, coefficient tuning, weakened physics or tests. Existing --classic retained. Native compile cache redirected to .scratch/shield-fidelity/build-cache and requires escalation due Windows sandbox compiler rename restrictions. No further native build needed. Core fingerprints stored in plan/checkpoint; editing core while run is active risks postprocessing mismatch.
 
-Memory used: MEMORY.md59–73 runtime isolation and verification scope, rollout01a13e3a-e712-7f50-8d3d-e068a387b630. Final response must end in one oai-mem-citation block. No memory update authorized.
+Memory used: registry reordered during the run. The latest verified range is MEMORY.md28–34 (validation reuse, isolated runtime, model bounds), rollout01a13e3a-e712-7f50-8d3d-e068a387b630; research preference also points to01a14371-a72c-77d1-95ea-73f2615c8b7c. Re-check line ranges at final reporting if the registry reordered again. Final response must end in one oai-mem-citation block. No memory update authorized.
