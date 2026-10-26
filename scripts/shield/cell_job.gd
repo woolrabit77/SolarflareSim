@@ -47,10 +47,16 @@ static func run_cell(c: Dictionary, timing: Dictionary, flag: RefCounted) -> Dic
 			particle_steps += population + sim.off.injected_tracers + sim.on.injected_tracers - injected - (sim.off.expired_tracers + sim.on.expired_tracers - expired)
 	var off_n: float = sim.off.measured_number
 	var on_n: float = sim.on.measured_number
+	var off_row: Dictionary = sim.off.telemetry()
+	var on_row: Dictionary = sim.on.telemetry()
 	return {"off_number": off_n, "on_number": on_n, "off_energy_j": sim.off.measured_energy_j, "on_energy_j": sim.on.measured_energy_j,
 		"off_crossings": sim.off.measured_tracers, "on_crossings": sim.on.measured_tracers, "off_impacts": sim.off.impacts, "on_impacts": sim.on.impacts, "overflow_retired": sim.off.overflow_retired + sim.on.overflow_retired,
 		"eta_particle_pct": (1.0 - on_n / off_n) * 100.0 if off_n > 0.0 else NAN,
 		"eta_energy_pct": (1.0 - sim.on.measured_energy_j / sim.off.measured_energy_j) * 100.0 if sim.off.measured_energy_j > 0.0 else NAN,
 		"measure_s": timing.measure_s, "warm_s": timing.warm_s, "domain_halfheight_r": c.domain_halfheight_r,
 		"particle_steps": particle_steps, "planet_field_enabled": c.planet_field_enabled,
+		"field_model": c.get("field_model", "vacuum"), "measurement_kind": c.get("measurement_kind", "gate"),
+		"off_number_sq": sim.off.measured_number_sq, "on_number_sq": sim.on.measured_number_sq,
+		"off_particle_flux_m2_s": off_row.particle_flux_m2_s, "on_particle_flux_m2_s": on_row.particle_flux_m2_s,
+		"measurement_area_m2": off_row.measurement_area_m2, "area_time_m2_s": sim.off.measured_area_time,
 		"wall_s": float(Time.get_ticks_usec() - started) / 1e6, "backend": sim.on.accelerator.backend_label}

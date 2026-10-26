@@ -6,6 +6,7 @@ const Scaling = preload("res://scripts/shield/scaling.gd")
 const IO = preload("res://scripts/controller/data_io.gd")
 const CellJob = preload("res://scripts/shield/cell_job.gd")
 const EM = preload("res://scripts/physics/em.gd")
+const Confined = preload("res://scripts/shield/confined_field.gd")
 const LEVELS := ["Quiet", "Moderate", "Severe", "Extreme"]
 const DT_S: float = 0.5
 ## Two-sided 95% Student t critical values for df = 1..30.
@@ -68,6 +69,14 @@ static func cell_config(base: Dictionary, geometry: String, distance_m: float, l
 	var bubble: float = Scaling.bubble_radius(c, w.total_pressure_pa)
 	var bubble_r: float = bubble / r if is_finite(bubble) else 0.0
 	c.domain_halfheight_r = clampf(gate_halfheight_r + maxf(3.0 * spread_r, 2.0) + bubble_r, gate_halfheight_r + 2.0, 1000.0)
+	if c.get("measurement_kind", "gate") == "planet_exposure":
+		var model := Confined.new(c)
+		var mp: float = model.planet_r0[0]
+		if is_finite(mp) and mp > 0:
+			c.domain_upstream_r = maxf(c.domain_upstream_r, mp / r + 4.3)
+			length_x = (c.domain_upstream_r + c.domain_downstream_r) * r
+			spread_r = length_x * w.thermal_speed_m_s / w.speed_m_s / r
+			c.domain_halfheight_r = minf(1000, mp * pow(2, Confined.ALPHA) / r + 0.3 + maxf(3.0 * spread_r, 2) + bubble_r)
 	return c
 
 ## Warm-up until the inflow crosses the gate, then a measurement window sized
@@ -78,6 +87,10 @@ static func timing_for(c: Dictionary, target_crossings: int) -> Dictionary:
 	var length_x: float = dom.xmax - dom.xmin
 	var warm: float = 1.2 * (c.measurement_x_r * c.radius_m - dom.xmin) / u
 	var rate: float = float(c.tracers) * u / length_x * c.measurement_halfheight_r * c.radius_m / dom.height
+	if c.get("measurement_kind", "gate") == "planet_exposure":
+		var model := Confined.new(c)
+		var geometry: Dictionary = model.exposure(1e12)
+		rate = float(c.tracers) * u / length_x * geometry.projected_width_m / (2.0 * dom.height)
 	var measure: float = clampf(float(target_crossings) / maxf(rate, 1e-12), 0.5 * length_x / u, 40.0 * length_x / u)
 	return {"warm_s": warm, "measure_s": measure, "expected_off_crossings": rate * measure, "steps": ceili((warm + measure) / c.dt_s), "particle_steps": 2.0 * float(c.tracers) * ceilf((warm + measure) / c.dt_s)}
 
