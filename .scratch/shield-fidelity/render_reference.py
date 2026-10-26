@@ -1,0 +1,66 @@
+"""Generate the Korean reference record from local run evidence; never fill missing results."""
+import datetime as dt
+import json
+from pathlib import Path
+root = Path(__file__).resolve().parents[2]
+folder = root / 'docs/validation/shield-reference'
+def read(name, fallback=None):
+    try: return json.loads((folder / name).read_text(encoding='utf-8-sig'))
+    except (OSError, ValueError): return fallback if fallback is not None else {}
+plan = read('plan.json')
+saved = read('checkpoint.json') or read('checkpoint.json.bak')
+analysis = read('analysis.json')
+spec = plan['spec']; radius = spec['base']['radius_m']
+def fmt(value):
+    return '미확인' if value is None else f'{value:.4g}'
+def duration(value): return f'{value/3600:.3f}시간 ({value:.1f}초)'
+def group_key(row):
+    return tuple(row.get(k) for k in ['geometry', 'distance_m', 'level', 'measurement_kind', 'field_model', 'target_pct'])
+lines = ['# 자기 방패 기준 실행', '',
+         '이 표는 지정 장 시험 입자의 조건별 결과다. 자연 현상의 차폐 성능이나 실현성 판정으로 쓰지 않는다.', '',
+         f"상태: {'전체 칸 종료' if saved.get('complete') else ('6시간 상한 또는 중단에 따른 부분 결과' if saved.get('cancelled') else '계산 진행 중')}.",
+         f"실제 누적 벽시계 {duration(saved.get('elapsed_s', 0))}, 완료 {len(saved.get('results', []))}/{saved.get('total', 1740)}칸. 기록 갱신 {dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')}.", '',
+         '## 범위와 실행 예산', '',
+         '거리 12·30·100 Rp·L1(1.5×10⁹ m), 조용함·강함·극심함, 쌍극자·다중극자, 진공/가둔 위성 단독 측정면과 지구 장 ON·가둔 노출면을 계획했다. 토로이드는 외부장 없음으로 계산하지 않는다.', '',
+         '| 축소 단계 | 칸 수 | 예상 벽시계 |', '|---|---:|---:|']
+labels = ['전체 8모멘트', 'L1 극심함 제외', 'L1 강함 추가 제외', '다중극자 L1 추가 제외', '모멘트 8→6점']
+for stage in plan['estimates']:
+    lines.append(f"| {labels[stage['stage']]} | {stage['estimate']['cells']} | {duration(stage['estimate']['wall_s'])} |")
+lines += ['', '초기 30 µs/입자·단계, 병렬 8개 슬롯의 estimate() 결과다. 재실행은 제외한 예상이며 최대 두 번 재실행하면 기본 단계 수의 최대 7배다. 가둔 모델의 유입면을 위성 거품 코보다 4 Rp 바깥에 두어 초기부터 경계 안에서 주입하지 않는다. 이 조정 전의 첫 예상 94.38시간·최종 35.55시간보다 계산 영역이 늘었다.', '',
+          f"허용된 네 차례 축소 뒤에도 {duration(plan['estimates'][-1]['estimate']['wall_s'])}로 6시간을 넘는다. 추가 임의 축소나 통계 약화는 하지 않았다. 6시간의 실제 실행 상한에서 미완료 칸은 미확인으로 보존한다. 별도 필수 비교 30칸(12 Rp·조용함·세 모멘트·두 모델·seed 5)을 먼저 실행한다. 그 예상은 {duration(plan['comparison_estimate']['wall_s']) if 'comparison_estimate' in plan else '실행 시작 때 산정'}다.", '',
+          '정량 설정은 seed 5·OFF 목표 400·tracers 300, 위성 반지름 200 km, 측정면 반폭 2 Rp, Native CPU Float64다. OFF 목표는 고정 물리 창의 기대 계수이며 실제 계수는 표본 변동을 갖는다. 폭풍은 일정한 Config.WIND 프리셋이며 CME 시간열이 아니다. 전자 온도는 150,000 K다. dt는 0.5 s에서 시작하고 수치 퇴역 비율이 5%를 넘으면 0.25·0.125 s로 다시 실행한다.', '',
+          '## 12 Rp 조용한 태양풍의 두 모델 비교', '',
+          '| 모멘트 A·m² | 모델 | 유효 seed | 평균 η % | 95% 구간 원값 | 계수 근사 원값 | 적용 범위 |', '|---:|---|---:|---:|---|---|---|']
+for moment in [1e20, 3e21, 3e22]:
+    for model in ['vacuum', 'confined']:
+        row = next((r for r in analysis.get('summary', []) if r.get('comparison') and r['moment'] == moment and r['field_model'] == model), {})
+        lines.append(f"| {moment:.3g} | {'진공' if model=='vacuum' else '가둔'} | {row.get('seeds', 0)}/5 | {fmt(row.get('mean_pct'))} | [{fmt(row.get('ci_low_pct'))}, {fmt(row.get('ci_high_pct'))}] | [{fmt(row.get('counting_ci_low_pct'))}, {fmt(row.get('counting_ci_high_pct'))}] | {row.get('regime', {}).get('title', '미확인')} |")
+lines += ['', '평면 그림자 이론 필요 모멘트는 같은 12 Rp·조용함·반폭 2 Rp에서 약 1.45×10²¹ A·m²다. 수치 신뢰 부족 seed는 평균·구간에서 제외하며, 요청한 seed가 다 모이지 않은 점은 최소 모멘트에서 제외한다. Student t 구간은 seed 간 변동만 포함한다. 모든 ON 계수가 0이면 t 구간이 0폭이 될 수 있으므로 별도 계수 근사도 함께 읽어야 한다. 두 구간 모두 물리 모형 오차를 포함하지 않는다.', '',
+          '## 최소 모멘트 표', '',
+          'CI 기준은 95% 하한이 목표를 넘는 가장 작은 유효 시험점이다. 평균 보간은 인접한 유효 모멘트 사이의 로그 보간이며 결측·제외 점을 가로질러 보간하지 않는다. 미확인은 미실행·미완료 또는 유효 표본 없음이다. 이론 열은 평면 측정면의 그림자 근사이며 곡선 노출면에는 대응하는 해석식을 검증하지 않아 미적용으로 적는다.', '',
+          '| 형상 | 거리 Rp | 강도 | 측정 | 목표 % | 진공 CI / 평균 | 가둔 CI / 평균 | 평면 이론 | 상태 |', '|---|---:|---|---|---:|---|---|---|---|']
+mins = {group_key(r): r for r in analysis.get('minimum', []) if not r.get('comparison')}
+for geometry in spec['geometries']:
+    for distance in spec['distances_m']:
+        for level in spec['levels']:
+            if any(all(o.get(k, v) == v for k, v in [('geometry', geometry), ('distance_m', distance), ('level', level)]) for o in spec.get('exclude', [])): continue
+            for measurement in ['gate', 'planet_exposure']:
+                for target in [50., 90.]:
+                    values, statuses, theory = [], [], None
+                    for model in ['vacuum', 'confined']:
+                        r = mins.get((geometry, distance, level, measurement, model, target), {})
+                        values.append('미적용' if measurement=='planet_exposure' and model=='vacuum' else f"{fmt(r.get('min_moment_ci'))} / {fmt(r.get('min_moment_mean'))}")
+                        if r: statuses.append(('진공 ' if model=='vacuum' else '가둔 ') + r.get('status', '미확인')); theory = r.get('theory_gate_required_moment')
+                    lines.append(f"| {'쌍극자' if geometry=='Dipole' else '다중극자'} | {distance/radius:.2f} | {level} | {'측정면' if measurement=='gate' else '노출'} | {target:.0f} | {values[0]} | {values[1]} | {fmt(theory) if measurement=='gate' else '미적용'} | {'; '.join(statuses) or '미확인'} |")
+lines += ['', '토로이드: 모든 거리·폭풍 조건에서 이상적 외부장 없음. 별도 입자 칸을 만들지 않았다.', '',
+          '## 수치 신뢰 부족 칸', '', '| 형상 | 거리 Rp | 강도 | 모멘트 | 모델 / 측정 | seed | 최종 dt s | 퇴역 비율 |', '|---|---:|---|---:|---|---:|---:|---:|']
+bad = [r for r in saved.get('results', []) if not r.get('numerically_reliable', True) or r.get('error')]
+for r in bad:
+    lines.append(f"| {r['geometry']} | {r['distance_m']/radius:.2f} | {r['level']} | {r['moment']:.4g} | {r['field_model']} / {r['measurement_kind']} | {r['seed']} | {fmt(r.get('final_dt_s'))} | {fmt(r.get('retirement_ratio'))} |")
+if not bad: lines.append('| 현재 완료 칸에 해당 없음 | | | | | | | |')
+lines += ['', '## 한계와 재시작', '',
+          '위치는 2D, 속도는 3성분이다. 평면 영상 전류를 곡면에 적용하여 법선 장이 크게 남는다. 운동론 전기장·자가 일관 전류·재결합·충격파·자기초 감속이 없다. 유체 영역은 가둔 우선, 비자화 산란은 진공을 한쪽 경계로, 전이는 두 값의 범위로만 해석한다. [OMNI·달·에너지·내부 게이트 검증](SHIELD_FIDELITY_VALIDATION.md)의 미달 결과를 함께 읽는다.', '',
+          '원자료는 `validation/shield-reference/`의 칸별 CSV·집계 CSV·최소 모멘트 CSV·JSON과 `checkpoint.json`이다. 체크포인트는 임시 파일 저장 뒤 이전 정상본 `.bak`을 보존하고 교체한다. 같은 코드 SHA256과 유효 설정·측정 창 fingerprint가 맞는 완료 칸만 복구한다. 코드가 바뀌면 이전 부분 결과를 별도 폴더에 보존한 뒤 새 실행을 시작해야 한다. 재시작에도 이전 누적 실행 시간을 6시간 상한에서 차감한다.', '',
+          '실행: `.scratch/shield-fidelity/run_reference.ps1`. 진행 중 중단되면 마지막 정상 체크포인트에서 복구한다. 원자료의 raw CI는 자르지 않으며 화면에만 0–100%를 적용한다. [전체 테스트 기록](SHIELD_FIDELITY_TESTS.md).']
+(root / 'docs/SHIELD_REFERENCE_RUN.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+print(f"Reference document: {len(saved.get('results', []))} completed cells")

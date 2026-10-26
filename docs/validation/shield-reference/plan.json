@@ -1,0 +1,228 @@
+{
+	"cost_us_per_particle_step": 30,
+	"estimates": [
+		{
+			"estimate": {
+				"cells": 2880,
+				"first_error": "",
+				"invalid": 0,
+				"serial_s": 2848825.53,
+				"wall_s": 356468.77800000017
+			},
+			"excluded": [],
+			"moment_points": 8,
+			"stage": 0
+		},
+		{
+			"estimate": {
+				"cells": 2640,
+				"first_error": "",
+				"invalid": 0,
+				"serial_s": 2673905.04,
+				"wall_s": 335227.94999999995
+			},
+			"excluded": [
+				{
+					"distance_m": 1500000000.0,
+					"level": "Extreme"
+				}
+			],
+			"moment_points": 8,
+			"stage": 1
+		},
+		{
+			"estimate": {
+				"cells": 2400,
+				"first_error": "",
+				"invalid": 0,
+				"serial_s": 2145124.44,
+				"wall_s": 271851.3000000001
+			},
+			"excluded": [
+				{
+					"distance_m": 1500000000.0,
+					"level": "Extreme"
+				},
+				{
+					"distance_m": 1500000000.0,
+					"level": "Severe"
+				}
+			],
+			"moment_points": 8,
+			"stage": 2
+		},
+		{
+			"estimate": {
+				"cells": 2280,
+				"first_error": "",
+				"invalid": 0,
+				"serial_s": 1472561.37,
+				"wall_s": 184147.5779999998
+			},
+			"excluded": [
+				{
+					"distance_m": 1500000000.0,
+					"level": "Extreme"
+				},
+				{
+					"distance_m": 1500000000.0,
+					"level": "Severe"
+				},
+				{
+					"distance_m": 1500000000.0,
+					"geometry": "Multipole"
+				}
+			],
+			"moment_points": 8,
+			"stage": 3
+		},
+		{
+			"estimate": {
+				"cells": 1710,
+				"first_error": "",
+				"invalid": 0,
+				"serial_s": 1118649.42,
+				"wall_s": 139909.55399999995
+			},
+			"excluded": [
+				{
+					"distance_m": 1500000000.0,
+					"level": "Extreme"
+				},
+				{
+					"distance_m": 1500000000.0,
+					"level": "Severe"
+				},
+				{
+					"distance_m": 1500000000.0,
+					"geometry": "Multipole"
+				}
+			],
+			"moment_points": 6,
+			"stage": 4
+		}
+	],
+	"partial_if_over_budget": true,
+	"retry_cost": "base estimate excludes retries; worst-case step multiplier 7",
+	"spec": {
+		"base": {
+			"compute_backend": "Auto",
+			"custom_sources": [],
+			"density_1au_m3": 5000000.0,
+			"distance_au": 1.0,
+			"domain_downstream_r": 10.0,
+			"domain_halfheight_r": 12.0,
+			"domain_upstream_r": 18.0,
+			"dt_s": 0.05,
+			"electron_temperature_1au_k": 150000.0,
+			"field_model": "vacuum",
+			"geometry": "Dipole",
+			"gyro_limit_rad": 0.3,
+			"imf_1au_t": 5e-09,
+			"imf_angle_deg": 45.0,
+			"imf_elevation_deg": 0.0,
+			"ion_charge_c": 1.6021766340000001e-19,
+			"ion_mass_kg": 1.67262192369e-27,
+			"mass_kg": 5.9722e+24,
+			"max_substeps": 2048,
+			"measurement_halfheight_r": 2.0,
+			"measurement_kind": "gate",
+			"measurement_x_r": -1.1,
+			"orbit_phase_deg": 180.0,
+			"placement": "Fixed axis",
+			"planet": "Earth",
+			"planet_angle_deg": 79.0,
+			"planet_b_t": 3e-05,
+			"planet_elevation_deg": 0.0,
+			"planet_field_enabled": false,
+			"radius_m": 6371000.0,
+			"sat_ampere_turns": 100000000.0,
+			"sat_angle_deg": 90.0,
+			"sat_distance_m": 38226000.0,
+			"sat_elevation_deg": 0.0,
+			"sat_moment_am2": 1e+16,
+			"sat_radius_m": 200000.0,
+			"sat_y_m": 0.0,
+			"satellite_enabled": true,
+			"seed": 20261015,
+			"shield_on": true,
+			"source_mode": "Solar launch",
+			"species": "Protons",
+			"speed_m_s": 400000.0,
+			"start_at_arrival": true,
+			"storm_b_factor": 3.0,
+			"storm_density_factor": 4.0,
+			"storm_duration_s": 80.0,
+			"storm_enabled": false,
+			"storm_imf_angle_deg": 135.0,
+			"storm_speed_m_s": 900000.0,
+			"storm_start_s": 20.0,
+			"storm_temperature_factor": 3.0,
+			"temperature_1au_k": 100000.0,
+			"tracers": 160,
+			"wind_angle_deg": 0.0
+		},
+		"conditions": [
+			{
+				"field_model": "vacuum",
+				"measurement_kind": "gate",
+				"planet_field_enabled": false
+			},
+			{
+				"field_model": "confined",
+				"measurement_kind": "gate",
+				"planet_field_enabled": false
+			},
+			{
+				"field_model": "confined",
+				"measurement_kind": "planet_exposure",
+				"planet_field_enabled": true
+			}
+		],
+		"distances_m": [
+			76452000.0,
+			191130000.0,
+			637100000.0,
+			1500000000.0
+		],
+		"exclude": [
+			{
+				"distance_m": 1500000000.0,
+				"level": "Extreme"
+			},
+			{
+				"distance_m": 1500000000.0,
+				"level": "Severe"
+			},
+			{
+				"distance_m": 1500000000.0,
+				"geometry": "Multipole"
+			}
+		],
+		"export_base": "res://docs/validation/shield-reference/reference",
+		"gate_halfheight_r": 2.0,
+		"geometries": [
+			"Dipole",
+			"Multipole"
+		],
+		"levels": [
+			"Quiet",
+			"Severe",
+			"Extreme"
+		],
+		"moments": [
+			1e+18,
+			2.511886431509572e+19,
+			6.309573444801943e+20,
+			1.584893192461111e+22,
+			3.9810717055349855e+23,
+			1e+25
+		],
+		"seeds": 5,
+		"target_crossings": 400,
+		"target_pct": 50.0,
+		"tracers": 300
+	},
+	"toroid": "외부장 없음 · 계산하지 않음",
+	"wall_limit_s": 21600.0
+}
