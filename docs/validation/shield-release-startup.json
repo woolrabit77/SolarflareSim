@@ -1,0 +1,16 @@
+[
+  {
+    "mode": "default",
+    "exit_code": 0,
+    "timeout": false,
+    "engine_errors": false,
+    "log": "C:\\Users\\woolr\\Desktop\\자연재해 시뮬개발\\.scratch\\shield-lab\\release-default-verified.log"
+  },
+  {
+    "mode": "classic",
+    "exit_code": 0,
+    "timeout": false,
+    "engine_errors": false,
+    "log": "C:\\Users\\woolr\\Desktop\\자연재해 시뮬개발\\.scratch\\shield-lab\\release-classic-verified.log"
+  }
+]

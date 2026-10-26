@@ -1,4 +1,34 @@
-# Current verification — 2026-10-21
+# Current verification — 2026-10-26
+
+## 자기 방패 위성 실험실
+
+`docs/agents/CODEX_SHIELD_LAB_PROMPT.md`의 단일 화면, 기준 진단, 이론·통계, 자동 실험을 구현했다. 기존 미커밋 코드는 `5839d89`로 먼저 보존했다. `.runtime/`과 원 관측 자료를 수정하지 않도록 전체 회귀는 `.scratch/shield-lab/regression/` 사본에서 실행했다. 설치된 엔진·라이브러리만 사용했고 다운로드·새 외부 의존성은 없다.
+
+**최종 상태:** 전체 43개 스크립트 실행 후 수정한 범위만 추가 확인했다. 41개는 정상 완료, 기존 렌더 전용 2개(`coupled_render_capture`, `mhd_completed_capture`)는 headless 환경에서 명시적으로 제외됐다. 새 실패 0, 최종 실행 로그의 SCRIPT ERROR 0이다. 파일별 결과는 [전체 결과표](validation/shield-regression-20261026/RESULTS.md), 구조화 결과는 [final-results.json](validation/shield-regression-20261026/final-results.json)에 있다. 최초 실행 결과와 로그는 같은 폴더에 보존했다.
+
+| 새 범위·수정 범위 | 최종 결과 |
+|---|---|
+| shield_lab_tests.gd | 23 통과 / 0 실패. 실제 12 Rp 강한 칸 22.532 s, OFF 54·ON 0·η 100%. 독립 기준 진단의 가중 통과량도 유지 |
+| shield_lab_ui_tests.gd | 18 통과 / 0 실패. 3개 프리셋, 이론 갱신, 30프레임 시각 증가, 입자 유지, 2칸 실험, 내보내기, 저장·복원, 최소 창 크기 |
+| run_tests.gd | 72 통과 / 0 실패. 퇴역 상태 저장 변경 후에만 추가 확인 |
+| native_acceleration_tests.gd | 25 통과 / 0 실패. CPU/CUDA Float64 일치·실패 되돌림 유지 |
+| particle_retirement_tests.gd | 10 통과 / 0 실패 |
+| 통계·seed 경계 검사 | 3 통과 / 0 실패. 부분 N/A 상태, 중복 모멘트 제거, seed 정수 범위 순환 |
+| 새 화면 실제 OpenGL 렌더 | NVIDIA RTX 4060, 1500×920·1100×700 확인. 아래 4개 PNG 저장 |
+
+이전 실행을 성공으로 덮어쓰지 않는다. 초기 UI 실행은 숫자 `%g` 표시 오류가 있어 실패했고 수정했다. 실제 칸은 처음 31.853 s, 사본의 전체 검사에서 41.188 s로 30초 기준에 실패했다. 최종 실험 전용 사전 공유·화면 이력 생략 후 22.532 s로 통과했다. 적분 간격·부분 단계·흡수·차폐 기대값은 바꾸지 않았다. 전체 검사 수집기가 `native_smoke.gd`의 정상 안내 `GPU: ... ERROR:`를 오류로 잘못 분류한 것도 로그를 대조해 바로잡았다. 실제 CUDA 비교는 정상 종료했고 위치 오차 0, 속도 오차 약 5.82×10⁻¹¹ m/s였다. 통과한 기존 범위를 전체 재실행하지 않았다.
+
+기준 차단 진단: 행성 장 포함 OFF/ON=0/0, 제외=54/0. 제외하면 통과가 회복돼 진공 지구 쌍극자의 Störmer 차단과 일치한다. 원수치·조건은 [shield-baseline.json](validation/shield-baseline.json), 해석은 [SHIELD_LAB.md](SHIELD_LAB.md)에 기록했다. 기준 0은 N/A로 표시한다.
+
+축소 자동 실험 예시: 쌍극자·12 Rp·조용한 태양풍, 모멘트 10²⁰ / 3×10²¹ / 3×10²² A·m², seed 2개(20261015, 20268934), tracers 40, 목표 OFF 12개, 반폭 1 Rp, 목표 η 50%의 6칸이 **10.14 s**에 완료됐다. η 평균은 각각 82.94 / 100 / 100%, seed t 95% 구간은 [42.79,123.08] / [100,100] / [100,100]%다. CI 기준 최소 시험 모멘트는 **3×10²¹ A·m²**, 평균 기준 첫 시험점은 **10²⁰ A·m²**, 같은 조건 이론값은 **1.448×10²¹ A·m²**다. 첫 점부터 평균 목표를 넘어 평균 기준값은 보간된 내부 최소가 아니다. **모든 조건에 수치 퇴역 >5% 경고가 있고 표본이 작다.** 두 seed의 ON이 모두 0일 때 t 구간 폭 0도 실제 차폐 불확실도가 없다는 뜻이 아니다. [원자료](validation/shield-experiment-example.json)와 CSV 3개·JSON을 `exports/`에 보존했다.
+
+Windows 실행 파일도 다시 내보냈다. 기본 화면과 `-- --classic` 모두 headless 시작·종료 코드 0, 오류 0이다. 별도 경로 검사에서 기존 `res://scenes/main.tscn`으로 전환됨을 확인했다(1 통과). 실행 파일 SHA-256은 `DD9E23148D1207DE4AB7CD5C137892B13FDEBD69AE278053C56E757C5D641307`, 크기는 303,669,376 bytes다. 출처는 `validation/shield-release-startup.json`이다. 정상 설치된 Godot export template을 사용했으며 `.runtime`에 쓰지 않았다.
+
+실제 렌더 캡처: [실시간](validation/shield-lab-main.png), [이론](validation/shield-lab-theory.png), [자동 실험](validation/shield-lab-experiment.png), [최소 창 크기](validation/shield-lab-minimum.png). 사용자 화면 조작 없이 별도 엔진 렌더로 생성해 직접 확인했다. 코드 검토의 두 축과 수정 내역은 [shield-review.md](validation/shield-review.md)에 있다.
+
+미확인·한계: 기존 MHD 렌더 전용 2개는 이번에 다시 렌더하지 않았다. 30분 이상 대형 스윕, 영역·해상도 수렴, 실제 우주환경 차폐율은 검증하지 않았다. 시험 입자는 2D3V 지정장, 거품·그림자·충격파는 이름과 식을 명시한 이론 추정이다. 예시 최소 모멘트를 실제 위성의 요구 사양으로 해석하지 않는다.
+
+## Earlier verification — 2026-10-21
 
 ## Retired wind-line reference fix and full headless triage — 2026-10-21
 

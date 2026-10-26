@@ -115,6 +115,13 @@ static func planet_standoff(c: Dictionary, pressure_pa: float) -> float:
 		else: hi = mid
 	return sqrt(lo * hi)
 
+## Farris–Russell gasdynamic nose offset, gamma=5/3; curvature radius ~= Rmp.
+static func bow_shock(c: Dictionary, w: Dictionary, magnetopause_m: float) -> float:
+	var fast2: float = (w.imf_t * w.imf_t / EM.MU0 + GAMMA * w.thermal_pressure_pa) / (w.density_m3 * c.ion_mass_kg)
+	var mach2: float = w.speed_m_s * w.speed_m_s / maxf(fast2, 1e-30)
+	if not is_finite(magnetopause_m) or mach2 <= 1.05 * 1.05: return NAN
+	return magnetopause_m * (1.0 + 0.81 * ((GAMMA - 1) * mach2 + 2.0) / ((GAMMA + 1) * (mach2 - 1.0)))
+
 ## A deflected-flow cavity refills from its edges at about the sound speed.
 static func refill_slope(w: Dictionary) -> float:
 	return w.sound_speed_m_s / maxf(w.speed_m_s, 1.0)
@@ -143,7 +150,7 @@ static func summary(c: Dictionary, protected_half_width_m: float) -> Dictionary:
 	return {"wind": w, "balance_field_t": balance_field(p), "boundary_field_t": balance_field(p) * COMPRESSION,
 		"distance_m": distance, "bubble_m": bubble, "shadow": shadow(c, w, bubble, distance),
 		"required_radius_m": need_r, "required_moment": need_m, "earth_moment_ratio": need_m / EARTH_MOMENT_AM2 if c.geometry != "Toroidal" else INF,
-		"planet_standoff_m": planet_mp, "inside_planet_magnetosphere": is_finite(planet_mp) and distance < planet_mp,
+		"planet_standoff_m": planet_mp, "bow_shock_m": bow_shock(c, w, planet_mp), "inside_planet_magnetosphere": is_finite(planet_mp) and distance < planet_mp,
 		"regime": regime(c, w, bubble, p, distance, planet_mp)}
 
 ## Required moment versus sunward distance for one wind condition (log-spaced).
@@ -176,7 +183,7 @@ static func regime(c: Dictionary, w: Dictionary, bubble_m: float, pressure_pa: f
 	if c.geometry == "Toroidal":
 		result.merge({"id": "none", "title": "외부장 없음", "detail": "이상적 토로이드는 코일 밖 자기장이 0이라 태양풍을 밀어낼 경계가 생기지 않습니다.", "particle": "적합", "theory": "적합"})
 	elif not is_finite(bubble_m) and is_nan(bubble_m):
-		result.merge({"id": "none", "title": "자기 거품 없음", "detail": "위성 표면에서도 자기압이 태양풍 압력보다 작습니다. 의미 있는 차폐를 기대할 수 없습니다.", "particle": "적합", "theory": "적합"})
+		result.merge({"id": "none", "title": "자기 거품 없음", "detail": "위성 표면의 자기압이 상류 총압보다 작아 압력 균형 경계를 찾지 못했습니다.", "particle": "적합", "theory": "적합"})
 	elif bubble_m >= 10.0 * d_i and bubble_m >= 10.0 * r_b:
 		result.merge({"id": "fluid", "title": "유체(MHD) 영역", "detail": "거품이 이온 관성 길이·회전 반경보다 훨씬 큽니다. 자기권계면 전류와 압축이 지배적이므로 시험 입자는 경계를 만들지 못합니다. 압력 균형 이론이 더 신뢰할 만합니다.", "particle": "낮음", "theory": "적합"})
 	elif bubble_m < d_i and bubble_m < r_b:

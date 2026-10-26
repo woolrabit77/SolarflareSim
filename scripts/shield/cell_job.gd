@@ -15,7 +15,11 @@ func run() -> void:
 ## then measure for a fixed physical window.
 static func run_cell(c: Dictionary, timing: Dictionary, flag: RefCounted) -> Dictionary:
 	var started := Time.get_ticks_usec()
-	var sim := Simulation.new(c)
+	var batch_config := c.duplicate(true)
+	# A failed cell is discarded, so its private native state need not be copied
+	# for rollback. The regular engine path keeps its original transaction rule.
+	batch_config["batch_discard_on_error"] = true
+	var sim := Simulation.new(batch_config)
 	if not sim.last_error.is_empty():
 		return {"error": sim.last_error}
 	var measure_start: float = sim.on.time_s + timing.warm_s
@@ -35,7 +39,11 @@ static func run_cell(c: Dictionary, timing: Dictionary, flag: RefCounted) -> Dic
 			var population: int = sim.off.particles.size() + sim.on.particles.size()
 			var injected: int = sim.off.injected_tracers + sim.on.injected_tracers
 			var expired: int = sim.off.expired_tracers + sim.on.expired_tracers
-			if not sim.step(): return {"error": sim.last_error}
+			# Batch cells need only final counters. Skip per-step UI history and the
+			# paired rollback checkpoint: a failing cell is discarded in its entirety.
+			# Both branches still execute the identical ParticleEngine.step integrator.
+			if not sim.off.step(): return {"error": sim.off.last_error}
+			if not sim.on.step(): return {"error": sim.on.last_error}
 			particle_steps += population + sim.off.injected_tracers + sim.on.injected_tracers - injected - (sim.off.expired_tracers + sim.on.expired_tracers - expired)
 	var off_n: float = sim.off.measured_number
 	var on_n: float = sim.on.measured_number

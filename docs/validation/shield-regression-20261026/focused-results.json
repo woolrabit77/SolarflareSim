@@ -1,0 +1,30 @@
+[
+  {
+    "test": "run_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "wall_s": 2.351,
+    "summary": "VERIFICATION: 72 passed, 0 failed"
+  },
+  {
+    "test": "native_acceleration_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "wall_s": 3.307,
+    "summary": "VERIFICATION: 25 passed, 0 failed"
+  },
+  {
+    "test": "particle_retirement_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "wall_s": 0.606,
+    "summary": "VERIFICATION: 10 passed, 0 failed"
+  },
+  {
+    "test": "shield_lab_ui_tests.gd",
+    "passed": true,
+    "exit_code": 0,
+    "wall_s": 1.605,
+    "summary": "VERIFICATION: 18 passed, 0 failed"
+  }
+]

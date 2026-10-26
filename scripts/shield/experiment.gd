@@ -83,12 +83,15 @@ static func timing_for(c: Dictionary, target_crossings: int) -> Dictionary:
 
 func build_cells(s: Dictionary) -> Array:
 	var cells: Array = []
+	var moments: Array = []
+	for moment in s.moments:
+		if not moment in moments: moments.append(moment)
 	for geometry in s.geometries:
 		for distance in s.distances_m:
 			for level in s.levels:
-				for moment in s.moments:
+				for moment in moments:
 					for k in range(int(s.seeds)):
-						var seed: int = int(s.base.seed) + 7919 * k
+						var seed: int = (int(s.base.seed) + 7919 * k) % 2147483648
 						var c := cell_config(s.base, geometry, distance, level, moment, seed, s.gate_halfheight_r, s.tracers)
 						var error := Config.validate(c)
 						cells.append({"config": c, "timing": timing_for(c, s.target_crossings), "error": error,
@@ -103,7 +106,16 @@ func estimate(s: Dictionary, microseconds_per_particle_step: float = 30.0) -> Di
 		if not cell.error.is_empty(): invalid += 1
 		work += cell.timing.particle_steps
 	var serial: float = work * microseconds_per_particle_step / 1e6
-	return {"cells": cells.size(), "invalid": invalid, "serial_s": serial, "wall_s": serial / float(workers), "first_error": cells.filter(func(cell): return not cell.error.is_empty()).map(func(cell): return cell.error).front() if invalid > 0 else ""}
+	var slots := PackedFloat64Array()
+	slots.resize(maxi(mini(workers, cells.size()), 1)); slots.fill(0)
+	for cell in cells:
+		var slot := 0
+		for i in range(1, slots.size()):
+			if slots[i] < slots[slot]: slot = i
+		slots[slot] += cell.timing.particle_steps * microseconds_per_particle_step / 1e6
+	var wall := 0.0
+	for seconds in slots: wall = maxf(wall, seconds)
+	return {"cells": cells.size(), "invalid": invalid, "serial_s": serial, "wall_s": wall, "first_error": cells.filter(func(cell): return not cell.error.is_empty()).map(func(cell): return cell.error).front() if invalid > 0 else ""}
 
 func start(s: Dictionary) -> String:
 	if active: return "이미 실험이 진행 중입니다."
@@ -220,16 +232,22 @@ static func minimum_moments(agg: Array, target_pct: float) -> Array:
 		rows.sort_custom(func(a, b): return a.moment < b.moment)
 		var conservative := NAN
 		var interpolated := NAN
+		var valid_points := 0
+		var mean_reached := false
 		for i in range(rows.size()):
+			if is_finite(rows[i].mean_pct): valid_points += 1
+			if is_finite(rows[i].mean_pct) and rows[i].mean_pct >= target_pct: mean_reached = true
 			if is_nan(conservative) and is_finite(rows[i].ci_low_pct) and rows[i].ci_low_pct >= target_pct:
 				conservative = rows[i].moment
 			if is_nan(interpolated) and is_finite(rows[i].mean_pct) and rows[i].mean_pct >= target_pct:
 				if i == 0: interpolated = rows[i].moment
-				else:
+				elif is_finite(rows[i - 1].mean_pct):
 					var a: Dictionary = rows[i - 1]
 					var f: float = clampf((target_pct - a.mean_pct) / maxf(rows[i].mean_pct - a.mean_pct, 1e-12), 0.0, 1.0)
 					interpolated = exp(lerpf(log(a.moment), log(rows[i].moment), f))
 		var status := "도달" if is_finite(conservative) else ("평균만 도달 · 불확실" if is_finite(interpolated) else "시험 범위에서 미도달")
+		if mean_reached and not is_finite(conservative) and not is_finite(interpolated): status = "평균만 도달 · 보간 불가"
+		if valid_points == 0: status = "기준 통과 없음 · N/A"
 		out.append({"geometry": rows[0].geometry, "distance_m": rows[0].distance_m, "level": rows[0].level, "target_pct": target_pct,
 			"min_moment_ci": conservative, "min_moment_mean": interpolated, "max_tested": rows.back().moment, "status": status})
 	return out
@@ -238,6 +256,13 @@ func export_results(target_pct: float) -> Dictionary:
 	var base := IO.directory().path_join("shield-experiment-" + IO.stamp())
 	var agg := aggregate(results)
 	var mins := minimum_moments(agg, target_pct)
+	for row in mins:
+		var c := cell_config(spec.base, row.geometry, row.distance_m, row.level, 1e16, spec.base.seed, spec.gate_halfheight_r, spec.tracers)
+		row["theory_required_moment"] = Scaling.summary(c, spec.gate_halfheight_r * c.radius_m).required_moment
+		row["overflow_warning"] = false
+		for cell in results:
+			if not cell.has("error") and cell.geometry == row.geometry and cell.distance_m == row.distance_m and cell.level == row.level:
+				row.overflow_warning = row.overflow_warning or cell.get("overflow_retired", 0) > 0.05 * (cell.off_crossings + cell.on_crossings)
 	var tables := {"-cells.csv": results, "-summary.csv": agg, "-minimum.csv": mins}
 	for suffix in tables:
 		var rows: Array = tables[suffix]
@@ -254,6 +279,8 @@ func export_results(target_pct: float) -> Dictionary:
 				var v: Variant = row.get(key, "")
 				values.append("" if v is float and not is_finite(v) else str(v))
 			file.store_csv_line(values)
+		file.flush()
+		if file.get_error() != OK: return {"error": "CSV 쓰기 실패: " + base + suffix}
 	var data := IO.metadata(spec.base)
 	data["shield_experiment"] = {"spec": spec, "cells": results, "summary": agg, "minimum_moments": mins,
 		"method": {"measurement": "paired OFF/ON gate flux after warm-up; common random numbers per seed", "ci": "95% Student t over seeds; single seed uses counting approximation",

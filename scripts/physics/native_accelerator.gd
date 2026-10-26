@@ -63,7 +63,7 @@ func advance(c: Dictionary,domain: Dictionary,particles: Array,time: float) -> A
 		if error!=0 and not overflow:
 			var messages: Array=["","Substep budget exceeded","Numerical step underflow","Nonrelativistic validity limit/non-finite state","CUDA batch failed: "+backend_label]
 			return [{"error":messages[clampi(error,1,4)]+". State was rolled back."}]
-		var p: Dictionary=particles[i].duplicate()
+		var p: Dictionary=particles[i] if c.get("batch_discard_on_error",false) else particles[i].duplicate()
 		p.p=PackedFloat64Array([output[offset],output[offset+1],output[offset+2]])
 		p.v=PackedFloat64Array([output[offset+3],output[offset+4],output[offset+5]])
 		p.measured=bool(output[offset+13])

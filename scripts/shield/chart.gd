@@ -47,6 +47,12 @@ func _range() -> bool:
 					q = _transform(Vector2(p.x, item[key]))
 					low = low.min(q); high = high.max(q)
 	if not is_finite(low.x): return false
+	for line in references:
+		var axis: int = line.get("axis", 1)
+		var value: float = line.value
+		if not is_finite(value) or ((log_x if axis == 0 else log_y) and value <= 0): continue
+		var transformed: float = log(value) / log(10.0) if (log_x if axis == 0 else log_y) else value
+		low[axis] = minf(low[axis], transformed); high[axis] = maxf(high[axis], transformed)
 	for axis in range(2):
 		if high[axis] - low[axis] < 1e-9:
 			low[axis] -= 0.5; high[axis] += 0.5

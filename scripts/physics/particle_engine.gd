@@ -305,7 +305,7 @@ func telemetry() -> Dictionary:
 	var area: float = 2.0 * config.measurement_halfheight_r * config.radius_m # times 1 m extrusion depth
 	var arrival := Solar.first_arrival(config, fields.domain().xmin)
 	var measurement_time := maxf(time_s - measurement_epoch_s, 0.0)
-	return {"time_s": time_s, "measurement_elapsed_s": measurement_time, "solar_arrival_s": arrival, "dt_s": config.dt_s, "active_tracers": particles.size(), "crossing_tracers": measured_tracers, "number_crossed": measured_number, "energy_crossed_j": measured_energy_j, "particle_flux_m2_s": measured_number / (area * measurement_time) if measurement_time > 0.0 else NAN, "energy_flux_w_m2": measured_energy_j / (area * measurement_time) if measurement_time > 0.0 else NAN, "deflection_deg": deflection_sum_deg / measured_tracers if measured_tracers > 0 else NAN, "impacts": impacts, "density_m3": w.density, "speed_m_s": w.speed, "temperature_k": w.temperature, "dynamic_pressure_pa": w.dynamic_pressure, "thermal_pressure_pa": w.thermal_pressure, "magnetopause_m": estimate.magnetopause_m, "bow_shock_m": estimate.bow_shock_m, "max_gyro_angle_rad": max_gyro_angle}
+	return {"time_s": time_s, "measurement_elapsed_s": measurement_time, "solar_arrival_s": arrival, "dt_s": config.dt_s, "active_tracers": particles.size(), "crossing_tracers": measured_tracers, "number_crossed": measured_number, "energy_crossed_j": measured_energy_j, "particle_flux_m2_s": measured_number / (area * measurement_time) if measurement_time > 0.0 else NAN, "energy_flux_w_m2": measured_energy_j / (area * measurement_time) if measurement_time > 0.0 else NAN, "deflection_deg": deflection_sum_deg / measured_tracers if measured_tracers > 0 else NAN, "impacts": impacts, "overflow_retired": overflow_retired, "density_m3": w.density, "speed_m_s": w.speed, "temperature_k": w.temperature, "dynamic_pressure_pa": w.dynamic_pressure, "thermal_pressure_pa": w.thermal_pressure, "magnetopause_m": estimate.magnetopause_m, "bow_shock_m": estimate.bow_shock_m, "max_gyro_angle_rad": max_gyro_angle}
 
 func snapshot() -> Dictionary:
 	var ps: Array = []
@@ -315,7 +315,7 @@ func snapshot() -> Dictionary:
 		item.v = Array(p.v)
 		item.initial_v = Array(p.initial_v)
 		ps.append(item)
-	return {"compute_backend_actual": accelerator.backend_label, "time_s": time_s, "measurement_epoch_s": measurement_epoch_s, "rng_state": str(rng.state), "emission_remainder": emission_remainder, "next_id": next_id, "number": measured_number, "energy_j": measured_energy_j, "crossings": measured_tracers, "deflection_sum": deflection_sum_deg, "impacts": impacts, "impact_points": impact_points.duplicate(true), "max_gyro": max_gyro_angle, "injected": injected_tracers, "expired_tracers":expired_tracers, "latitude_number": Array(latitude_number), "latitude_energy": Array(latitude_energy), "latitude_samples": Array(latitude_samples), "particles": ps}
+	return {"compute_backend_actual": accelerator.backend_label, "time_s": time_s, "measurement_epoch_s": measurement_epoch_s, "rng_state": str(rng.state), "emission_remainder": emission_remainder, "next_id": next_id, "number": measured_number, "energy_j": measured_energy_j, "crossings": measured_tracers, "deflection_sum": deflection_sum_deg, "impacts": impacts, "impact_points": impact_points.duplicate(true), "max_gyro": max_gyro_angle, "injected": injected_tracers, "expired_tracers":expired_tracers, "overflow_retired":overflow_retired, "latitude_number": Array(latitude_number), "latitude_energy": Array(latitude_energy), "latitude_samples": Array(latitude_samples), "particles": ps}
 
 func checkpoint() -> Dictionary:
 	# Step commits replace arrays; previous Float64 particle arrays can be shared
@@ -345,6 +345,7 @@ func restore(s: Dictionary) -> void:
 	accelerator.backend_label=s.get("compute_backend_actual","GDScript Float64")
 	injected_tracers = int(s.injected)
 	expired_tracers = int(s.get("expired_tracers",0))
+	overflow_retired = int(s.get("overflow_retired",0))
 	reset_latitude()
 	if s.has("latitude_number"):
 		latitude_number=PackedFloat64Array(s.latitude_number)

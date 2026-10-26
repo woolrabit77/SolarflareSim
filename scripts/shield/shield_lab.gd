@@ -342,6 +342,11 @@ func _sync_inputs() -> void:
 		var slider: HSlider = control.get_meta("slider")
 		slider.set_value_no_signal(log(maxf(value, 1e-30)) / log(10.0) if control.get_meta("logarithmic") else value)
 	geometry_option.select(maxi(["Dipole", "Toroidal", "Multipole"].find(config.geometry), 0))
+	var wind_index := 4
+	for i in range(LEVELS.size()):
+		var w: Array = Config.WIND[LEVELS[i]]
+		if config.density_1au_m3 == w[0] and config.speed_m_s == w[1] and config.temperature_1au_k == w[2] and config.imf_1au_t == w[3]: wind_index = i
+	wind_option.select(wind_index)
 	_sync_moment()
 	_sync = false
 
@@ -360,6 +365,8 @@ func set_parameter(key: String, value: Variant, live: bool = false) -> void:
 		error = runner.apply_satellite(patch)
 		if not error.is_empty(): _message(error); _sync_inputs(); return
 		_history.clear(); _last_sample = -1
+		live_chart.set_data([])
+		_message("위성 변경 · 입자 유지 · 새 측정 창. 영역이 넓어지는 이동 직후에는 과도 상태가 포함됩니다.")
 	else: _debounce.start()
 	config = candidate
 	_sync_inputs()
@@ -387,6 +394,7 @@ func reset_simulation() -> void:
 	var error: String = runner.configure(config)
 	if not error.is_empty(): _message(error); return
 	_history.clear(); _last_sample = -1.0; view.trails.clear()
+	live_chart.set_data([])
 	_update_theory(); _sync_inputs()
 	runner.set_playing(was_playing)
 	play_button.text = "⏸ 정지" if was_playing else "▶ 재생"
@@ -417,6 +425,7 @@ func _update_theory() -> void:
 	theory_chart.set_data(curves, [{"axis": 0, "value": 6.6, "label": "GEO"}, {"axis": 0, "value": 1.5e9 / config.radius_m, "label": "L1"}, {"axis": 1, "value": 8e22, "label": "지구 m"}])
 	theory_detail.text = "압력 균형 · (2B)²/(2µ₀)=P\n필요 원천장 B: %s nT\n압축 경계장 2B: %s nT\n현재 거품 반경: %s Rp\n그림자 길이: %s Rp\n지구에서 남은 그림자 반폭: %s Rp\n보호 단면에 필요한 반경: %s Rp\n필요 모멘트: %s A·m²\n지구 모멘트 대비: %s 배\n보정 자기권계면: %s Rp\n위치: %s\n재충전 기울기 cₛ/U = %.4f\n이상적 토로이드는 코일 밖 B=0입니다." % [_fmt(theory.balance_field_t * 1e9), _fmt(theory.boundary_field_t * 1e9), _fmt(theory.bubble_m / config.radius_m), _fmt(theory.shadow.length_m / config.radius_m), _fmt(theory.shadow.half_width_at_planet_m / config.radius_m), _fmt(theory.required_radius_m / config.radius_m), _fmt(theory.required_moment), _fmt(theory.earth_moment_ratio), _fmt(theory.planet_standoff_m / config.radius_m), "이론 자기권계면 내부" if theory.inside_planet_magnetosphere else "이론 자기권계면 외부", theory.shadow.slope]
 	_update_probe()
+	if not runner.frame.is_empty(): _published()
 
 static func _fmt(value: float) -> String:
 	return Format.number(value)
@@ -438,7 +447,7 @@ func _published() -> void:
 	eta_label.text = "η 입자  %s%%\nη 에너지  %s%%" % [_fmt(particle), _fmt(energy)]
 	if not is_finite(particle): eta_label.text = "η 입자  N/A\nη 에너지  N/A"
 	var off: int = row.off_crossing_tracers; var on: int = row.crossing_tracers
-	live_detail.text = "95%% 계수 근사: %s\n에너지 95%% 계수 근사: %s\nOFF / ON 통과: %d / %d\n플럭스 OFF: %s m⁻²s⁻¹\n플럭스 ON: %s m⁻²s⁻¹\n동압: %s nPa\n보정 자기권계면: %s Rp\n충격파 코: %s Rp (1.3 Rmp 근사)\n위성 거품: %s km\n수치 한도 퇴역: %d" % [_interval(particle, off, on), _interval(energy, off, on), off, on, _fmt(row.off_particle_flux_m2_s), _fmt(row.particle_flux_m2_s), _fmt(row.dynamic_pressure_pa * 1e9), _fmt(theory.get("planet_standoff_m", NAN) / config.radius_m), _fmt(theory.get("planet_standoff_m", NAN) * 1.3 / config.radius_m), _fmt(theory.get("bubble_m", NAN) / 1000), frame.overflow_retired]
+	live_detail.text = "95%% 계수 근사: %s\n에너지 95%% 계수 근사: %s\nOFF / ON 통과: %d / %d\n플럭스 OFF: %s m⁻²s⁻¹\n플럭스 ON: %s m⁻²s⁻¹\n동압: %s nPa\n보정 자기권계면: %s Rp\n충격파 코: %s Rp (Farris–Russell 근사)\n위성 거품: %s km\n수치 한도 퇴역: %d" % [_interval(particle, off, on), _interval(energy, off, on), off, on, _fmt(row.off_particle_flux_m2_s), _fmt(row.particle_flux_m2_s), _fmt(row.dynamic_pressure_pa * 1e9), _fmt(theory.get("planet_standoff_m", NAN) / config.radius_m), _fmt(theory.get("bow_shock_m", NAN) / config.radius_m), _fmt(theory.get("bubble_m", NAN) / 1000), frame.overflow_retired]
 	if frame.overflow_retired > 0.05 * maxi(off + on, 1): live_detail.text += "\n주의: 수치 한도 퇴역이 측정 통과의 5% 초과"
 	if is_finite(particle) and frame.time_s != _last_sample:
 		_history.append({"x": row.measurement_elapsed_s, "y": particle})
@@ -471,7 +480,9 @@ func experiment_spec() -> Dictionary:
 	var low: float = experiment_inputs.moment_min_exp.value; var high: float = experiment_inputs.moment_max_exp.value
 	if high < low: return {"error": "모멘트 최댓값은 최솟값 이상이어야 합니다."}
 	var moments: Array = []
-	for i in range(count): moments.append(pow(10, lerpf(low, high, float(i) / maxi(count - 1, 1))))
+	for i in range(count):
+		var moment := pow(10, lerpf(low, high, float(i) / maxi(count - 1, 1)))
+		if not moment in moments: moments.append(moment)
 	return {"base": config.duplicate(true), "geometries": geometries, "distances_m": distances, "levels": levels, "moments": moments, "seeds": int(experiment_inputs.seeds.value), "gate_halfheight_r": config.measurement_halfheight_r, "target_crossings": int(experiment_inputs.target_crossings.value), "tracers": int(experiment_inputs.tracers.value), "target_pct": experiment_inputs.target_pct.value}
 
 func _update_estimate() -> void:
@@ -543,7 +554,9 @@ func save_settings() -> void:
 func load_settings() -> void:
 	var result := IO.load_config(settings_path.text)
 	if result.has("error"): _message(result.error); return
-	config = result.config; config.placement = "Fixed axis"
+	config = result.config
+	config.sat_distance_m = Config.satellite_distance(config)
+	config.placement = "Fixed axis"
 	reset_simulation(); _update_estimate(); view.focus_all()
 	_message("설정을 불러왔습니다: " + settings_path.text)
 

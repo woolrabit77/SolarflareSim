@@ -4,6 +4,7 @@ const Config = preload("res://scripts/model/config.gd")
 const Scaling = preload("res://scripts/shield/scaling.gd")
 const Experiment = preload("res://scripts/shield/experiment.gd")
 const CellJob = preload("res://scripts/shield/cell_job.gd")
+const Particle = preload("res://scripts/physics/particle_engine.gd")
 var passed: int = 0
 var failed: int = 0
 
@@ -57,6 +58,12 @@ func run() -> void:
 	check(is_nan(mins[0].min_moment_ci), "wide CI is not counted as reaching the target")
 	var zero_on := Experiment.aggregate([{"geometry": "Dipole", "distance_m": 1.0, "level": "Quiet", "moment": 1.0, "eta_particle_pct": 100.0, "off_crossings": 60, "on_crossings": 0}])
 	check(zero_on[0].ci_low_pct < 100.0, "zero ON events retain counting uncertainty")
+	var empty := Experiment.aggregate([{"geometry": "Dipole", "distance_m": 1.0, "level": "Quiet", "moment": 1.0, "eta_particle_pct": NAN, "off_crossings": 0, "on_crossings": 0}])
+	check(Experiment.minimum_moments(empty, 50.0)[0].status.contains("N/A"), "undefined baselines are N/A, not a failed target")
+	var engine := Particle.new(c, true)
+	var saved := engine.snapshot(); saved.overflow_retired = 9
+	engine.restore(saved)
+	check(engine.snapshot().overflow_retired == 9 and engine.telemetry().overflow_retired == 9, "numerical retirement survives saved state and telemetry")
 	# One small real cell: strong nearby dipole must shadow the gate.
 	var base := Config.defaults()
 	base.planet_field_enabled = false
@@ -71,6 +78,7 @@ func run() -> void:
 	# Keep the original 50%-of-expected sampling floor after halving the test target.
 	check(int(result.get("off_crossings", 0)) >= 30, "baseline collects at least half the expected 60 crossings")
 	check(result.get("eta_particle_pct", 0.0) > 50.0, "strong 12 Rp dipole shields the gate")
+	check(result.off_crossings == 54 and result.on_crossings == 0 and near(result.off_number, 3.1786321193158561e22, 1e-12), "batch optimization preserves the independently recorded baseline counts and weighted flux")
 	check(result.get("wall_s", INF) < 30.0, "reduced real cell finishes within 30 seconds")
 	exp_node.free()
 	print("VERIFICATION: %d passed, %d failed" % [passed, failed])

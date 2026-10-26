@@ -273,7 +273,7 @@ func _draw() -> void:
 	var origin := Vector2(33, size.y - 42)
 	draw_line(origin, origin + Vector2(30, 0), Color("6984a2"))
 	draw_line(origin, origin - Vector2(0, 30), Color("6984a2"))
-	for item in [[Vector2.RIGHT, "+x"], [Vector2.UP, "+y"]]:
+	for item in [[Vector2.RIGHT, "+x"], [Vector2(0, 1), "+y"]]:
 		var d: Vector2 = item[0].rotated(camera_angle)
 		var end := origin + Vector2(d.x, -d.y) * 27
 		draw_line(origin, end, GOLD, 1.5)
