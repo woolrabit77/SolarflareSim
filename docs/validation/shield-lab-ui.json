@@ -99,7 +99,7 @@
 			"planet_field_enabled": false,
 			"seed": 20261015,
 			"seed_index": 0,
-			"wall_s": 0.11419,
+			"wall_s": 0.140291,
 			"warm_s": 175.8396
 		},
 		{
@@ -125,7 +125,7 @@
 			"planet_field_enabled": false,
 			"seed": 20261015,
 			"seed_index": 0,
-			"wall_s": 0.118022,
+			"wall_s": 0.140227,
 			"warm_s": 175.8396
 		}
 	]
