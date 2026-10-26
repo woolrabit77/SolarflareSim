@@ -292,4 +292,4 @@ func observation_values() -> Dictionary:
 	var f := Fields.new(config)
 	var p := EM.vec(observation.x * config.radius_m, observation.y * config.radius_m)
 	var epoch: float = frame.get("time_s", 0.0)
-	return {"x_r": observation.x, "y_r": observation.y, "planet_t": EM.length(f.planet_field(p)), "satellite_t": EM.length(f.satellite_field(p, epoch)), "imf_t": EM.length(f.wind(epoch, p[0]).b), "total_t": EM.length(f.magnetic(p, epoch))}
+	return {"x_r": observation.x, "y_r": observation.y, "planet_t": EM.length(f.magnetic(p, epoch, true, "Planet")), "satellite_t": EM.length(f.magnetic(p, epoch, true, "Satellite")), "imf_t": EM.length(f.wind(epoch, p[0], p[1], true).b), "total_t": EM.length(f.magnetic(p, epoch))}

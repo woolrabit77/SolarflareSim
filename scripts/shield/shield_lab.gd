@@ -8,6 +8,7 @@ const Chart = preload("res://scripts/shield/chart.gd")
 const IO = preload("res://scripts/controller/data_io.gd")
 const Lang = preload("res://scripts/ui/language.gd")
 const Format = preload("res://scripts/shield/format.gd")
+const Confined = preload("res://scripts/shield/confined_field.gd")
 const LEVELS := ["Quiet", "Moderate", "Severe", "Extreme"]
 const COLORS := [Color("65d2df"), Color("8fabef"), Color("e9b978"), Color("f58f9b")]
 var config: Dictionary
@@ -27,6 +28,7 @@ var measurement_option: OptionButton
 var both_models: CheckBox
 var quick_preview: CheckBox
 var sample_label: Label
+var result_sample_label: Label
 var play_button: Button
 var time_label: Label
 var status_label: Label
@@ -326,6 +328,7 @@ func _build_experiment(parent: VBoxContainer) -> void:
 	progress_bar = ProgressBar.new(); progress_bar.custom_minimum_size.y = 16; parent.add_child(progress_bar)
 	progress_label = _label(parent, "실험 대기 중", 12)
 	experiment_chart = Chart.new(); experiment_chart.log_x = true; experiment_chart.x_title = "자기 모멘트 · A·m²"; experiment_chart.y_title = "입자 감소율 η · % (95% 구간)"; parent.add_child(experiment_chart)
+	result_sample_label = _label(parent, "결과 없음", 12)
 	_label(parent, "최소 모멘트 · 표를 가로로 스크롤할 수 있습니다.", 12)
 	minima = Tree.new(); minima.columns = 5; minima.hide_root = true; minima.column_titles_visible = true; minima.custom_minimum_size = Vector2(0, 170); parent.add_child(minima)
 	var titles := ["형상 / 거리 / 강도", "CI 기준", "평균 보간", "같은 조건 이론", "상태 / 주의"]
@@ -440,7 +443,11 @@ func _update_theory() -> void:
 	if config.field_model == "confined": regime_detail.text += "\nShue 함수형 가정 · α=0.58 · 평면 영상 전류 근사"
 	pressure_label.text = "동압 %s nPa · 총압 %s nPa" % [_fmt(theory.wind.dynamic_pressure_pa * 1e9), _fmt(theory.wind.total_pressure_pa * 1e9)]
 	planet_warning.text = ("지구 경계 바깥 노출 측정 · 닫힌 자기권 안쪽 E=0" if config.measurement_kind == "planet_exposure" else "지구 장 ON: 내부 측정면의 통과는 거의 0이 정상입니다.") if config.planet_field_enabled else "위성 단독 조건 · 지구 몸체의 흡수는 유지"
-	if theory.inside_planet_magnetosphere: planet_warning.text += "\n자기권계면 내부 · 위성은 행성 내부에서 진공 규칙"
+	if theory.inside_planet_magnetosphere: planet_warning.text += "\n위성 중심은 이론 자기권계면 내부"
+	if config.field_model == "confined" and config.planet_field_enabled:
+		var model := Confined.new(config)
+		var epoch: float = runner.frame.get("time_s", 0.0)
+		if model.nested(model.satellite_position(epoch), model.radii_at(epoch)): planet_warning.text += "\n위성 코가 행성 내부 · 내부 위성 장은 진공 규칙"
 	view.set_config(config, theory)
 	var curves: Array = []
 	for i in range(LEVELS.size()):
@@ -459,9 +466,8 @@ static func _fmt(value: float) -> String:
 
 static func _interval(eta: float, off: int, on: int) -> String:
 	if not is_finite(eta) or off == 0: return "N/A"
-	var ratio: float = 1.0 - eta / 100.0
-	var half: float = 196.0 * sqrt(maxf(on, 1) / (float(off) * off) + ratio * ratio / off)
-	return "[%.1f, %.1f]%%" % [clampf(eta - half, 0, 100), clampf(eta + half, 0, 100)]
+	var interval := Experiment.counting_interval(eta, off, on)
+	return "[%.1f, %.1f]%%" % [clampf(interval.low_pct, 0, 100), clampf(interval.high_pct, 0, 100)]
 
 func _published() -> void:
 	if view == null or runner.frame.is_empty(): return
@@ -548,6 +554,7 @@ func start_experiment(override_spec: Dictionary = {}) -> String:
 
 func _experiment_updated() -> void:
 	var aggregate: Array = Experiment.aggregate(experiment.results)
+	result_sample_label.text = "미리보기 · 정량 사용 불가" if Experiment.is_preview(experiment.spec) else "정량 설정 결과 · 물리 적용 범위와 수치 신뢰를 확인하세요."
 	var groups := {}
 	for row in aggregate:
 		var name := "%s %.1fRp %s · %s · %s" % [Lang.text(row.geometry), row.distance_m / config.radius_m, Lang.text(row.level), "진공" if row.field_model == "vacuum" else "가둔", "노출" if row.measurement_kind == "planet_exposure" else "측정면"]

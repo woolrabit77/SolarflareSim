@@ -4,6 +4,7 @@ const Simulation = preload("res://scripts/controller/simulation.gd")
 const Config = preload("res://scripts/model/config.gd")
 const EM = preload("res://scripts/physics/em.gd")
 const IO = preload("res://scripts/controller/data_io.gd")
+const Experiment = preload("res://scripts/shield/experiment.gd")
 signal published
 signal failed(message: String)
 var sim: RefCounted
@@ -95,7 +96,13 @@ func apply_satellite(patch: Dictionary) -> String:
 
 func export_run() -> Dictionary:
 	finish_task()
-	return IO.export_run(sim, "shield-live")
+	var result := IO.export_run(sim, "shield-live")
+	if result.has("error"): return result
+	var data := IO.read_json(result.json)
+	var row: Dictionary = sim.current_row()
+	data["shield_measurement"] = {"measurement_kind": sim.config.get("measurement_kind", "gate"), "field_model": sim.config.get("field_model", "vacuum"), "raw_particle_counting_ci_95_pct": Experiment.counting_interval(row.particle_pct, row.off_crossing_tracers, row.crossing_tracers), "raw_energy_counting_ci_95_pct": Experiment.counting_interval(row.energy_pct, row.off_crossing_tracers, row.crossing_tracers), "interval_limit": "counting approximation; weighted-energy uncertainty is not separately modeled; display endpoints clipped to 0..100, raw values retained here"}
+	var error := IO.write_json(result.json, data)
+	return {"error": error} if not error.is_empty() else result
 
 func _particles(engine: RefCounted) -> Array:
 	var points: Array = []

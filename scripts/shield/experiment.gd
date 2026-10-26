@@ -67,10 +67,13 @@ static func cell_config(base: Dictionary, geometry: String, distance_m: float, l
 	c.domain_upstream_r = maxf(8.0, distance_m / r + 4.0)
 	c.domain_downstream_r = 4.0
 	var w := Scaling.upstream(c)
-	var length_x: float = (c.domain_upstream_r + c.domain_downstream_r) * r
-	var spread_r: float = length_x * w.thermal_speed_m_s / w.speed_m_s / r
 	var bubble: float = Scaling.bubble_radius(c, w.total_pressure_pa)
 	var bubble_r: float = bubble / r if is_finite(bubble) else 0.0
+	# A confined source must be downstream of its injection plane, including its nose.
+	# Preserve the historical vacuum box for the unchanged-path regression.
+	if c.field_model == "confined": c.domain_upstream_r = maxf(c.domain_upstream_r, distance_m / r + bubble_r + 4.0)
+	var length_x: float = (c.domain_upstream_r + c.domain_downstream_r) * r
+	var spread_r: float = length_x * w.thermal_speed_m_s / w.speed_m_s / r
 	c.domain_halfheight_r = clampf(gate_halfheight_r + maxf(3.0 * spread_r, 2.0) + bubble_r, gate_halfheight_r + 2.0, 1000.0)
 	if c.get("measurement_kind", "gate") == "planet_exposure":
 		var model := Confined.new(c)
@@ -210,6 +213,12 @@ func eta_remaining_s() -> float:
 static func t95(df: int) -> float:
 	return T95[clampi(df, 1, T95.size()) - 1] if df > 0 else NAN
 
+static func counting_interval(eta: float, off: int, on: int) -> Dictionary:
+	if not is_finite(eta) or off <= 0: return {"low_pct": NAN, "high_pct": NAN}
+	var ratio: float = 1 - eta / 100
+	var half: float = 196 * sqrt(maxf(on, 1) / (float(off) * off) + ratio * ratio / off)
+	return {"low_pct": eta - half, "high_pct": eta + half}
+
 static func group_id(row: Dictionary, with_moment: bool = true) -> String:
 	var id := "%s|%s|%s|%s|%s|%s|%s" % [row.geometry, str(row.distance_m), row.level, row.get("field_model", "vacuum"), row.get("measurement_kind", "gate"), str(row.get("planet_field_enabled", false)), str(row.get("comparison", false))]
 	return id + "|" + str(row.moment) if with_moment else id
@@ -235,6 +244,7 @@ static func aggregate(rows: Array, key: String = "eta_particle_pct") -> Array:
 		var n: int = g.values.size()
 		var mean := NAN
 		var half := NAN
+		var count_half := NAN
 		if n > 0:
 			mean = 0.0
 			for v in g.values: mean += v
@@ -246,10 +256,10 @@ static func aggregate(rows: Array, key: String = "eta_particle_pct") -> Array:
 		if n >= 1 and g.off_crossings > 0:
 			var ratio: float = 1.0 - mean / 100.0
 			# A zero ON count still has counting uncertainty; never publish [100,100].
-			var count_half: float = 196.0 * sqrt(maxf(g.on_crossings, 1) / (float(g.off_crossings) * g.off_crossings) + ratio * ratio / g.off_crossings)
-			half = maxf(half, count_half) if n >= 2 else count_half
+			count_half = 196.0 * sqrt(maxf(g.on_crossings, 1) / (float(g.off_crossings) * g.off_crossings) + ratio * ratio / g.off_crossings)
+			if n == 1: half = count_half
 		g.erase("values")
-		g.merge({"seeds": n, "mean_pct": mean, "ci_low_pct": mean - half, "ci_high_pct": mean + half, "display_ci_low_pct": clampf(mean - half, 0, 100), "display_ci_high_pct": clampf(mean + half, 0, 100), "eligible_minimum": not g.preview and g.excluded_numerical_cells == 0 and g.error_cells == 0 and n >= g.expected_seeds, "ci_method": "Student t over seeds with counting floor" if n >= 2 else "counting (Poisson) approximation"})
+		g.merge({"seeds": n, "mean_pct": mean, "ci_low_pct": mean - half, "ci_high_pct": mean + half, "counting_ci_low_pct": mean - count_half, "counting_ci_high_pct": mean + count_half, "display_ci_low_pct": clampf(mean - half, 0, 100), "display_ci_high_pct": clampf(mean + half, 0, 100), "eligible_minimum": not g.preview and g.excluded_numerical_cells == 0 and g.error_cells == 0 and n >= g.expected_seeds, "ci_method": "Student t over seeds" if n >= 2 else "counting (Poisson) approximation"})
 		out.append(g)
 	out.sort_custom(func(a, b):
 		if a.geometry != b.geometry: return a.geometry < b.geometry
@@ -292,7 +302,7 @@ static func minimum_moments(agg: Array, target_pct: float) -> Array:
 		var status := "도달" if is_finite(conservative) else ("평균만 도달 · 불확실" if is_finite(interpolated) else "시험 범위에서 미도달")
 		if mean_reached and not is_finite(conservative) and not is_finite(interpolated): status = "평균만 도달 · 보간 불가"
 		if valid_points == 0: status = "기준 통과 없음 · N/A"
-		if excluded_points > 0: status += " · %d점 제외(수치/미리보기)" % excluded_points
+		if excluded_points > 0: status += " · %d점 제외(수치/표본/미리보기)" % excluded_points
 		out.append({"geometry": rows[0].geometry, "distance_m": rows[0].distance_m, "level": rows[0].level, "target_pct": target_pct,
 			"field_model": rows[0].get("field_model", "vacuum"), "measurement_kind": rows[0].get("measurement_kind", "gate"), "planet_field_enabled": rows[0].get("planet_field_enabled", false), "comparison": rows[0].get("comparison", false), "excluded_points": excluded_points, "min_moment_ci": conservative, "min_moment_mean": interpolated, "max_tested": rows.back().moment, "status": status})
 	return out
@@ -328,7 +338,7 @@ func export_results(target_pct: float) -> Dictionary:
 		if file.get_error() != OK: return {"error": "CSV 쓰기 실패: " + base + suffix}
 	var data := IO.metadata(spec.base)
 	data["shield_experiment"] = {"spec": spec, "cells": results, "summary": agg, "minimum_moments": mins,
-		"method": {"measurement": "paired OFF/ON gate flux after warm-up; common random numbers per seed", "ci": "95% Student t over seeds; single seed uses counting approximation",
+		"method": {"measurement": "paired OFF/ON selected measurement_kind after warm-up; gate: first +x plane crossing / area-time; planet_exposure: first inward dayside Shue radial-offset crossing / integrated curve-length-time; common random numbers per seed", "ci": "95% Student t over seeds; single seed uses counting approximation; separate raw counting_ci columns retained",
 			"wind_levels": "steady presets (Config.WIND), no CME slab", "dt_s": DT_S, "domain": "auto: sunward extent = distance + 4 Rp, half-height covers gate, 3σ thermal spread and bubble"},
 			"limits": ["2D3V prescribed field; no self-consistent currents", "eta is the selected local first-crossing observable", "see regime classification for applicability"], "preview": is_preview(spec), "sample_label": "미리보기 · 정량 사용 불가" if is_preview(spec) else "정량 설정"}
 	var msg := IO.write_json(base + ".json", data)
