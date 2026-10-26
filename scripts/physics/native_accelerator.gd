@@ -1,4 +1,17 @@
 extends RefCounted
+const Confined = preload("res://scripts/shield/confined_field.gd")
+## c[0..49]: original ABI, unchanged. New named slots:
+const FIELD_MODEL: int = 50
+const PLANET_QUIET: int = 51
+const PLANET_STORM: int = 52
+const PLANET_ABSENT: int = 53
+const SATELLITE_QUIET: int = 54
+const SATELLITE_STORM: int = 55
+const SATELLITE_ABSENT: int = 56
+const SHUE_ALPHA: int = 57
+const MEASUREMENT_KIND: int = 58
+const EXPOSURE_OFFSET: int = 59
+const CONSTANT_COUNT: int = 60
 ## CPU and CUDA execute the same Float64 subcycled Boris kernel.
 var kernel: RefCounted
 var constants:=PackedFloat64Array()
@@ -14,6 +27,13 @@ func configure(c: Dictionary,shield: bool) -> void:
 		c.sat_moment_am2,c.sat_angle_deg,c.sat_elevation_deg,c.sat_radius_m,c.sat_ampere_turns,c.sat_distance_m,c.sat_y_m,["Fixed axis","L1 region","GEO orbit"].find(c.placement),c.orbit_phase_deg,c.mass_kg,["Dipole","Toroidal","Multipole","Custom"].find(c.geometry),float(c.planet_field_enabled),float(c.satellite_enabled),float(shield),float(c.source_mode=="Solar launch"),
 		float(c.storm_enabled),c.storm_start_s,c.storm_duration_s,c.storm_speed_m_s,c.storm_density_factor,c.storm_b_factor,c.storm_temperature_factor,c.storm_imf_angle_deg,0,0,0,0,c.dt_s,c.gyro_limit_rad,c.max_substeps,c.measurement_x_r,c.measurement_halfheight_r,float(c.species=="Electrons"),0,c.custom_sources.size()
 	])
+	var model := Confined.new(c) if c.get("field_model", "vacuum") == "confined" else null
+	constants.append(float(model != null))
+	constants.append_array(model.planet_r0 if model != null else PackedFloat64Array([0, 0, INF]))
+	constants.append_array(model.satellite_r0 if model != null else PackedFloat64Array([0, 0, INF]))
+	constants.append(Confined.ALPHA)
+	constants.append(float(c.get("measurement_kind", "gate") == "planet_exposure"))
+	constants.append(0.3 * c.radius_m)
 	sources=PackedFloat64Array()
 	for source in c.custom_sources: sources.append_array(PackedFloat64Array([source.x_m,source.y_m,source.radius_m,source.moment_am2,source.angle_deg,source.elevation_deg]))
 

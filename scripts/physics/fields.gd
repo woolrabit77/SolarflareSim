@@ -2,7 +2,12 @@ extends RefCounted
 const EM = preload("res://scripts/physics/em.gd")
 const Config = preload("res://scripts/model/config.gd")
 const Solar = preload("res://scripts/physics/solar_source.gd")
-var config: Dictionary
+const Confined = preload("res://scripts/shield/confined_field.gd")
+var confinement: RefCounted
+var config: Dictionary:
+	set(value):
+		config = value
+		confinement = Confined.new(value) if value.get("field_model", "vacuum") == "confined" else null
 var fixed_domain: Dictionary
 
 func _init(c: Dictionary = {}) -> void:
@@ -24,10 +29,18 @@ func domain() -> Dictionary:
 func storm_arrival(x: float) -> float:
 	return Solar.storm_arrival(config,x) if Solar.enabled(config) else config.storm_start_s+(x-fixed_domain.xmin)/config.storm_speed_m_s
 
-func wind(t: float, x: float = 0.0) -> Dictionary:
+func wind(t: float, x: float = 0.0, y: float = 0.0, shield: bool = true) -> Dictionary:
+	var values := _wind_vacuum(t, x)
+	if confinement != null and confinement.inside(EM.vec(x, y), t, shield):
+		values.b = EM.vec()
+		values.e = EM.vec()
+	return values
+
+func _wind_vacuum(t: float, x: float = 0.0) -> Dictionary:
 	var c := config
 	var d: float = c.distance_au
 	var dom := domain()
+	if confinement != null: confinement.inlet_x = dom.xmin
 	# Solar mode uses surface release time; legacy mode uses local inlet time.
 	var arrival: float = storm_arrival(x)
 	var storm: bool = c.storm_enabled and t >= arrival and t < arrival + c.storm_duration_s
@@ -78,6 +91,7 @@ func satellite_field(p: PackedFloat64Array, t: float) -> PackedFloat64Array:
 	return EM.vec()
 
 func magnetic(p: PackedFloat64Array, t: float, shield: bool = true, layer: String = "Combined") -> PackedFloat64Array:
+	if confinement != null: return confinement.magnetic(p, t, shield, _wind_vacuum(t, p[0]).b, layer)
 	if layer == "Planet":
 		return planet_field(p)
 	if layer == "Satellite":
@@ -87,6 +101,9 @@ func magnetic(p: PackedFloat64Array, t: float, shield: bool = true, layer: Strin
 	if shield:
 		b = EM.add(b, satellite_field(p, t))
 	return b
+
+func boundary_length_scale(p: PackedFloat64Array, t: float, shield: bool) -> float:
+	return confinement.length_scale(p, t, shield) if confinement != null else INF
 
 func estimates(t: float) -> Dictionary:
 	var w := wind(t)

@@ -1,0 +1,85 @@
+{
+	"boundary": {
+		"median_abs_bn_over_b": 0.5605832611065402,
+		"p95_abs_bn_over_b": 0.9052875499762816,
+		"r0_m": 75631572.7632061,
+		"samples": 64,
+		"theta": "full curve, midpoint samples excluding tail singularity"
+	},
+	"checks": [
+		{
+			"name": "CF tangential nose field doubles analytically",
+			"passed": true
+		},
+		{
+			"name": "image field cancels normal B on the planar nose boundary",
+			"passed": true
+		},
+		{
+			"name": "image field cancels normal B on the planar nose boundary",
+			"passed": true
+		},
+		{
+			"name": "image field cancels normal B on the planar nose boundary",
+			"passed": true
+		},
+		{
+			"name": "outside is IMF only",
+			"passed": true
+		},
+		{
+			"name": "inside E is zero",
+			"passed": true
+		},
+		{
+			"name": "outside E remains upstream convection",
+			"passed": true
+		},
+		{
+			"name": "inside excludes IMF and includes the image",
+			"passed": true
+		},
+		{
+			"name": "vacuum path preserves its original field sum",
+			"passed": true
+		},
+		{
+			"name": "before wind arrival the source is not confined",
+			"passed": true
+		},
+		{
+			"name": "Dipole confined GDScript / Native CPU parity",
+			"passed": true
+		},
+		{
+			"name": "Dipole confined GDScript / CUDA GPU parity",
+			"passed": true
+		},
+		{
+			"name": "Multipole confined GDScript / Native CPU parity",
+			"passed": true
+		},
+		{
+			"name": "Multipole confined GDScript / CUDA GPU parity",
+			"passed": true
+		},
+		{
+			"name": "Custom confined GDScript / Native CPU parity",
+			"passed": true
+		},
+		{
+			"name": "Custom confined GDScript / CUDA GPU parity",
+			"passed": true
+		},
+		{
+			"name": "Toroidal confined GDScript / Native CPU parity",
+			"passed": true
+		},
+		{
+			"name": "Toroidal confined GDScript / CUDA GPU parity",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 18
+}

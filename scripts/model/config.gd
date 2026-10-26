@@ -22,6 +22,7 @@ static func defaults() -> Dictionary:
 		"source_mode": "Solar launch",
 		"start_at_arrival": true,
 		"compute_backend": "Auto",
+		"field_model": "vacuum", "measurement_kind": "gate",
 		"planet_field_enabled": true, "satellite_enabled": true,
 		"planet": "Earth", "radius_m": 6.371e6, "mass_kg": 5.9722e24, "distance_au": 1.0,
 		"planet_b_t": 30e-6, "planet_angle_deg": 79.0, "planet_elevation_deg": 0.0,
@@ -45,6 +46,8 @@ static func defaults() -> Dictionary:
 
 static func migrate(c: Dictionary) -> Dictionary:
 	var out := c.duplicate(true)
+	if not out.has("field_model"): out.field_model = "vacuum"
+	if not out.has("measurement_kind"): out.measurement_kind = "gate"
 	# Old saved runs preserve their original locally initialized interpretation.
 	if not out.has("source_mode"):
 		out.source_mode = "Local boundary"
@@ -78,6 +81,9 @@ static func domain(c: Dictionary) -> Dictionary:
 	return {"xmin": minf(-c.domain_upstream_r * c.radius_m, -satellite_distance(c) - 3.0 * c.radius_m), "xmax": c.domain_downstream_r * c.radius_m, "height": c.domain_halfheight_r * c.radius_m}
 
 static func validate(c: Dictionary) -> String:
+	if c.get("field_model", "vacuum") not in ["vacuum", "confined"]: return "알 수 없는 자기장 모델"
+	if c.get("measurement_kind", "gate") not in ["gate", "planet_exposure"]: return "알 수 없는 측정량"
+	if c.get("measurement_kind", "gate") == "planet_exposure" and (not c.planet_field_enabled or c.get("field_model", "vacuum") != "confined"): return "자기권 노출은 지구 장 ON·가둔 모델에서 사용하세요."
 	if c.get("compute_backend", "GDScript") not in ["Auto","CUDA GPU","Native CPU","GDScript"]: return "Unknown compute backend"
 	var base := defaults()
 	for key in base:

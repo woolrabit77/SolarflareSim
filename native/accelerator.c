@@ -52,14 +52,14 @@ static int initialize_gpu(void){
  size_t bytes=0;nvrtcGetPTXSize(program,&bytes);char* ptx=malloc(bytes);nvrtcGetPTX(program,ptx);
  result=cuModuleLoadData(&module,ptx);free(ptx);nvrtcDestroyProgram(&program);
  if(!result)result=cuModuleGetFunction(&function,module,"advance_particles");
- if(!result)result=cuMemAlloc_v2(&dc,50*sizeof(double));if(!result)result=cuMemAlloc_v2(&ds,32*6*sizeof(double));
+ if(!result)result=cuMemAlloc_v2(&dc,SHIELD_CONSTANTS*sizeof(double));if(!result)result=cuMemAlloc_v2(&ds,32*6*sizeof(double));
  if(result){snprintf(status_text,sizeof(status_text),"CUDA module/allocation error %d; Native CPU",result);return 0;}
  snprintf(status_text,sizeof(status_text),"CUDA GPU Float64 (compute_%d%d)",major,minor);gpu_ready=1;cuCtxSetCurrent(NULL);return 1;
 }
 static int gpu_advance(const double*c,const double*s,double*p,int n){
  if(!initialize_gpu())return 0;int result=cuCtxSetCurrent(context);size_t size=(size_t)n*24*sizeof(double);
  if(!result&&size>particle_capacity){if(dp)cuMemFree_v2(dp);dp=0;particle_capacity=0;result=cuMemAlloc_v2(&dp,size);if(!result)particle_capacity=size;}
- if(!result)result=cuMemcpyHtoD_v2(dc,c,50*sizeof(double));
+ if(!result)result=cuMemcpyHtoD_v2(dc,c,SHIELD_CONSTANTS*sizeof(double));
  if(!result&&c[49]>0)result=cuMemcpyHtoD_v2(ds,s,(size_t)c[49]*6*sizeof(double));
  if(!result)result=cuMemcpyHtoD_v2(dp,p,size);
  void* args[]={&dc,&ds,&dp,&n};if(!result)result=cuLaunchKernel(function,(n+127)/128,1,1,128,1,1,0,NULL,args,NULL);
@@ -92,7 +92,7 @@ static int64_t packed_size(GDExtensionConstVariantPtr variant){Storage result;GD
 static void return_string(void* ret,const char* value){Storage text;string_new(&text,value);from_type(GDEXTENSION_VARIANT_TYPE_STRING)(ret,&text);destructor(GDEXTENSION_VARIANT_TYPE_STRING)(&text);}
 static void call_advance(void* ud,void* instance,const void*const*args,int64_t count,void* ret,GDExtensionCallError* error){
  error->error=GDEXTENSION_CALL_OK;
- if(count!=4||variant_type(args[0])!=GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY||variant_type(args[1])!=GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY||variant_type(args[2])!=GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY||packed_size(args[0])!=50){variant_nil(ret);error->error=GDEXTENSION_CALL_ERROR_INVALID_ARGUMENT;return;}
+ if(count!=4||variant_type(args[0])!=GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY||variant_type(args[1])!=GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY||variant_type(args[2])!=GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY||packed_size(args[0])!=SHIELD_CONSTANTS){variant_nil(ret);error->error=GDEXTENSION_CALL_ERROR_INVALID_ARGUMENT;return;}
  Storage ca,sa,pa;to_type(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&ca,args[0]);to_type(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&sa,args[1]);
  const double*c=index_const(&ca,0);int n=(int)c[48],sources=(int)c[49];
  if(n<0||n>10000||sources<0||sources>32||packed_size(args[2])!=n*24||packed_size(args[1])!=sources*6){variant_nil(ret);error->error=GDEXTENSION_CALL_ERROR_INVALID_ARGUMENT;goto cleanup;}
