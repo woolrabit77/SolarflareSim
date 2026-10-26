@@ -15,7 +15,8 @@ User explicitly requested persistent work and execution of docs/agents/CODEX_SHI
 - Final estimate: full 2880 cells 110.325h; allowed four reductions ->1710 grid cells 45.337h. Plus 30 mandatory three-moment comparison cells =1740 total. Run is a six-hour partial reference because all permitted cuts remain too expensive. Do not reduce statistics or invent extra cuts.
 - Quantitative protocol: seeds5, OFF target400, tracers300, sat radius200km, gate halfheight2Rp, NativeCPU. Models vacuum/confined gate planetOFF; confined exposure planetON. Grid moments6 log18..25, distances12/30/100Rp/L1, levelsQuiet/Severe/Extreme, geomDipole/Multipole. Exclude L1Extreme, L1Severe, MultipoleL1.
 - First 30 cells are Dipole12RpQuiet moments1e20/3e21/3e22, models vacuum/confined,5seeds. Exclude numerically unreliable cells from minima; display raw η only as explicitly labelled reference when needed.
-- Current sampled early comparison: confined1e20 five reliable seeds meanη82.5232487509%; vacuum1e20 all five seeds numerically unreliable. Wait for complete comparison before final claims. Do not tune model to expectations.
+- Mandatory comparison is complete: all30cells, confined1e20 five numerically reliable seeds meanη82.5232487509% (Student t95%80.46–84.59), vacuum1e20 reference-only mean77.0877494390%; remaining four model/moment groups reference-only100%. All25excluded seeds still fail retirement after retries. Do not tune model to expectations or describe numerical-quality acceptance as physical validation.
+- The prompt's1.45e21 analytical reference reproduces at protectedhalfwidth1Rp (1.44810941525e21). Actual requestedhalfwidth2Rp gives3.27372700916e21, stored independently in analysis.comparison_theory. This is a measurementwidth difference, not model improvement. Updated postprocessor and Korean renderer explain it; core fingerprints are unchanged.
 
 ## Finish steps after background ends
 

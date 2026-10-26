@@ -21,7 +21,7 @@ def group_key(row):
 lines = ['# 자기 방패 기준 실행', '',
          '이 표는 지정 장 시험 입자의 조건별 결과다. 자연 현상의 차폐 성능이나 실현성 판정으로 쓰지 않는다.', '',
          f"상태: {'전체 칸 종료' if saved.get('complete') else ('6시간 상한 또는 중단에 따른 부분 결과' if saved.get('cancelled') else '계산 진행 중')}.",
-         f"실제 누적 벽시계 {duration(saved.get('elapsed_s', 0))}, 완료 {len(saved.get('results', []))}/{saved.get('total', 1740)}칸. 기록 갱신 {dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')}.", '',
+         f"실제 누적 벽시계 {duration(saved.get('elapsed_s', 0))}, 완료 {len(saved.get('results', []))}/{int(saved.get('total', 1740))}칸, 미완료 {int(saved.get('total', 1740))-len(saved.get('results', []))}칸. 기록 갱신 {dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')}.", '',
          '## 범위와 실행 예산', '',
          '거리 12·30·100 Rp·L1(1.5×10⁹ m), 조용함·강함·극심함, 쌍극자·다중극자, 진공/가둔 위성 단독 측정면과 지구 장 ON·가둔 노출면을 계획했다. 토로이드는 외부장 없음으로 계산하지 않는다.', '',
          '| 축소 단계 | 칸 수 | 예상 벽시계 |', '|---|---:|---:|']
@@ -32,14 +32,16 @@ lines += ['', '초기 30 µs/입자·단계, 병렬 8개 슬롯의 estimate() �
           f"허용된 네 차례 축소 뒤에도 {duration(plan['estimates'][-1]['estimate']['wall_s'])}로 6시간을 넘는다. 추가 임의 축소나 통계 약화는 하지 않았다. 6시간의 실제 실행 상한에서 미완료 칸은 미확인으로 보존한다. 별도 필수 비교 30칸(12 Rp·조용함·세 모멘트·두 모델·seed 5)을 먼저 실행한다. 그 예상은 {duration(plan['comparison_estimate']['wall_s']) if 'comparison_estimate' in plan else '실행 시작 때 산정'}다.", '',
           '정량 설정은 seed 5·OFF 목표 400·tracers 300, 위성 반지름 200 km, 측정면 반폭 2 Rp, Native CPU Float64다. OFF 목표는 고정 물리 창의 기대 계수이며 실제 계수는 표본 변동을 갖는다. 큰 영역에서 이 목표를 줄이던 예전 40X/U 상한은 제거했다. 초기 상한이 있던 실행의 완료 7칸은 initial-capped-window에 따로 보존하며 새 집계에 섞지 않는다. 최초 실행부터 계획 수정·재시작 간격까지 실제 6시간에 포함한다. 다중극자의 모멘트는 각 반대 구성 쌍극자의 크기이며 순 모멘트는 0이다. 폭풍은 일정한 Config.WIND 프리셋이며 CME 시간열이 아니다. 전자 온도는 150,000 K다. dt는 0.5 s에서 시작하고 수치 퇴역 비율이 5%를 넘으면 0.25·0.125 s로 다시 실행한다.', '',
           '## 12 Rp 조용한 태양풍의 두 모델 비교', '',
-         '| 모멘트 A·m² | 모델 | 유효 seed | 유효 평균 η % | 전체 칸 참고 평균 η % | 95% 구간 원값 | 계수 근사 원값 | 적용 범위 |', '|---:|---|---:|---:|---:|---|---|---|']
+         '| 모멘트 A·m² | 모델 | 수치 유효 seed | 수치 유효 평균 η % | 전체 칸 참고 평균 η % | 95% 구간 원값 | 계수 근사 원값 | 적용 범위 / 시험 입자 신뢰도 |', '|---:|---|---:|---:|---:|---|---|---|']
 for moment in [1e20, 3e21, 3e22]:
     for model in ['vacuum', 'confined']:
         row = next((r for r in analysis.get('summary', []) if r.get('comparison') and r['moment'] == moment and r['field_model'] == model), {})
         raw = [r['eta_particle_pct'] for r in saved.get('results', []) if r.get('comparison') and r['moment']==moment and r['field_model']==model and r.get('eta_particle_pct') is not None]
         raw_mean = sum(raw)/len(raw) if raw else None
-        lines.append(f"| {moment:.3g} | {'진공' if model=='vacuum' else '가둔'} | {row.get('seeds', 0)}/5 | {fmt(row.get('mean_pct'))} | {fmt(raw_mean)} ({len(raw)}/5) | [{fmt(row.get('ci_low_pct'))}, {fmt(row.get('ci_high_pct'))}] | [{fmt(row.get('counting_ci_low_pct'))}, {fmt(row.get('counting_ci_high_pct'))}] | {row.get('regime', {}).get('title', '미확인')} |")
-lines += ['', '평면 그림자 이론 필요 모멘트는 같은 12 Rp·조용함·반폭 2 Rp에서 약 1.45×10²¹ A·m²다. 수치 신뢰 부족 seed는 평균·구간에서 제외하며, 요청한 seed가 다 모이지 않은 점은 최소 모멘트에서 제외한다. Student t 구간은 seed 간 변동만 포함한다. 모든 ON 계수가 0이면 t 구간이 0폭이 될 수 있으므로 별도 계수 근사도 함께 읽어야 한다. 두 구간 모두 물리 모형 오차를 포함하지 않는다.', '',
+        lines.append(f"| {moment:.3g} | {'진공' if model=='vacuum' else '가둔'} | {row.get('seeds', 0)}/5 | {fmt(row.get('mean_pct'))} | {fmt(raw_mean)} ({len(raw)}/5) | [{fmt(row.get('ci_low_pct'))}, {fmt(row.get('ci_high_pct'))}] | [{fmt(row.get('counting_ci_low_pct'))}, {fmt(row.get('counting_ci_high_pct'))}] | {row.get('regime', {}).get('title', '미확인')} / {row.get('regime', {}).get('particle', '미확인')} |")
+comparison_theory = analysis.get('comparison_theory', {})
+lines += ['', f"지시서가 비교 대상으로 든 약 1.45×10²¹ A·m²는 보호 반폭 1 Rp에서 재현된다(현재 코드 {fmt(comparison_theory.get('legacy', {}).get('required_moment'))}). 이번에 지정한 반폭 2 Rp의 평면 그림자 이론값은 {fmt(comparison_theory.get('requested', {}).get('required_moment'))} A·m²다. 같은 바람·거리에서 필요한 거품 반경은 보호 반폭 + 거리×음속/유속이며, 쌍극자 필요 모멘트는 그 반경의 세제곱에 비례한다. 반폭 차이를 모델 개선 효과로 해석하지 않는다.", '',
+          '수치 신뢰 부족 seed는 평균·구간에서 제외하며, 요청한 seed가 다 모이지 않은 점은 최소 모멘트에서 제외한다. 수치 퇴역 기준을 통과해도 물리 모형의 타당성이 확인된 것은 아니다. 10²⁰ A·m² 가둔 결과가 여전히 약 83%이므로 장을 가두는 처방만으로 기존 과대평가가 해소되었다는 증거는 없다. Student t 구간은 seed 간 변동만 포함한다. 모든 ON 계수가 0이면 t 구간이 0폭이 될 수 있으므로 별도 계수 근사도 함께 읽어야 한다. 두 구간 모두 물리 모형 오차를 포함하지 않는다.', '',
           '## 최소 모멘트 표', '',
           'CI 기준은 95% 하한이 목표를 넘는 가장 작은 유효 시험점이다. 평균 보간은 인접한 유효 모멘트 사이의 로그 보간이며 결측·제외 점을 가로질러 보간하지 않는다. 미확인은 미실행·미완료 또는 유효 표본 없음이다. 이론 열은 평면 측정면의 그림자 근사이며 곡선 노출면에는 대응하는 해석식을 검증하지 않아 미적용으로 적는다.', '',
           '입자 계산을 기다리지 않아도 산출되는 이론·적용 영역은 선택된 모든 조건에 계산했다. 이론 열은 선택 폭 전체를 덮는 그림자 필요 모멘트로, η 50%·90%에 따로 맞춘 값이 아니다. 아래 상태의 유효 모멘트 개수를 함께 확인한다.', '',
@@ -58,7 +60,11 @@ for geometry in spec['geometries']:
                     for model in ['vacuum', 'confined']:
                         r = mins.get((geometry, distance, level, measurement, model, target), {})
                         values.append('미적용' if measurement=='planet_exposure' and model=='vacuum' else f"{fmt(r.get('min_moment_ci'))} / {fmt(r.get('min_moment_mean'))}")
-                        if r: statuses.append(('진공 ' if model=='vacuum' else '가둔 ') + r.get('status', '미확인') + f"; 유효 {r.get('eligible_moments',0)}/{r.get('expected_moments',6)}점, 수집 {r.get('received_moments',0)}점")
+                        if r:
+                            status = r.get('status', '미확인')
+                            if r.get('eligible_moments', 0) < r.get('expected_moments', 6) and r.get('min_moment_ci') is None and r.get('min_moment_mean') is None:
+                                status = '최소 모멘트 미확인(미완료/제외 점 있음)'
+                            statuses.append(('진공 ' if model=='vacuum' else '가둔 ') + status + f"; 유효 {r.get('eligible_moments',0)}/{r.get('expected_moments',6)}점, 수집 {r.get('received_moments',0)}점")
                     lines.append(f"| {'쌍극자' if geometry=='Dipole' else '다중극자'} | {distance/radius:.2f} | {level} | {'측정면' if measurement=='gate' else '노출'} | {target:.0f} | {values[0]} | {values[1]} | {fmt(theory) if measurement=='gate' else '미적용'} | {' / '.join(regimes) or '미확인'} | {'; '.join(statuses) or '입자 계산 미확인'} |")
 lines += ['', '토로이드: 모든 거리·폭풍 조건에서 이상적 외부장 없음. 별도 입자 칸을 만들지 않았다.', '',
           '## 원래 축 전체의 이론 요약', '',

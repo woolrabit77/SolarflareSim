@@ -38,8 +38,17 @@ func run() -> void:
 	var full_spec: Dictionary = saved.spec.duplicate(true)
 	full_spec.exclude = []; full_spec.moments = Reference.reference_spec().moments
 	var full_theory := analytical_grid(full_spec)
+	# Reproduce the prompt's older 1.45e21 reference at a 1 Rp protected half-width.
+	# Keep it distinct from the newly requested 2 Rp measurement window.
+	var comparison_c := Experiment.cell_config(saved.spec.base, "Dipole", 12 * saved.spec.base.radius_m, "Quiet", 1e20, saved.spec.base.seed, saved.spec.gate_halfheight_r, saved.spec.tracers)
+	var comparison_theory := {
+		"requested_halfwidth_r": saved.spec.gate_halfheight_r,
+		"requested": Scaling.summary(comparison_c, saved.spec.gate_halfheight_r * comparison_c.radius_m),
+		"legacy_halfwidth_r": 1.0,
+		"legacy": Scaling.summary(comparison_c, comparison_c.radius_m),
+	}
 	var snapshot := {"spec": saved.spec, "results": rows, "elapsed_s": saved.elapsed_s, "complete": saved.complete, "cancelled": saved.cancelled, "total": saved.total}
-	var error := IO.write_json(Reference.OUTPUT + "analysis.json", {"elapsed_s": saved.elapsed_s, "complete": saved.complete, "cancelled": saved.cancelled, "cells": rows.size(), "total": saved.total, "unfinished_cells": maxi(int(saved.total) - rows.size(), 0), "summary": aggregate, "minimum": minimum, "theory_grid": theory, "theory_full_grid": full_theory, "theory_full_moments": full_spec.moments, "source_checkpoint": snapshot})
+	var error := IO.write_json(Reference.OUTPUT + "analysis.json", {"elapsed_s": saved.elapsed_s, "complete": saved.complete, "cancelled": saved.cancelled, "cells": rows.size(), "total": saved.total, "unfinished_cells": maxi(int(saved.total) - rows.size(), 0), "summary": aggregate, "minimum": minimum, "theory_grid": theory, "theory_full_grid": full_theory, "theory_full_moments": full_spec.moments, "comparison_theory": comparison_theory, "source_checkpoint": snapshot})
 	if not error.is_empty(): printerr(error); quit(1); return
 	print("REFERENCE ANALYSIS: ", rows.size(), " cells, ", aggregate.size(), " groups, ", theory.size(), " selected / ", full_theory.size(), " original analytical points")
 	quit()
