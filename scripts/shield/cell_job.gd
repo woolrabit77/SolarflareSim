@@ -1,0 +1,42 @@
+extends RefCounted
+## One isolated paired OFF/ON run. Executes on a worker thread only.
+const Simulation = preload("res://scripts/controller/simulation.gd")
+var config: Dictionary
+var timing: Dictionary
+var meta: Dictionary
+var flag: RefCounted
+var result: Dictionary = {}
+
+func run() -> void:
+	result = run_cell(config, timing, flag)
+	result.merge(meta)
+
+## Warm-up until the inflow reaches the gate, reset both branches' counters,
+## then measure for a fixed physical window.
+static func run_cell(c: Dictionary, timing: Dictionary, flag: RefCounted) -> Dictionary:
+	var started := Time.get_ticks_usec()
+	var sim := Simulation.new(c)
+	if not sim.last_error.is_empty():
+		return {"error": sim.last_error}
+	var measure_start: float = sim.on.time_s + timing.warm_s
+	var stop: float = measure_start + timing.measure_s
+	var measuring := false
+	while sim.on.time_s < stop - 1e-9:
+		if flag != null and flag.cancelled:
+			return {"error": "cancelled"}
+		if not measuring and sim.on.time_s >= measure_start - 1e-9:
+			sim.off.start_measurement(sim.on.time_s)
+			sim.on.start_measurement(sim.on.time_s)
+			measuring = true
+		if sim.in_transit():
+			sim.advance_transit(minf(sim.next_source_event(), stop))
+		elif not sim.step():
+			return {"error": sim.last_error}
+	var off_n: float = sim.off.measured_number
+	var on_n: float = sim.on.measured_number
+	return {"off_number": off_n, "on_number": on_n, "off_energy_j": sim.off.measured_energy_j, "on_energy_j": sim.on.measured_energy_j,
+		"off_crossings": sim.off.measured_tracers, "on_crossings": sim.on.measured_tracers, "off_impacts": sim.off.impacts, "on_impacts": sim.on.impacts, "overflow_retired": sim.off.overflow_retired + sim.on.overflow_retired,
+		"eta_particle_pct": (1.0 - on_n / off_n) * 100.0 if off_n > 0.0 else NAN,
+		"eta_energy_pct": (1.0 - sim.on.measured_energy_j / sim.off.measured_energy_j) * 100.0 if sim.off.measured_energy_j > 0.0 else NAN,
+		"measure_s": timing.measure_s, "warm_s": timing.warm_s, "domain_halfheight_r": c.domain_halfheight_r,
+		"wall_s": float(Time.get_ticks_usec() - started) / 1e6, "backend": sim.on.accelerator.backend_label}

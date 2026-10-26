@@ -1,0 +1,257 @@
+extends Node
+## Batch shield experiment: geometry × distance × wind level × moment × seed.
+## Each cell is an isolated paired OFF/ON particle run on a worker thread.
+const Config = preload("res://scripts/model/config.gd")
+const Scaling = preload("res://scripts/shield/scaling.gd")
+const IO = preload("res://scripts/controller/data_io.gd")
+const CellJob = preload("res://scripts/shield/cell_job.gd")
+const EM = preload("res://scripts/physics/em.gd")
+const LEVELS := ["Quiet", "Moderate", "Severe", "Extreme"]
+const DT_S: float = 0.5
+## Two-sided 95% Student t critical values for df = 1..30.
+const T95 := [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042]
+
+class Flag extends RefCounted:
+	var cancelled: bool = false
+
+signal progressed
+signal finished
+
+var spec: Dictionary = {}
+var queue: Array = []
+var running: Array = []
+var results: Array = []
+var total: int = 0
+var active: bool = false
+var flag := Flag.new()
+var started_ms: int = 0
+var last_error: String = ""
+var workers: int = clampi(OS.get_processor_count() - 2, 1, 8)
+
+static func cell_config(base: Dictionary, geometry: String, distance_m: float, level: String, moment: float, seed: int, gate_halfheight_r: float, tracers: int) -> Dictionary:
+	var c := base.duplicate(true)
+	if level in LEVELS:
+		c = Config.wind_preset(c, level)
+	c.source_mode = "Solar launch"
+	c.start_at_arrival = true
+	c.compute_backend = "Native CPU"
+	c.species = "Protons"
+	c.storm_enabled = false
+	c.shield_on = true
+	c.satellite_enabled = true
+	c.placement = "Fixed axis"
+	c.geometry = geometry
+	c.sat_distance_m = distance_m
+	c.sat_y_m = 0.0
+	if geometry == "Toroidal":
+		# Same-moment current loop of the source radius; the ideal toroid leaks no field.
+		c.sat_ampere_turns = moment / (PI * c.sat_radius_m * c.sat_radius_m)
+	elif geometry == "Custom":
+		var scale: float = moment / maxf(Scaling.reference_moment(c), 1e-300)
+		for source in c.custom_sources: source.moment_am2 *= scale
+	else:
+		c.sat_moment_am2 = moment
+	c.seed = seed
+	c.tracers = tracers
+	c.dt_s = DT_S
+	c.max_substeps = 8192
+	c.substep_overflow = "retire"
+	c.measurement_x_r = -1.1
+	c.measurement_halfheight_r = gate_halfheight_r
+	var r: float = c.radius_m
+	c.domain_upstream_r = maxf(8.0, distance_m / r + 4.0)
+	c.domain_downstream_r = 4.0
+	var w := Scaling.upstream(c)
+	var length_x: float = (c.domain_upstream_r + c.domain_downstream_r) * r
+	var spread_r: float = length_x * w.thermal_speed_m_s / w.speed_m_s / r
+	var bubble: float = Scaling.bubble_radius(c, w.total_pressure_pa)
+	var bubble_r: float = bubble / r if is_finite(bubble) else 0.0
+	c.domain_halfheight_r = clampf(gate_halfheight_r + maxf(3.0 * spread_r, 2.0) + minf(bubble_r, 200.0), gate_halfheight_r + 2.0, 1000.0)
+	return c
+
+## Warm-up until the inflow crosses the gate, then a measurement window sized
+## for the requested number of baseline crossings.
+static func timing_for(c: Dictionary, target_crossings: int) -> Dictionary:
+	var dom := Config.domain(c)
+	var u: float = c.speed_m_s
+	var length_x: float = dom.xmax - dom.xmin
+	var warm: float = 1.2 * (c.measurement_x_r * c.radius_m - dom.xmin) / u
+	var rate: float = float(c.tracers) * u / length_x * c.measurement_halfheight_r * c.radius_m / dom.height
+	var measure: float = clampf(float(target_crossings) / maxf(rate, 1e-12), 0.5 * length_x / u, 40.0 * length_x / u)
+	return {"warm_s": warm, "measure_s": measure, "expected_off_crossings": rate * measure, "steps": ceili((warm + measure) / c.dt_s), "particle_steps": 2.0 * float(c.tracers) * ceilf((warm + measure) / c.dt_s)}
+
+func build_cells(s: Dictionary) -> Array:
+	var cells: Array = []
+	for geometry in s.geometries:
+		for distance in s.distances_m:
+			for level in s.levels:
+				for moment in s.moments:
+					for k in range(int(s.seeds)):
+						var seed: int = int(s.base.seed) + 7919 * k
+						var c := cell_config(s.base, geometry, distance, level, moment, seed, s.gate_halfheight_r, s.tracers)
+						var error := Config.validate(c)
+						cells.append({"config": c, "timing": timing_for(c, s.target_crossings), "error": error,
+							"meta": {"geometry": geometry, "distance_m": distance, "level": level, "moment": moment, "seed": seed, "seed_index": k}})
+	return cells
+
+func estimate(s: Dictionary, microseconds_per_particle_step: float = 12.0) -> Dictionary:
+	var cells := build_cells(s)
+	var work := 0.0
+	var invalid := 0
+	for cell in cells:
+		if not cell.error.is_empty(): invalid += 1
+		work += cell.timing.particle_steps
+	var serial: float = work * microseconds_per_particle_step / 1e6
+	return {"cells": cells.size(), "invalid": invalid, "serial_s": serial, "wall_s": serial / float(workers), "first_error": cells.filter(func(cell): return not cell.error.is_empty()).map(func(cell): return cell.error).front() if invalid > 0 else ""}
+
+func start(s: Dictionary) -> String:
+	if active: return "이미 실험이 진행 중입니다."
+	spec = s.duplicate(true)
+	var cells := build_cells(spec)
+	for cell in cells:
+		if not cell.error.is_empty():
+			return "조건 오류 (%s, %.0f Rp, %s): %s" % [cell.meta.geometry, cell.meta.distance_m / spec.base.radius_m, cell.meta.level, cell.error]
+	if cells.is_empty(): return "조건을 하나 이상 선택하세요."
+	queue = cells
+	running.clear()
+	results.clear()
+	total = cells.size()
+	flag = Flag.new()
+	last_error = ""
+	started_ms = Time.get_ticks_msec()
+	active = true
+	return ""
+
+func cancel() -> void:
+	flag.cancelled = true
+
+func _process(_delta: float) -> void:
+	if not active: return
+	for item in running.duplicate():
+		if WorkerThreadPool.is_task_completed(item.task):
+			WorkerThreadPool.wait_for_task_completion(item.task)
+			running.erase(item)
+			var row: Dictionary = item.job.result
+			if row.get("error", "") == "cancelled": continue
+			results.append(row)
+			if row.has("error") and last_error.is_empty(): last_error = row.error
+			progressed.emit()
+	while not flag.cancelled and running.size() < workers and not queue.is_empty():
+		var cell: Dictionary = queue.pop_front()
+		var job := CellJob.new()
+		job.config = cell.config; job.timing = cell.timing; job.meta = cell.meta; job.flag = flag
+		running.append({"job": job, "task": WorkerThreadPool.add_task(job.run, false, "Shield experiment cell")})
+	if running.is_empty() and (queue.is_empty() or flag.cancelled):
+		active = false
+		queue.clear()
+		finished.emit()
+
+func _exit_tree() -> void:
+	flag.cancelled = true
+	for item in running: WorkerThreadPool.wait_for_task_completion(item.task)
+
+func elapsed_s() -> float:
+	return float(Time.get_ticks_msec() - started_ms) / 1000.0
+
+func eta_remaining_s() -> float:
+	var done := results.size()
+	if done == 0: return NAN
+	return elapsed_s() / float(done) * float(total - done)
+
+static func t95(df: int) -> float:
+	return T95[clampi(df, 1, T95.size()) - 1] if df > 0 else NAN
+
+## Mean, 95% CI over seeds; one seed falls back to counting statistics.
+static func aggregate(rows: Array, key: String = "eta_particle_pct") -> Array:
+	var groups := {}
+	for row in rows:
+		if row.has("error"): continue
+		var id := "%s|%s|%s|%s" % [row.geometry, str(row.distance_m), row.level, str(row.moment)]
+		if not groups.has(id): groups[id] = {"geometry": row.geometry, "distance_m": row.distance_m, "level": row.level, "moment": row.moment, "values": [], "off_crossings": 0, "on_crossings": 0}
+		var value: float = row[key]
+		if is_finite(value): groups[id].values.append(value)
+		groups[id].off_crossings += int(row.off_crossings)
+		groups[id].on_crossings += int(row.on_crossings)
+	var out: Array = []
+	for id in groups:
+		var g: Dictionary = groups[id]
+		var n: int = g.values.size()
+		var mean := NAN
+		var half := NAN
+		if n > 0:
+			mean = 0.0
+			for v in g.values: mean += v
+			mean /= n
+		if n >= 2:
+			var ss := 0.0
+			for v in g.values: ss += (v - mean) * (v - mean)
+			half = t95(n - 1) * sqrt(ss / (n - 1)) / sqrt(n)
+		elif n == 1 and g.off_crossings > 0:
+			var ratio: float = 1.0 - mean / 100.0
+			var rel := sqrt(1.0 / maxf(g.on_crossings, 1) + 1.0 / g.off_crossings)
+			half = 196.0 * ratio * rel
+		g.erase("values")
+		g.merge({"seeds": n, "mean_pct": mean, "ci_low_pct": mean - half, "ci_high_pct": mean + half, "ci_method": "Student t over seeds" if n >= 2 else "counting (Poisson) approximation"})
+		out.append(g)
+	out.sort_custom(func(a, b):
+		if a.geometry != b.geometry: return a.geometry < b.geometry
+		if a.distance_m != b.distance_m: return a.distance_m < b.distance_m
+		if a.level != b.level: return LEVELS.find(a.level) < LEVELS.find(b.level)
+		return a.moment < b.moment)
+	return out
+
+## Smallest tested moment whose CI lower bound reaches the target, plus a
+## log-interpolated crossing of the mean.
+static func minimum_moments(agg: Array, target_pct: float) -> Array:
+	var groups := {}
+	for row in agg:
+		var id := "%s|%s|%s" % [row.geometry, str(row.distance_m), row.level]
+		if not groups.has(id): groups[id] = []
+		groups[id].append(row)
+	var out: Array = []
+	for id in groups:
+		var rows: Array = groups[id]
+		rows.sort_custom(func(a, b): return a.moment < b.moment)
+		var conservative := NAN
+		var interpolated := NAN
+		for i in range(rows.size()):
+			if is_nan(conservative) and is_finite(rows[i].ci_low_pct) and rows[i].ci_low_pct >= target_pct:
+				conservative = rows[i].moment
+			if is_nan(interpolated) and is_finite(rows[i].mean_pct) and rows[i].mean_pct >= target_pct:
+				if i == 0: interpolated = rows[i].moment
+				else:
+					var a: Dictionary = rows[i - 1]
+					var f: float = clampf((target_pct - a.mean_pct) / maxf(rows[i].mean_pct - a.mean_pct, 1e-12), 0.0, 1.0)
+					interpolated = exp(lerpf(log(a.moment), log(rows[i].moment), f))
+		var status := "도달" if is_finite(conservative) else ("평균만 도달 · 불확실" if is_finite(interpolated) else "시험 범위에서 미도달")
+		out.append({"geometry": rows[0].geometry, "distance_m": rows[0].distance_m, "level": rows[0].level, "target_pct": target_pct,
+			"min_moment_ci": conservative, "min_moment_mean": interpolated, "max_tested": rows.back().moment, "status": status})
+	return out
+
+func export_results(target_pct: float) -> Dictionary:
+	var base := IO.directory().path_join("shield-experiment-" + IO.stamp())
+	var agg := aggregate(results)
+	var mins := minimum_moments(agg, target_pct)
+	var tables := {"-cells.csv": results, "-summary.csv": agg, "-minimum.csv": mins}
+	for suffix in tables:
+		var rows: Array = tables[suffix]
+		var file := FileAccess.open(base + suffix, FileAccess.WRITE)
+		if file == null: return {"error": "CSV를 쓸 수 없습니다: " + base + suffix}
+		var keys: Array = []
+		for row in rows:
+			for key in row:
+				if not key in keys: keys.append(key)
+		file.store_csv_line(PackedStringArray(keys))
+		for row in rows:
+			var values := PackedStringArray()
+			for key in keys:
+				var v: Variant = row.get(key, "")
+				values.append("" if v is float and not is_finite(v) else str(v))
+			file.store_csv_line(values)
+	var data := IO.metadata(spec.base)
+	data["shield_experiment"] = {"spec": spec, "cells": results, "summary": agg, "minimum_moments": mins,
+		"method": {"measurement": "paired OFF/ON gate flux after warm-up; common random numbers per seed", "ci": "95% Student t over seeds; single seed uses counting approximation",
+			"wind_levels": "steady presets (Config.WIND), no CME slab", "dt_s": DT_S, "domain": "auto: sunward extent = distance + 4 Rp, half-height covers gate, 3σ thermal spread and bubble"},
+		"limits": ["2D3V prescribed field; no self-consistent currents", "η is local gate exposure, not planetary protection", "see regime classification for applicability"]}
+	var msg := IO.write_json(base + ".json", data)
+	return {"error": msg} if not msg.is_empty() else {"base": base}

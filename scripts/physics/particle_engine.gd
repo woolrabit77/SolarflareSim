@@ -21,6 +21,10 @@ var max_gyro_angle: float = 0.0
 var last_error: String = ""
 var injected_tracers: int = 0
 var expired_tracers: int = 0
+## Opt-in (config.substep_overflow == "retire"): particles that exhaust the
+## substep budget deep in a strong field are removed and counted instead of
+## rolling back the whole step. Default behaviour is unchanged.
+var overflow_retired: int = 0
 var active_artificial_field: bool = false
 var measurement_epoch_s: float = 0.0
 var accelerator:=preload("res://scripts/physics/native_accelerator.gd").new()
@@ -130,6 +134,8 @@ func advance_particle(input: Dictionary, dt: float) -> Dictionary:
 	var qm: float = p.charge / p.mass
 	while remaining > dt * 1e-12:
 		if substeps >= int(config.max_substeps):
+			if config.get("substep_overflow", "error") == "retire":
+				return {"particle": p, "alive": false, "hit": false, "overflow": true, "number": event_number, "energy": event_energy, "count": event_count, "deflection": event_deflection, "gyro": angle_max}
 			return {"error": "Substep budget exceeded (particle %d, %s). Reduce dt or field strength; state was rolled back." % [p.id, p.kind]}
 		var now := time_s + elapsed
 		var b: PackedFloat64Array = fields.magnetic(p.p, now, shield)
@@ -263,6 +269,8 @@ func step() -> bool:
 	for result in results:
 		if result.alive:
 			particles.append(result.particle)
+		if result.get("overflow", false):
+			overflow_retired += 1
 		if result.hit:
 			impacts += 1
 			var p: Dictionary=result.particle
@@ -307,7 +315,7 @@ func snapshot() -> Dictionary:
 func checkpoint() -> Dictionary:
 	# Step commits replace arrays; previous Float64 particle arrays can be shared
 	# until both branches succeed, avoiding serialization on every numerical tick.
-	return {"accelerator_backend": accelerator.backend_label, "particles": particles, "impact_points": impact_points, "time_s": time_s, "rng_state": rng.state, "emission_remainder": emission_remainder, "next_id": next_id, "measured_number": measured_number, "measured_energy_j": measured_energy_j, "measured_tracers": measured_tracers, "deflection_sum_deg": deflection_sum_deg, "impacts": impacts, "max_gyro_angle": max_gyro_angle, "injected_tracers": injected_tracers, "expired_tracers":expired_tracers, "latitude_number": latitude_number, "latitude_energy": latitude_energy, "latitude_samples": latitude_samples}
+	return {"accelerator_backend": accelerator.backend_label, "particles": particles, "impact_points": impact_points, "time_s": time_s, "rng_state": rng.state, "emission_remainder": emission_remainder, "next_id": next_id, "measured_number": measured_number, "measured_energy_j": measured_energy_j, "measured_tracers": measured_tracers, "deflection_sum_deg": deflection_sum_deg, "impacts": impacts, "max_gyro_angle": max_gyro_angle, "injected_tracers": injected_tracers, "expired_tracers":expired_tracers, "overflow_retired": overflow_retired, "latitude_number": latitude_number, "latitude_energy": latitude_energy, "latitude_samples": latitude_samples}
 
 func restore_checkpoint(state: Dictionary) -> void:
 	for key in state:

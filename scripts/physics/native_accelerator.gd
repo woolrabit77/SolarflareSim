@@ -51,12 +51,13 @@ func advance(c: Dictionary,domain: Dictionary,particles: Array,time: float) -> A
 	for i in range(particles.size()):
 		var offset: int=i*24
 		var error: int=int(output[offset+15])
-		if error!=0:
+		var overflow: bool=error==1 and c.get("substep_overflow","error")=="retire"
+		if error!=0 and not overflow:
 			var messages: Array=["","Substep budget exceeded","Numerical step underflow","Nonrelativistic validity limit/non-finite state","CUDA batch failed: "+backend_label]
 			return [{"error":messages[clampi(error,1,4)]+". State was rolled back."}]
 		var p: Dictionary=particles[i].duplicate()
 		p.p=PackedFloat64Array([output[offset],output[offset+1],output[offset+2]])
 		p.v=PackedFloat64Array([output[offset+3],output[offset+4],output[offset+5]])
 		p.measured=bool(output[offset+13])
-		results.append({"particle":p,"alive":bool(output[offset+16]),"hit":bool(output[offset+17]),"number":output[offset+18],"energy":output[offset+19],"count":int(output[offset+20]),"deflection":output[offset+21],"gyro":output[offset+22]})
+		results.append({"particle":p,"overflow":overflow,"alive":bool(output[offset+16]) and not overflow,"hit":bool(output[offset+17]),"number":output[offset+18],"energy":output[offset+19],"count":int(output[offset+20]),"deflection":output[offset+21],"gyro":output[offset+22]})
 	return results
