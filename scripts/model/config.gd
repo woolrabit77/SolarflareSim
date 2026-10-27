@@ -24,7 +24,7 @@ static func defaults() -> Dictionary:
 		"compute_backend": "Auto",
 		"field_model": "vacuum", "measurement_kind": "gate", "reconnection_entry": "off",
 		"shadow_pressure_enabled": false, "pressure_probe_enabled": false, "pressure_probe_x_m": 0.0, "pressure_probe_halfheight_m": 0.0,
-		"planet_field_enabled": true, "satellite_enabled": true,
+		"planet_field_enabled": true, "satellite_enabled": true, "satellite_absorbing": false, "experiment_mode": false,
 		"planet": "Earth", "radius_m": 6.371e6, "mass_kg": 5.9722e24, "distance_au": 1.0,
 		"planet_b_t": 30e-6, "planet_angle_deg": 79.0, "planet_elevation_deg": 0.0,
 		"density_1au_m3": 5e6, "speed_m_s": 4e5, "temperature_1au_k": 1e5,
@@ -50,7 +50,7 @@ static func migrate(c: Dictionary) -> Dictionary:
 	if not out.has("field_model"): out.field_model = "vacuum"
 	if not out.has("measurement_kind"): out.measurement_kind = "gate"
 	if not out.has("reconnection_entry"): out.reconnection_entry = "off"
-	for key in ["shadow_pressure_enabled", "pressure_probe_enabled", "pressure_probe_x_m", "pressure_probe_halfheight_m"]:
+	for key in ["shadow_pressure_enabled", "pressure_probe_enabled", "pressure_probe_x_m", "pressure_probe_halfheight_m", "satellite_absorbing", "experiment_mode"]:
 		if not out.has(key): out[key] = defaults()[key]
 	# Old saved runs preserve their original locally initialized interpretation.
 	if not out.has("source_mode"):
@@ -111,7 +111,7 @@ static func validate(c: Dictionary) -> String:
 		"imf_1au_t": [0.0, 1e-4], "ion_mass_kg": [EM.MP * 0.1, EM.MP * 100.0],
 		"ion_charge_c": [EM.QE * 0.1, EM.QE * 30.0], "sat_distance_m": [1e3, 1e11],
 		"sat_radius_m": [1.0, 1e9], "sat_moment_am2": [0.0, 1e30], "sat_ampere_turns": [-1e15, 1e15],
-		"dt_s": [1e-8, 10.0], "gyro_limit_rad": [0.01, 0.5], "max_substeps": [8, 8192],
+		"dt_s": [1e-8, 10.0], "gyro_limit_rad": [0.01, 0.5], "max_substeps": [8, 65536 if c.get("experiment_mode", false) else 8192],
 		"tracers": [16, 2000], "domain_upstream_r": [3.0, 1000.0], "domain_downstream_r": [2.0, 1000.0],
 		"domain_halfheight_r": [3.0, 1000.0], "measurement_x_r": [-999.0, 999.0],
 		"measurement_halfheight_r": [0.01, 1000.0], "storm_start_s": [0.0, 1e9],
@@ -132,7 +132,7 @@ static func validate(c: Dictionary) -> String:
 		return "Unknown solar-wind source mode"
 	if absf(c.wind_angle_deg) > 75.0:
 		return "Wind angle must be within +/-75 degrees for the upstream x source"
-	if not c.shield_on is bool or not c.storm_enabled is bool or not c.planet_field_enabled is bool or not c.satellite_enabled is bool or not c.start_at_arrival is bool:
+	if not c.shield_on is bool or not c.storm_enabled is bool or not c.planet_field_enabled is bool or not c.satellite_enabled is bool or not c.satellite_absorbing is bool or not c.experiment_mode is bool or not c.start_at_arrival is bool:
 		return "Boolean settings must be true/false"
 	if satellite_distance(c) <= c.radius_m + c.sat_radius_m:
 		return "Satellite must lie outside the planetary surface"

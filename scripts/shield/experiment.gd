@@ -34,7 +34,7 @@ var last_error: String = ""
 var workers: int = clampi(OS.get_processor_count() - 2, 1, 8)
 var measured_us_per_step: float = 30.0
 
-static func cell_config(base: Dictionary, geometry: String, distance_m: float, level: String, moment: float, seed: int, gate_halfheight_r: float, tracers: int) -> Dictionary:
+static func cell_config(base: Dictionary, geometry: String, distance_m: float, level: String, moment: float, seed: int, gate_halfheight_r: float, tracers: int, as_experiment: bool = true) -> Dictionary:
 	var c := base.duplicate(true)
 	if level == "Storm2015":
 		var selected := Omni.select_times(Omni.valid_rows(), [base.omni_selected_utc_s]) if base.has("omni_selected_utc_s") else {"rows": [Omni.peak(Omni.valid_rows())]}
@@ -65,7 +65,12 @@ static func cell_config(base: Dictionary, geometry: String, distance_m: float, l
 	c.seed = seed
 	c.tracers = tracers
 	c.dt_s = DT_S
-	c.max_substeps = 8192
+	c.experiment_mode = as_experiment
+	c.max_substeps = 65536 if as_experiment else 8192
+	if as_experiment:
+		c.satellite_absorbing = true
+		c["collect_trapped_candidates"] = true
+		c["validate_trapped_candidates"] = true
 	c.substep_overflow = "retire"
 	c.measurement_x_r = -1.05 if c.get("measurement_kind", "gate") == "planet_disk" else -1.1
 	c.measurement_halfheight_r = 1.0 if c.get("measurement_kind", "gate") == "planet_disk" else gate_halfheight_r
@@ -155,7 +160,7 @@ func estimate(s: Dictionary, microseconds_per_particle_step: float = 30.0) -> Di
 	var serial: float = work * microseconds_per_particle_step / 1e6
 	# Native kernel calls are guarded by a process-wide lock; worker count does
 	# not multiply kernel throughput. Retry costs are additional and uncertain.
-	return {"cells": cells.size(), "invalid": invalid, "serial_s": serial, "wall_s": serial, "assumption": "serialized native calls; up to 3 shadow iterations; numerical retries not included", "first_error": cells.filter(func(cell): return not cell.error.is_empty()).map(func(cell): return cell.error).front() if invalid > 0 else ""}
+	return {"cells": cells.size(), "invalid": invalid, "serial_s": serial, "wall_s": serial, "assumption": "serialized native calls; up to 3 shadow iterations; numerical retries and trapped-particle validation not included", "first_error": cells.filter(func(cell): return not cell.error.is_empty()).map(func(cell): return cell.error).front() if invalid > 0 else ""}
 
 func start(s: Dictionary) -> String:
 	if active: return "이미 실험이 진행 중입니다."

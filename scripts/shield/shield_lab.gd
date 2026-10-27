@@ -491,7 +491,7 @@ func select_planet(index: int) -> void:
 	preset.select(3)
 
 func _prepared(c: Dictionary) -> Dictionary:
-	var prepared := Experiment.cell_config(c, c.geometry, c.sat_distance_m, "Custom", c.sat_moment_am2, c.seed, c.measurement_halfheight_r, c.tracers)
+	var prepared := Experiment.cell_config(c, c.geometry, c.sat_distance_m, "Custom", c.sat_moment_am2, c.seed, c.measurement_halfheight_r, c.tracers, false)
 	return prepared
 
 func select_preset(index: int) -> void:
@@ -650,7 +650,7 @@ func _update_estimate() -> void:
 	if spec.has("error"): estimate_label.text = spec.error; return
 	var estimate: Dictionary = experiment.estimate(spec)
 	if sample_label != null: sample_label.text = "미리보기 · 정량 사용 불가" if Experiment.is_preview(spec) else "정량 설정 · seed 5 이상 / OFF 목표 400 이상"
-	estimate_label.text = "%d칸 · 예상 %s\n네이티브 직렬 기준, 그림자 최대 3회 · 수치 재시도 제외" % [estimate.cells, _duration(estimate.wall_s)]
+	estimate_label.text = "%d칸 · 예상 %s\n네이티브 직렬 기준, 그림자 최대 3회 · 수치 재시도/포획 검증 제외" % [estimate.cells, _duration(estimate.wall_s)]
 	if estimate.invalid > 0: estimate_label.text += "\n조건 오류: " + estimate.first_error
 	elif estimate.wall_s > 1800: estimate_label.text += "\n주의: 30분을 넘는 계산입니다. 범위를 줄일 수 있습니다."
 

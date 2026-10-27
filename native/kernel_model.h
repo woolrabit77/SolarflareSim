@@ -7,8 +7,8 @@
 #else
 #define F __device__ __forceinline__
 #endif
-#define SHIELD_CONSTANTS 301
-#define SHIELD_PARTICLE_STRIDE 38
+#define SHIELD_CONSTANTS 302
+#define SHIELD_PARTICLE_STRIDE 39
 #define SHIELD_IMAGE_COUNT 17
 #define SHIELD_IMAGE_POSITIONS 60
 #define SHIELD_PLANET_IMAGES_QUIET 94
@@ -18,6 +18,7 @@
 #define SHIELD_PRESSURE_PROBE_ENABLED 298
 #define SHIELD_PRESSURE_PROBE_X 299
 #define SHIELD_PRESSURE_PROBE_HALFHEIGHT 300
+#define SHIELD_SATELLITE_ABSORBING 301
 typedef struct {double x,y,z;} V;
 F V v3(double x,double y,double z){V v={x,y,z};return v;}
 F V add(V a,V b){return v3(a.x+b.x,a.y+b.y,a.z+b.z);}
@@ -112,7 +113,7 @@ F V boris(V v,V e,V b,double qm,double h){V he=mul(e,qm*h*0.5),vm=add(v,he),t=mu
 F void advance_one(const double*c,const double*s,double*p){
  V pos=v3(p[0],p[1],p[2]),vel=v3(p[3],p[4],p[5]),initial=v3(p[6],p[7],p[8]);
  double dt=c[42],remaining=dt,elapsed=0,qm=p[10]/p[9],angle=0,number=0,energy=0,deflection=0;
- int steps=0,count=0,hit=0,measured=(int)p[13],error=0;
+ int steps=0,count=0,hit=0,sat_hit=0,measured=(int)p[13],error=0;
  p[29]=0;p[33]=0;p[35]=0;p[36]=0;p[37]=0;
  int artificial=c[28]&&c[27]&&((c[25]==0||c[25]==2)?c[15]!=0:c[25]==1?c[19]!=0:0);
  if(c[28]&&c[27]&&c[25]==3)for(int i=0;i<(int)c[49];i++)artificial=artificial||s[i*6+3]!=0;
@@ -137,6 +138,14 @@ F void advance_one(const double*c,const double*s,double*p){
   double nearest=clampd(-(old.x*dx+old.y*dy)/mx(denom,1e-30),0,1);
   double minimum=sqrt(pow(old.x+nearest*dx,2)+pow(old.y+nearest*dy,2)),fraction=2;
   if(minimum<=c[0]){double qb=2*(old.x*dx+old.y*dy),qc=pow(norm(old),2)-c[0]*c[0];fraction=clampd((-qb-sqrt(mx(qb*qb-4*denom*qc,0)))/mx(2*denom,1e-30),0,1);}
+  double planet_fraction=fraction,satellite_fraction=2;
+  if(c[27]&&c[SHIELD_SATELLITE_ABSORBING]){
+   V a=add(old,mul(satpos(c,now),-1)),b=add(np,mul(satpos(c,now+h),-1)),d=add(b,mul(a,-1));
+   double dd=d.x*d.x+d.y*d.y,nearest_fraction=clampd(-(a.x*d.x+a.y*d.y)/mx(dd,1e-30),0,1);
+   double closest=sqrt(pow(a.x+nearest_fraction*d.x,2)+pow(a.y+nearest_fraction*d.y,2));
+   if(closest<=c[18]){double qb=2*(a.x*d.x+a.y*d.y),qc=a.x*a.x+a.y*a.y-c[18]*c[18];satellite_fraction=clampd((-qb-sqrt(mx(qb*qb-4*dd*qc,0)))/mx(2*dd,1e-30),0,1);}
+   fraction=mn(fraction,satellite_fraction);
+  }
   if(c[SHIELD_PRESSURE_PROBE_ENABLED]&&old.x<c[SHIELD_PRESSURE_PROBE_X]&&np.x>=c[SHIELD_PRESSURE_PROBE_X]&&dx>0){
    double f=(c[SHIELD_PRESSURE_PROBE_X]-old.x)/dx,y=old.y+f*dy;
    if(f<=fraction&&fabs(y)<=c[SHIELD_PRESSURE_PROBE_HALFHEIGHT]){p[35]+=p[11];p[36]+=p[11]*p[9]*mx(vel.x+f*(nv.x-vel.x),0);p[37]+=1;}
@@ -154,12 +163,12 @@ F void advance_one(const double*c,const double*s,double*p){
   double plane=c[45]*c[0];
   if(c[58]){if(!measured){double f=exposure_crossing(c,old,np,now,h);if(f<=fraction&&f<=1){measured=1;if(p[12]==0||c[47]){number+=p[11];energy+=p[11]*0.5*p[9]*dot(nv,nv);deflection=acos(clampd(dot(initial,nv)/mx(norm(initial)*norm(nv),1e-30),-1,1))*57.29577951308232;count++;}}}}
   else if(!measured&&old.x<plane&&np.x>=plane&&dx>0){double f=(plane-old.x)/dx,y=old.y+f*dy;if(f<=fraction&&fabs(y)<=c[46]*c[0]){measured=1;if(p[12]==0||c[47]){number+=p[11];energy+=p[11]*0.5*p[9]*dot(nv,nv);deflection=acos(clampd(dot(initial,nv)/mx(norm(initial)*norm(nv),1e-30),-1,1))*57.29577951308232;count++;}}}
-  pos=np;vel=nv;if(fraction<=1){pos=v3(old.x+fraction*dx,old.y+fraction*dy,0);hit=1;break;}
+  pos=np;vel=nv;if(fraction<=1){pos=v3(old.x+fraction*dx,old.y+fraction*dy,0);sat_hit=satellite_fraction<planet_fraction;hit=!sat_hit;break;}
   remaining-=h;elapsed+=h;steps++;
   if(pos.x<c[38]||pos.x>c[39]||fabs(pos.y)>c[40])break;
  }
  p[0]=pos.x;p[1]=pos.y;p[2]=pos.z;p[3]=vel.x;p[4]=vel.y;p[5]=vel.z;p[13]=measured;
- p[15]=error;p[16]=!hit&&!(pos.x<c[38]||pos.x>c[39]||fabs(pos.y)>c[40]);p[17]=hit;p[18]=number;p[19]=energy;p[20]=count;p[21]=deflection;p[22]=angle;p[23]=elapsed;
+ p[15]=error;p[16]=!hit&&!sat_hit&&!(pos.x<c[38]||pos.x>c[39]||fabs(pos.y)>c[40]);p[17]=hit;p[18]=number;p[19]=energy;p[20]=count;p[21]=deflection;p[22]=angle;p[23]=elapsed;p[38]=sat_hit;
 }
 #ifdef __CUDACC__
 extern "C" __global__ void advance_particles(const double*c,const double*s,double*p,int n){int i=blockIdx.x*blockDim.x+threadIdx.x;if(i<n)advance_one(c,s,p+i*SHIELD_PARTICLE_STRIDE);}

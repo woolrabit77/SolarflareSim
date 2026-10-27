@@ -17,6 +17,7 @@ var measured_energy_j: float = 0.0
 var measured_tracers: int = 0
 var deflection_sum_deg: float = 0.0
 var impacts: int = 0
+var satellite_impacts: int = 0
 var impact_points: Array = []
 var max_gyro_angle: float = 0.0
 var last_error: String = ""
@@ -26,6 +27,9 @@ var expired_tracers: int = 0
 ## substep budget deep in a strong field are removed and counted instead of
 ## rolling back the whole step. Default behaviour is unchanged.
 var overflow_retired: int = 0
+var satellite_boundary_overflows: int = 0
+var satellite_boundary_unmeasured_overflows: int = 0
+var satellite_overflow_samples: Array = []
 var active_artificial_field: bool = false
 var measurement_epoch_s: float = 0.0
 var measured_number_sq: float = 0.0
@@ -90,6 +94,7 @@ func start_measurement(epoch: float) -> void:
 	measured_area_time = 0.0
 	deflection_sum_deg = 0.0
 	impacts = 0
+	satellite_impacts = 0
 	impact_points = []
 	max_gyro_angle = 0.0
 	reset_latitude()
@@ -156,6 +161,25 @@ func initialize_population() -> void:
 			if EM.length(p.p) >= config.radius_m:
 				particles.append(p)
 
+static func satellite_hit_fraction(old: PackedFloat64Array, next: PackedFloat64Array, center_old: PackedFloat64Array, center_next: PackedFloat64Array, radius: float) -> float:
+	var a := EM.add(old, EM.mul(center_old, -1.0))
+	var b := EM.add(next, EM.mul(center_next, -1.0))
+	var dx: float = b[0] - a[0]; var dy: float = b[1] - a[1]
+	var denom := dx * dx + dy * dy
+	var nearest := clampf(-(a[0] * dx + a[1] * dy) / maxf(denom, 1e-30), 0.0, 1.0)
+	var closest := sqrt(pow(a[0] + nearest * dx, 2.0) + pow(a[1] + nearest * dy, 2.0))
+	if closest > radius: return 2.0
+	var qb: float = 2.0 * (a[0] * dx + a[1] * dy)
+	var qc: float = a[0] * a[0] + a[1] * a[1] - radius * radius
+	return clampf((-qb - sqrt(maxf(qb * qb - 4.0 * denom * qc, 0.0))) / maxf(2.0 * denom, 1e-30), 0.0, 1.0)
+
+func inside_satellite_boundary(point: PackedFloat64Array, epoch: float) -> bool:
+	if not shield or fields.confinement == null or not config.get("satellite_enabled", true): return false
+	var center: PackedFloat64Array = fields.satellite_position(epoch)
+	var radii: PackedFloat64Array = fields.confinement.radii_at(epoch)
+	if fields.confinement.nested(center, radii): return false
+	return Confined.contains(EM.add(point, EM.mul(center, -1.0)), radii[1])
+
 func advance_particle(input: Dictionary, dt: float) -> Dictionary:
 	var p: Dictionary = input.duplicate(true)
 	var remaining := dt
@@ -166,6 +190,7 @@ func advance_particle(input: Dictionary, dt: float) -> Dictionary:
 	var event_deflection := 0.0
 	var event_count := 0
 	var hit := false
+	var satellite_hit := false
 	var angle_max := 0.0
 	var entry_event: Dictionary = {}
 	var exposure_event := false
@@ -177,7 +202,7 @@ func advance_particle(input: Dictionary, dt: float) -> Dictionary:
 	while remaining > dt * 1e-12:
 		if substeps >= int(config.max_substeps):
 			if config.get("substep_overflow", "error") == "retire":
-				return {"particle": p, "alive": false, "hit": false, "overflow": true, "number": event_number, "energy": event_energy, "count": event_count, "deflection": event_deflection, "gyro": angle_max, "entry_event": entry_event, "exposure_event": exposure_event, "probe_number": probe_number, "probe_momentum": probe_momentum, "probe_count": probe_count}
+				return {"particle": p, "alive": false, "hit": false, "satellite_hit": false, "overflow": true, "elapsed": elapsed, "number": event_number, "energy": event_energy, "count": event_count, "deflection": event_deflection, "gyro": angle_max, "entry_event": entry_event, "exposure_event": exposure_event, "probe_number": probe_number, "probe_momentum": probe_momentum, "probe_count": probe_count}
 			return {"error": "Substep budget exceeded (particle %d, %s). Reduce dt or field strength; state was rolled back." % [p.id, p.kind]}
 		var now := time_s + elapsed
 		var b: PackedFloat64Array = fields.magnetic(p.p, now, shield)
@@ -225,6 +250,11 @@ func advance_particle(input: Dictionary, dt: float) -> Dictionary:
 			var qb: float = 2.0 * (old_position[0] * dx + old_position[1] * dy)
 			var qc: float = pow(EM.length(old_position), 2.0) - config.radius_m * config.radius_m
 			hit_fraction = clampf((-qb - sqrt(maxf(qb * qb - 4.0 * denom * qc, 0.0))) / maxf(2.0 * denom, 1e-30), 0.0, 1.0)
+		var planet_fraction := hit_fraction
+		var satellite_fraction := 2.0
+		if config.get("satellite_enabled", true) and config.get("satellite_absorbing", false):
+			satellite_fraction = satellite_hit_fraction(old_position, new_position, fields.satellite_position(now), fields.satellite_position(now + h), config.sat_radius_m)
+			hit_fraction = minf(hit_fraction, satellite_fraction)
 		if config.get("pressure_probe_enabled", false) and old_position[0] < config.pressure_probe_x_m and new_position[0] >= config.pressure_probe_x_m and dx > 0.0:
 			var probe_f: float = (config.pressure_probe_x_m - old_position[0]) / dx
 			var probe_y: float = old_position[1] + probe_f * dy
@@ -283,7 +313,8 @@ func advance_particle(input: Dictionary, dt: float) -> Dictionary:
 		p.v = new_velocity
 		if hit_fraction <= 1.0:
 			p.p = EM.vec(old_position[0] + hit_fraction * dx, old_position[1] + hit_fraction * dy)
-			hit = true
+			satellite_hit = satellite_fraction < planet_fraction
+			hit = not satellite_hit
 			break
 		remaining -= h
 		elapsed += h
@@ -291,7 +322,7 @@ func advance_particle(input: Dictionary, dt: float) -> Dictionary:
 		if new_position[0] < dom.xmin or new_position[0] > dom.xmax or absf(new_position[1]) > dom.height:
 			break
 	var outside: bool = p.p[0] < dom.xmin or p.p[0] > dom.xmax or absf(p.p[1]) > dom.height
-	return {"particle": p, "alive": not hit and not outside, "hit": hit, "number": event_number, "energy": event_energy, "count": event_count, "deflection": event_deflection, "gyro": angle_max, "entry_event": entry_event, "exposure_event": exposure_event, "probe_number": probe_number, "probe_momentum": probe_momentum, "probe_count": probe_count}
+	return {"particle": p, "alive": not hit and not satellite_hit and not outside, "hit": hit, "satellite_hit": satellite_hit, "elapsed": elapsed, "number": event_number, "energy": event_energy, "count": event_count, "deflection": event_deflection, "gyro": angle_max, "entry_event": entry_event, "exposure_event": exposure_event, "probe_number": probe_number, "probe_momentum": probe_momentum, "probe_count": probe_count}
 
 func residence_limit_s() -> float:
 	# Numerical residence cutoff, not a physical loss mechanism or an Earth impact.
@@ -375,6 +406,14 @@ func step() -> bool:
 			particles.append(result.particle)
 		if result.get("overflow", false):
 			overflow_retired += 1
+			var overflow_time: float = time_s + result.get("elapsed", 0.0)
+			if inside_satellite_boundary(result.particle.p, overflow_time):
+				satellite_boundary_overflows += 1
+				if not result.particle.measured: satellite_boundary_unmeasured_overflows += 1
+				if config.get("collect_trapped_candidates", false) and satellite_overflow_samples.size() < 100:
+					satellite_overflow_samples = satellite_overflow_samples.duplicate()
+					satellite_overflow_samples.append({"time_s": overflow_time, "particle": result.particle.duplicate(true)})
+		if result.get("satellite_hit", false): satellite_impacts += 1
 		if result.hit:
 			impacts += 1
 			var p: Dictionary=result.particle
@@ -416,7 +455,15 @@ func telemetry() -> Dictionary:
 	var measurement_time := maxf(time_s - measurement_epoch_s, 0.0)
 	var normalization: float = measured_area_time if config.get("measurement_kind", "gate") == "planet_exposure" else area * measurement_time
 	var probe_area_time: float = 2.0 * config.get("pressure_probe_halfheight_m", 0.0) * measurement_time
-	return {"time_s": time_s, "measurement_elapsed_s": measurement_time, "solar_arrival_s": arrival, "dt_s": config.dt_s, "active_tracers": particles.size(), "crossing_tracers": measured_tracers, "number_crossed": measured_number, "energy_crossed_j": measured_energy_j, "measurement_kind": config.get("measurement_kind", "gate"), "field_model": config.get("field_model", "vacuum"), "measurement_area_m2": area, "measurement_number_sq": measured_number_sq, "measurement_energy_sq": measured_energy_sq, "particle_flux_m2_s": measured_number / normalization if normalization > 0 else NAN, "energy_flux_w_m2": measured_energy_j / normalization if normalization > 0 else NAN, "deflection_deg": deflection_sum_deg / measured_tracers if measured_tracers > 0 else NAN, "impacts": impacts, "overflow_retired": overflow_retired, "density_m3": w.density, "speed_m_s": w.speed, "temperature_k": w.temperature, "dynamic_pressure_pa": w.dynamic_pressure, "thermal_pressure_pa": w.thermal_pressure, "magnetopause_m": estimate.magnetopause_m, "bow_shock_m": estimate.bow_shock_m, "max_gyro_angle_rad": max_gyro_angle, "entry_ratio": entry_shell_weight / entry_exposure_weight if entry_exposure_weight > 0.0 else NAN, "entry_shell_weight": entry_shell_weight, "entry_shell_tracers": entry_events.size(), "entry_exposure_weight": entry_exposure_weight, "entry_exposure_tracers": entry_exposure_tracers, "probe_crossings": pressure_probe_crossings, "probe_number_flux_m2_s": pressure_probe_number / probe_area_time if probe_area_time > 0 else NAN, "probe_momentum_flux_pa": pressure_probe_momentum / probe_area_time if probe_area_time > 0 else NAN}
+	return {"time_s": time_s, "measurement_elapsed_s": measurement_time, "solar_arrival_s": arrival, "dt_s": config.dt_s, "active_tracers": particles.size(), "crossing_tracers": measured_tracers, "number_crossed": measured_number, "energy_crossed_j": measured_energy_j, "measurement_kind": config.get("measurement_kind", "gate"), "field_model": config.get("field_model", "vacuum"), "measurement_area_m2": area, "measurement_number_sq": measured_number_sq, "measurement_energy_sq": measured_energy_sq, "particle_flux_m2_s": measured_number / normalization if normalization > 0 else NAN, "energy_flux_w_m2": measured_energy_j / normalization if normalization > 0 else NAN, "deflection_deg": deflection_sum_deg / measured_tracers if measured_tracers > 0 else NAN, "impacts": impacts, "satellite_impacts": satellite_impacts, "overflow_retired": overflow_retired, "density_m3": w.density, "speed_m_s": w.speed, "temperature_k": w.temperature, "dynamic_pressure_pa": w.dynamic_pressure, "thermal_pressure_pa": w.thermal_pressure, "magnetopause_m": estimate.magnetopause_m, "bow_shock_m": estimate.bow_shock_m, "max_gyro_angle_rad": max_gyro_angle, "entry_ratio": entry_shell_weight / entry_exposure_weight if entry_exposure_weight > 0.0 else NAN, "entry_shell_weight": entry_shell_weight, "entry_shell_tracers": entry_events.size(), "entry_exposure_weight": entry_exposure_weight, "entry_exposure_tracers": entry_exposure_tracers, "probe_crossings": pressure_probe_crossings, "probe_number_flux_m2_s": pressure_probe_number / probe_area_time if probe_area_time > 0 else NAN, "probe_momentum_flux_pa": pressure_probe_momentum / probe_area_time if probe_area_time > 0 else NAN}
+
+func serialized_overflow_samples() -> Array:
+	var samples: Array = []
+	for sample in satellite_overflow_samples:
+		var item: Dictionary = sample.particle.duplicate(true)
+		item.p = Array(item.p); item.v = Array(item.v); item.initial_v = Array(item.initial_v)
+		samples.append({"time_s": sample.time_s, "particle": item})
+	return samples
 
 func snapshot() -> Dictionary:
 	var ps: Array = []
@@ -426,12 +473,12 @@ func snapshot() -> Dictionary:
 		item.v = Array(p.v)
 		item.initial_v = Array(p.initial_v)
 		ps.append(item)
-	return {"compute_backend_actual": accelerator.backend_label, "time_s": time_s, "measurement_epoch_s": measurement_epoch_s, "measured_number_sq": measured_number_sq, "measured_energy_sq": measured_energy_sq, "measured_area_time": measured_area_time, "rng_state": str(rng.state), "emission_remainder": emission_remainder, "next_id": next_id, "number": measured_number, "energy_j": measured_energy_j, "crossings": measured_tracers, "deflection_sum": deflection_sum_deg, "impacts": impacts, "impact_points": impact_points.duplicate(true), "max_gyro": max_gyro_angle, "injected": injected_tracers, "expired_tracers":expired_tracers, "overflow_retired":overflow_retired, "latitude_number": Array(latitude_number), "latitude_energy": Array(latitude_energy), "latitude_samples": Array(latitude_samples), "entry_exposure_weight": entry_exposure_weight, "entry_exposure_tracers": entry_exposure_tracers, "entry_shell_weight": entry_shell_weight, "entry_events": entry_events.duplicate(true), "pressure_probe_number": pressure_probe_number, "pressure_probe_momentum": pressure_probe_momentum, "pressure_probe_crossings": pressure_probe_crossings, "particles": ps}
+	return {"compute_backend_actual": accelerator.backend_label, "time_s": time_s, "measurement_epoch_s": measurement_epoch_s, "measured_number_sq": measured_number_sq, "measured_energy_sq": measured_energy_sq, "measured_area_time": measured_area_time, "rng_state": str(rng.state), "emission_remainder": emission_remainder, "next_id": next_id, "number": measured_number, "energy_j": measured_energy_j, "crossings": measured_tracers, "deflection_sum": deflection_sum_deg, "impacts": impacts, "satellite_impacts": satellite_impacts, "impact_points": impact_points.duplicate(true), "max_gyro": max_gyro_angle, "injected": injected_tracers, "expired_tracers":expired_tracers, "overflow_retired":overflow_retired, "satellite_boundary_overflows": satellite_boundary_overflows, "satellite_boundary_unmeasured_overflows": satellite_boundary_unmeasured_overflows, "satellite_overflow_samples": serialized_overflow_samples(), "latitude_number": Array(latitude_number), "latitude_energy": Array(latitude_energy), "latitude_samples": Array(latitude_samples), "entry_exposure_weight": entry_exposure_weight, "entry_exposure_tracers": entry_exposure_tracers, "entry_shell_weight": entry_shell_weight, "entry_events": entry_events.duplicate(true), "pressure_probe_number": pressure_probe_number, "pressure_probe_momentum": pressure_probe_momentum, "pressure_probe_crossings": pressure_probe_crossings, "particles": ps}
 
 func checkpoint() -> Dictionary:
 	# Step commits replace arrays; previous Float64 particle arrays can be shared
 	# until both branches succeed, avoiding serialization on every numerical tick.
-	return {"accelerator_backend": accelerator.backend_label, "particles": particles, "impact_points": impact_points, "time_s": time_s, "measurement_epoch_s": measurement_epoch_s, "measured_number_sq": measured_number_sq, "measured_energy_sq": measured_energy_sq, "measured_area_time": measured_area_time, "rng_state": rng.state, "emission_remainder": emission_remainder, "next_id": next_id, "measured_number": measured_number, "measured_energy_j": measured_energy_j, "measured_tracers": measured_tracers, "deflection_sum_deg": deflection_sum_deg, "impacts": impacts, "max_gyro_angle": max_gyro_angle, "injected_tracers": injected_tracers, "expired_tracers":expired_tracers, "overflow_retired": overflow_retired, "latitude_number": latitude_number, "latitude_energy": latitude_energy, "latitude_samples": latitude_samples, "entry_exposure_weight": entry_exposure_weight, "entry_exposure_tracers": entry_exposure_tracers, "entry_shell_weight": entry_shell_weight, "entry_events": entry_events, "pressure_probe_number": pressure_probe_number, "pressure_probe_momentum": pressure_probe_momentum, "pressure_probe_crossings": pressure_probe_crossings}
+	return {"accelerator_backend": accelerator.backend_label, "particles": particles, "impact_points": impact_points, "time_s": time_s, "measurement_epoch_s": measurement_epoch_s, "measured_number_sq": measured_number_sq, "measured_energy_sq": measured_energy_sq, "measured_area_time": measured_area_time, "rng_state": rng.state, "emission_remainder": emission_remainder, "next_id": next_id, "measured_number": measured_number, "measured_energy_j": measured_energy_j, "measured_tracers": measured_tracers, "deflection_sum_deg": deflection_sum_deg, "impacts": impacts, "satellite_impacts": satellite_impacts, "max_gyro_angle": max_gyro_angle, "injected_tracers": injected_tracers, "expired_tracers":expired_tracers, "overflow_retired": overflow_retired, "satellite_boundary_overflows": satellite_boundary_overflows, "satellite_boundary_unmeasured_overflows": satellite_boundary_unmeasured_overflows, "satellite_overflow_samples": satellite_overflow_samples, "latitude_number": latitude_number, "latitude_energy": latitude_energy, "latitude_samples": latitude_samples, "entry_exposure_weight": entry_exposure_weight, "entry_exposure_tracers": entry_exposure_tracers, "entry_shell_weight": entry_shell_weight, "entry_events": entry_events, "pressure_probe_number": pressure_probe_number, "pressure_probe_momentum": pressure_probe_momentum, "pressure_probe_crossings": pressure_probe_crossings}
 
 func restore_checkpoint(state: Dictionary) -> void:
 	for key in state:
@@ -454,12 +501,20 @@ func restore(s: Dictionary) -> void:
 	measured_tracers = int(s.crossings)
 	deflection_sum_deg = s.deflection_sum
 	impacts = int(s.impacts)
+	satellite_impacts = int(s.get("satellite_impacts", 0))
 	impact_points = s.impact_points.duplicate(true)
 	max_gyro_angle = s.max_gyro
 	accelerator.backend_label=s.get("compute_backend_actual","GDScript Float64")
 	injected_tracers = int(s.injected)
 	expired_tracers = int(s.get("expired_tracers",0))
 	overflow_retired = int(s.get("overflow_retired",0))
+	satellite_boundary_overflows = int(s.get("satellite_boundary_overflows", 0))
+	satellite_boundary_unmeasured_overflows = int(s.get("satellite_boundary_unmeasured_overflows", 0))
+	satellite_overflow_samples = []
+	for sample in s.get("satellite_overflow_samples", []):
+		var candidate: Dictionary = sample.particle.duplicate(true)
+		candidate.p = PackedFloat64Array(candidate.p); candidate.v = PackedFloat64Array(candidate.v); candidate.initial_v = PackedFloat64Array(candidate.initial_v)
+		satellite_overflow_samples.append({"time_s": sample.time_s, "particle": candidate})
 	entry_exposure_weight = float(s.get("entry_exposure_weight", 0.0))
 	entry_exposure_tracers = int(s.get("entry_exposure_tracers", 0))
 	entry_shell_weight = float(s.get("entry_shell_weight", 0.0))

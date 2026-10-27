@@ -96,7 +96,7 @@ func run() -> void:
 	root.size = Vector2i(1100, 700); root.content_scale_size = Vector2i(1100, 700)
 	await process_frame; await process_frame
 	check(lab.right_panel.get_global_rect().end.x <= 1101 and lab.view.size.x >= 290, "minimum window retains the viewport and right panel")
-	IO.write_json("res://docs/validation/shield-experiments/ui-planets.json", {"passed": passed, "failed": failed, "checks": checks, "tiny_experiment": lab.experiment.results})
+	IO.write_json("res://.scratch/shield-experiments/ui-current.json", {"passed": passed, "failed": failed, "checks": checks, "tiny_experiment": lab.experiment.results})
 	lab.queue_free(); await process_frame
 	print("VERIFICATION: %d passed, %d failed" % [passed, failed])
 	quit(0 if failed == 0 else 1)

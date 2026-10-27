@@ -2,3 +2,5 @@ build-cache/
 test-env/
 __pycache__/
 north-snapshot/
+strong-snapshot/
+ui-current.json

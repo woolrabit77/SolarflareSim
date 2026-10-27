@@ -70,6 +70,10 @@ func run() -> void:
 	base.sat_radius_m = 2e5
 	var exp_node := Experiment.new()
 	var cell := Experiment.cell_config(base, "Dipole", 12.0 * base.radius_m, "Quiet", 3e22, 7, 1.0, 120)
+	# Preserve the independently recorded legacy vacuum reference. New experiment
+	# defaults for satellite absorption and 65536 substeps have separate tests.
+	cell.satellite_absorbing = false; cell.max_substeps = 8192
+	cell["collect_trapped_candidates"] = false; cell["validate_trapped_candidates"] = false
 	check(Config.validate(cell).is_empty(), "experiment cell config is valid: " + Config.validate(cell))
 	var timing := Experiment.timing_for(cell, 60)
 	var result := CellJob.run_cell(cell, timing, null)

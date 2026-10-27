@@ -2,6 +2,7 @@ extends RefCounted
 ## One isolated paired OFF/ON run. Executes on a worker thread only.
 const Simulation = preload("res://scripts/controller/simulation.gd")
 const ShadowPressure = preload("res://scripts/shield/shadow_pressure.gd")
+const TrappedValidation = preload("res://scripts/shield/trapped_validation.gd")
 var config: Dictionary
 var timing: Dictionary
 var meta: Dictionary
@@ -36,7 +37,11 @@ static func run_reliable(c: Dictionary, window: Dictionary, cancel_flag: RefCoun
 		var crossings: int = row.off_crossings + row.on_crossings
 		var ratio: float = float(row.overflow_retired) / crossings if crossings > 0 else (INF if row.overflow_retired > 0 else 0.0)
 		total_wall += row.get("wall_s", 0.0); total_work += row.get("particle_steps", 0)
-		history.append({"dt_s": settings.dt_s, "retired": row.overflow_retired, "crossings": crossings, "retirement_ratio": ratio})
+		var record := {"dt_s": settings.dt_s, "retired": row.overflow_retired, "crossings": crossings, "retirement_ratio": ratio,
+			"raw_retired": row.get("overflow_retired_raw", row.overflow_retired), "satellite_trapped": row.get("satellite_trapped", 0),
+			"satellite_boundary_overflows": row.get("satellite_boundary_overflows", 0), "trapped_validation": row.get("trapped_validation", {})}
+		if not row.get("trapped_validation_samples", []).is_empty(): record["trapped_validation_samples"] = row.trapped_validation_samples
+		history.append(record)
 		row.merge({"final_dt_s": settings.dt_s, "retirement_ratio": ratio, "retry_count": retry, "numerically_reliable": ratio <= 0.05, "numerical_status": "정상" if ratio <= 0.05 else "수치 신뢰 부족"}, true)
 		if ratio <= 0.05: break
 		settings.dt_s *= 0.5
@@ -94,8 +99,17 @@ static func run_cell(c: Dictionary, timing: Dictionary, flag: RefCounted) -> Dic
 	var on_surface := surface_flux(on_latitude, c.radius_m, on_row.measurement_elapsed_s)
 	var disk_eta: float = (1.0 - on_particle_flux / off_particle_flux) * 100.0 if c.get("measurement_kind", "gate") == "planet_disk" and off_particle_flux > 0.0 else NAN
 	var surface_eta: float = (1.0 - on_surface.flux_w_m2 / off_surface.flux_w_m2) * 100.0 if off_surface.flux_w_m2 > 0.0 else NAN
+	var validation := TrappedValidation.assess(sim.on.satellite_overflow_samples.size(), 0, 0)
+	if c.get("validate_trapped_candidates", false) and sim.on.satellite_overflow_samples.size() >= TrappedValidation.MINIMUM_SAMPLES:
+		validation = TrappedValidation.trace(c, sim.on.satellite_overflow_samples, flag)
+	if flag != null and flag.cancelled: return {"error": "cancelled"}
+	var raw_retired: int = sim.off.overflow_retired + sim.on.overflow_retired
+	var trapped: int = sim.on.satellite_boundary_unmeasured_overflows if validation.accepted else 0
 	return {"off_number": off_n, "on_number": on_n, "off_energy_j": sim.off.measured_energy_j, "on_energy_j": sim.on.measured_energy_j,
-		"off_crossings": sim.off.measured_tracers, "on_crossings": sim.on.measured_tracers, "off_impacts": sim.off.impacts, "on_impacts": sim.on.impacts, "overflow_retired": sim.off.overflow_retired + sim.on.overflow_retired,
+		"off_crossings": sim.off.measured_tracers, "on_crossings": sim.on.measured_tracers, "off_impacts": sim.off.impacts, "on_impacts": sim.on.impacts, "overflow_retired": raw_retired - trapped,
+		"off_satellite_impacts": sim.off.satellite_impacts, "on_satellite_impacts": sim.on.satellite_impacts,
+		"overflow_retired_raw": raw_retired, "satellite_boundary_overflows": sim.on.satellite_boundary_overflows, "satellite_trapped": trapped,
+		"trapped_validation": validation, "trapped_validation_samples": sim.on.serialized_overflow_samples(),
 		"eta_particle_pct": (1.0 - on_particle_flux / off_particle_flux) * 100.0 if use_flux and off_particle_flux > 0.0 else ((1.0 - on_n / off_n) * 100.0 if not use_flux and off_n > 0.0 else NAN),
 		"eta_energy_pct": (1.0 - on_energy_flux / off_energy_flux) * 100.0 if use_flux and off_energy_flux > 0.0 else ((1.0 - sim.on.measured_energy_j / sim.off.measured_energy_j) * 100.0 if not use_flux and sim.off.measured_energy_j > 0.0 else NAN),
 		"eta_disk_particle_pct": disk_eta, "eta_surface_energy_pct": surface_eta,
