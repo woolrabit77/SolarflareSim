@@ -11,6 +11,7 @@ const Format = preload("res://scripts/shield/format.gd")
 const Confined = preload("res://scripts/shield/confined_field.gd")
 const Omni = preload("res://scripts/shield/omni_storm.gd")
 const LEVELS := ["Quiet", "Moderate", "Severe", "Extreme", "Storm2015"]
+const PLANET_CHOICES := ["Earth", "Mars", "Venus", "Custom"]
 const COLORS := [Color("65d2df"), Color("8fabef"), Color("e9b978"), Color("f58f9b"), Color("b3a0ef")]
 var config: Dictionary
 var theory: Dictionary = {}
@@ -24,6 +25,8 @@ var level_checks: Dictionary = {}
 var preset: OptionButton
 var wind_option: OptionButton
 var geometry_option: OptionButton
+var planet_option: OptionButton
+var metric_option: OptionButton
 var model_option: OptionButton
 var reconnection_option: OptionButton
 var measurement_option: OptionButton
@@ -215,6 +218,14 @@ func _build() -> void:
 	backend_label = _label(status, "", 11, false)
 
 func _build_inputs(parent: VBoxContainer) -> void:
+	var planet_settings := _section(parent, "행성")
+	planet_option = OptionButton.new(); planet_settings.add_child(planet_option)
+	for label in ["지구 · 자기장 끔", "화성 · 1.52 AU", "금성 · 0.72 AU", "사용자 정의"]: planet_option.add_item(label)
+	planet_option.item_selected.connect(select_planet)
+	_label(planet_settings, "행성을 바꾸면 위성 거리의 Rp 값은 유지되고 실제 거리는 새 반지름으로 바뀝니다.", 11)
+	_number(planet_settings, "사용자 반지름 · km", "radius_m", 1, 1000000, 1, config.radius_m / 1000, 1000, true)
+	_number(planet_settings, "사용자 질량 · 10²⁴ kg", "mass_kg", 1e-9, 1e6, 0.000001, config.mass_kg / 1e24, 1e24, true)
+	_number(planet_settings, "사용자 태양 거리 · AU", "distance_au", 0.1, 100, 0.001, config.distance_au)
 	var wind := _section(parent, "태양풍")
 	wind_option = OptionButton.new()
 	for level in LEVELS: wind_option.add_item(_level_label(level))
@@ -273,10 +284,10 @@ func _build_inputs(parent: VBoxContainer) -> void:
 	shadow.tooltip_text = "자동 실험에서 입자 운동량·입자 수 비율로 ON 경계를 최대 3회 재계산하는 준정적 근사입니다."
 	shadow.toggled.connect(func(value: bool):
 		if not _sync: set_parameter("shadow_pressure_enabled", value))
-	measurement_option = OptionButton.new(); measurement_option.add_item("위성 단독 측정면 · x=−1.1 Rp"); measurement_option.add_item("지구 자기권 노출 · 경계 +0.3 Rp")
+	measurement_option = OptionButton.new(); measurement_option.add_item("위성 단독 측정면 · x=−1.1 Rp"); measurement_option.add_item("지구 자기권 노출 · 경계 +0.3 Rp"); measurement_option.add_item("행성 원반 · x=−1.05 Rp, 반폭 1 Rp")
 	gate.add_child(measurement_option)
 	measurement_option.item_selected.connect(func(index: int):
-		if not _sync: set_parameter("measurement_kind", "gate" if index == 0 else "planet_exposure"))
+		if not _sync: set_parameter("measurement_kind", ["gate", "planet_exposure", "planet_disk"][index]))
 	_number(gate, "측정면 반폭 · Rp", "measurement_halfheight_r", 0.1, 30, 0.1, 2)
 	var planet := CheckBox.new(); planet.text = "행성 고유 자기장 포함"; gate.add_child(planet); inputs.planet_field_enabled = planet
 	planet.toggled.connect(func(value: bool):
@@ -347,6 +358,9 @@ func _build_experiment(parent: VBoxContainer) -> void:
 	_exp_number(parent, "최소 모멘트 · 10^", "moment_min_exp", 12, 25, 0.1, 21)
 	_exp_number(parent, "최대 모멘트 · 10^", "moment_max_exp", 12, 25, 0.1, 23)
 	_exp_number(parent, "모멘트 개수 · 로그 간격", "moment_count", 1, 20, 1, 3)
+	metric_option = OptionButton.new(); metric_option.add_item("기준 지표 · 원반/측정면 입자 감소율"); metric_option.add_item("기준 지표 · 표면 에너지 감소율"); parent.add_child(metric_option)
+	metric_option.item_selected.connect(func(_index: int):
+		if not experiment.spec.is_empty(): experiment.spec["metric_key"] = _metric_key(experiment.spec.base); _experiment_updated())
 	both_models = CheckBox.new(); both_models.text = "두 자기장 모델 모두 실행 · 비용 2배"; parent.add_child(both_models)
 	both_models.toggled.connect(func(_v: bool): _update_estimate())
 	quick_preview = CheckBox.new(); quick_preview.text = "빠른 미리보기 · 정량 사용 불가"; parent.add_child(quick_preview)
@@ -393,17 +407,25 @@ func _sync_moment() -> void:
 
 func _sync_inputs() -> void:
 	_sync = true
+	inputs.sat_distance_m.set_meta("factor", config.radius_m)
 	for key in inputs:
 		var control: Control = inputs[key]
 		if control is CheckBox: control.set_pressed_no_signal(config[key]); continue
+		if key in ["radius_m", "mass_kg", "distance_au"]:
+			control.editable = config.planet == "Custom"
+			control.get_meta("slider").editable = config.planet == "Custom"
+		if key == "measurement_halfheight_r":
+			control.editable = config.measurement_kind != "planet_disk"
+			control.get_meta("slider").editable = config.measurement_kind != "planet_disk"
 		var value: float = config[key] / control.get_meta("factor", 1.0)
 		control.set_value_no_signal(value)
 		var slider: HSlider = control.get_meta("slider")
 		slider.set_value_no_signal(log(maxf(value, 1e-30)) / log(10.0) if control.get_meta("logarithmic") else value)
 	geometry_option.select(maxi(["Dipole", "Toroidal", "Multipole"].find(config.geometry), 0))
+	planet_option.select(maxi(PLANET_CHOICES.find(config.planet), 0))
 	model_option.select(1 if config.field_model == "confined" else 0)
 	reconnection_option.select(1 if config.reconnection_entry == "literature" else 0)
-	measurement_option.select(1 if config.measurement_kind == "planet_exposure" else 0)
+	measurement_option.select(maxi(["gate", "planet_exposure", "planet_disk"].find(config.measurement_kind), 0))
 	both_models.disabled = config.measurement_kind == "planet_exposure" or config.reconnection_entry == "literature"
 	if both_models.disabled: both_models.set_pressed_no_signal(false)
 	var wind_index := LEVELS.size()
@@ -421,12 +443,16 @@ func _sync_inputs() -> void:
 func set_parameter(key: String, value: Variant, live: bool = false) -> void:
 	var candidate := config.duplicate(true)
 	candidate[key] = value
+	if key == "radius_m": candidate.sat_distance_m = config.sat_distance_m / config.radius_m * float(value)
 	if key in ["speed_m_s", "density_1au_m3", "temperature_1au_k", "imf_1au_t", "imf_angle_deg", "imf_elevation_deg"]: candidate.erase("omni_utc_s")
 	if key == "reconnection_entry" and value == "literature": candidate.field_model = "confined"; candidate.planet_field_enabled = true
 	if key == "shadow_pressure_enabled" and value: candidate.field_model = "confined"; candidate.planet_field_enabled = true; candidate.measurement_kind = "planet_exposure"
 	if key == "measurement_kind" and value == "planet_exposure": candidate.field_model = "confined"; candidate.planet_field_enabled = true
-	if (key == "field_model" and value == "vacuum") or (key == "planet_field_enabled" and not value): candidate.measurement_kind = "gate"; candidate.reconnection_entry = "off"; candidate.shadow_pressure_enabled = false
-	if key == "measurement_kind" and value == "gate": candidate.shadow_pressure_enabled = false
+	if key == "measurement_kind" and value == "planet_disk": candidate.measurement_x_r = -1.05; candidate.measurement_halfheight_r = 1.0
+	if (key == "field_model" and value == "vacuum") or (key == "planet_field_enabled" and not value):
+		if candidate.measurement_kind == "planet_exposure": candidate.measurement_kind = "gate"
+		candidate.reconnection_entry = "off"; candidate.shadow_pressure_enabled = false
+	if key == "measurement_kind" and value != "planet_exposure": candidate.shadow_pressure_enabled = false
 	if key in ["seed", "tracers"]: candidate[key] = int(value)
 	if key in ["sat_moment_am2", "sat_radius_m", "geometry"]:
 		candidate.sat_ampere_turns = candidate.sat_moment_am2 / (PI * candidate.sat_radius_m * candidate.sat_radius_m)
@@ -448,6 +474,21 @@ func set_parameter(key: String, value: Variant, live: bool = false) -> void:
 	preset.select(3)
 	_update_theory()
 	_update_estimate()
+
+func select_planet(index: int) -> void:
+	if _sync or index < 0 or index >= PLANET_CHOICES.size(): return
+	var distance_rp: float = config.sat_distance_m / config.radius_m
+	var candidate := Config.planet(config, PLANET_CHOICES[index])
+	candidate.sat_distance_m = distance_rp * candidate.radius_m
+	candidate.placement = "Fixed axis"; candidate.sat_y_m = 0.0; candidate.planet_field_enabled = false
+	candidate.reconnection_entry = "off"; candidate.shadow_pressure_enabled = false
+	if candidate.measurement_kind == "planet_exposure": candidate.measurement_kind = "planet_disk"; candidate.measurement_x_r = -1.05; candidate.measurement_halfheight_r = 1.0
+	if candidate.planet != "Earth": candidate.erase("omni_utc_s")
+	var error := Config.validate(_prepared(candidate))
+	if not error.is_empty(): _message(error); _sync_inputs(); return
+	config = candidate
+	_sync_inputs(); _update_theory(); _update_estimate(); _debounce.start()
+	preset.select(3)
 
 func _prepared(c: Dictionary) -> Dictionary:
 	var prepared := Experiment.cell_config(c, c.geometry, c.sat_distance_m, "Custom", c.sat_moment_am2, c.seed, c.measurement_halfheight_r, c.tracers)
@@ -487,6 +528,7 @@ func _update_theory() -> void:
 	regime_values.text = "시험 입자: %s  ·  이론: %s\n거품 %s km · dᵢ %s km · rɡ %s km" % [regime.particle, regime.theory, _fmt(theory.bubble_m / 1000), _fmt(regime.ion_inertial_m / 1000), _fmt(regime.boundary_gyroradius_m / 1000)]
 	regime_detail.text = regime.detail + "\n" + "\n".join(regime.notes)
 	regime_detail.text += "\n" + {"fluid": "유체 영역: 가둔 모델을 우선 해석합니다.", "kinetic": "비자화 산란: 진공 모델은 한쪽 경계입니다. 전자–이온 분리 전기장이 빠집니다.", "transition": "전이 영역: 두 모델의 값을 범위로만 해석합니다."}.get(regime.id, "이상적 외부장 가정을 확인하세요.")
+	if not config.planet_field_enabled: regime_detail.text += "\n화성·금성의 전리층 유도 자기권은 제외되어 OFF 기준 노출이 실제보다 클 수 있습니다."
 	if config.field_model == "confined": regime_detail.text += "\nShue 함수형 가정 · α=0.58 · 곡면 영상 전류 근사"
 	pressure_label.text = "동압 %s nPa · 총압 %s nPa" % [_fmt(theory.wind.dynamic_pressure_pa * 1e9), _fmt(theory.wind.total_pressure_pa * 1e9)]
 	planet_warning.text = ("행성 경계 바깥 노출 및 1.5 Rp 유입 측정 · 내부 E=0" if config.measurement_kind == "planet_exposure" else "행성 장 ON: 내부 유입은 별도로 측정하고 표본·적용 범위를 확인하세요.") if config.planet_field_enabled else "위성 단독 조건 · 행성 몸체의 흡수는 유지"
@@ -590,7 +632,11 @@ func experiment_spec() -> Dictionary:
 			if matches.is_empty(): return {"error": "품질 확인된 UTC 관측 시각이 아닙니다: " + time}
 			if not matches[0].utc_s in event_times: event_times.append(matches[0].utc_s)
 		if event_times.is_empty(): return {"error": "관측 시각을 하나 이상 입력하세요."}
-	return {"base": config.duplicate(true), "geometries": geometries, "distances_m": distances, "levels": levels, "event_times": event_times, "moments": moments, "seeds": int(experiment_inputs.seeds.value), "gate_halfheight_r": config.measurement_halfheight_r, "target_crossings": int(experiment_inputs.target_crossings.value), "tracers": int(experiment_inputs.tracers.value), "target_pct": experiment_inputs.target_pct.value, "both_models": both_models.button_pressed, "preview": quick_preview.button_pressed}
+	return {"base": config.duplicate(true), "geometries": geometries, "distances_m": distances, "levels": levels, "event_times": event_times, "moments": moments, "metric_key": _metric_key(config), "seeds": int(experiment_inputs.seeds.value), "gate_halfheight_r": config.measurement_halfheight_r, "target_crossings": int(experiment_inputs.target_crossings.value), "tracers": int(experiment_inputs.tracers.value), "target_pct": experiment_inputs.target_pct.value, "both_models": both_models.button_pressed, "preview": quick_preview.button_pressed}
+
+func _metric_key(base: Dictionary) -> String:
+	if metric_option.selected == 1: return "eta_surface_energy_pct"
+	return "eta_disk_particle_pct" if base.get("measurement_kind", "gate") == "planet_disk" else "eta_particle_pct"
 
 func set_statistics_preview(value: bool) -> void:
 	experiment_inputs.seeds.value = 2 if value else Experiment.DEFAULT_SEEDS
@@ -624,12 +670,14 @@ func start_experiment(override_spec: Dictionary = {}) -> String:
 	return ""
 
 func _experiment_updated() -> void:
-	var aggregate: Array = Experiment.aggregate(experiment.results)
+	var metric: String = experiment.spec.get("metric_key", "eta_particle_pct")
+	var aggregate: Array = Experiment.aggregate(experiment.results, metric)
+	experiment_chart.y_title = "표면 에너지 감소율 η · % (95% 구간)" if metric == "eta_surface_energy_pct" else "입자 감소율 η · % (95% 구간)"
 	result_sample_label.text = "미리보기 · 정량 사용 불가" if Experiment.is_preview(experiment.spec) else "정량 설정 결과 · 물리 적용 범위와 수치 신뢰를 확인하세요."
 	var groups := {}
 	for row in aggregate:
 		var time_label_text := " " + Time.get_time_string_from_unix_time(int(row.omni_utc_s)).substr(0, 5) if row.get("omni_utc_s", 0) > 0 else ""
-		var name := "%s %.1fRp %s%s · %s · %s" % [Lang.text(row.geometry), row.distance_m / config.radius_m, _level_label(row.level), time_label_text, "진공" if row.field_model == "vacuum" else "가둔", "노출" if row.measurement_kind == "planet_exposure" else "측정면"]
+		var name := "%s %s %.1fRp %s%s · %s · %s" % [row.planet, Lang.text(row.geometry), row.distance_m / row.planet_radius_m, _level_label(row.level), time_label_text, "진공" if row.field_model == "vacuum" else "가둔", "노출" if row.measurement_kind == "planet_exposure" else ("원반" if row.measurement_kind == "planet_disk" else "측정면")]
 		if not groups.has(name): groups[name] = []
 		groups[name].append({"x": row.moment, "y": row.mean_pct, "lo": row.display_ci_low_pct, "hi": row.display_ci_high_pct})
 	var curves: Array = []
@@ -641,7 +689,7 @@ func _experiment_updated() -> void:
 	for row in Experiment.minimum_moments(aggregate, target):
 		var item := minima.create_item(root)
 		var c := Experiment.cell_config(experiment.spec.base, row.geometry, row.distance_m, row.level, 1e16, experiment.spec.base.seed, experiment.spec.gate_halfheight_r, experiment.spec.tracers)
-		var theoretical := Scaling.summary(c, experiment.spec.gate_halfheight_r * c.radius_m)
+		var theoretical := Scaling.summary(c, c.measurement_halfheight_r * c.radius_m)
 		var warning := false
 		for cell in experiment.results:
 			if not cell.has("error") and Experiment.group_id(cell, false) == Experiment.group_id(row, false):
@@ -688,7 +736,7 @@ func _experiment_finished() -> void:
 func export_experiment() -> void:
 	if experiment.spec.is_empty(): _message("내보낼 실험이 없습니다."); return
 	var result: Dictionary = experiment.export_results(experiment.spec.get("target_pct", 50.0))
-	_message(result.get("error", "실험 CSV 3개 + JSON 저장: " + result.get("base", "")))
+	_message(result.get("error", "실험 CSV 5개 + JSON 저장: " + result.get("base", "")))
 
 func export_results() -> void:
 	var result: Dictionary = runner.export_run()

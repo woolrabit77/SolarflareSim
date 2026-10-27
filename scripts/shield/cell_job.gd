@@ -8,6 +8,14 @@ var meta: Dictionary
 var flag: RefCounted
 var result: Dictionary = {}
 
+## Two meridian semicircles extruded by 1 m, matching ParticleEngine.latitude_rows.
+static func surface_flux(latitude_rows: Array, radius_m: float, seconds: float) -> Dictionary:
+	var energy := 0.0; var samples := 0
+	for bin in latitude_rows:
+		energy += float(bin.get("energy_j", 0.0)); samples += int(bin.get("samples", 0))
+	var area_time := 2.0 * PI * radius_m * seconds
+	return {"energy_j": energy, "samples": samples, "area_time_m2_s": area_time, "flux_w_m2": energy / area_time if area_time > 0.0 else NAN}
+
 func run() -> void:
 	if config.get("shadow_pressure_enabled", false):
 		result = ShadowPressure.run(config, timing, flag, func(c, w, f): return run_reliable(c, w, f))
@@ -80,10 +88,21 @@ static func run_cell(c: Dictionary, timing: Dictionary, flag: RefCounted) -> Dic
 	var on_energy_flux: float = on_row.energy_flux_w_m2
 	var off_r0: float = sim.off.fields.confinement.radii_at(sim.off.time_s)[0] if sim.off.fields.confinement != null else NAN
 	var on_r0: float = sim.on.fields.confinement.radii_at(sim.on.time_s)[0] if sim.on.fields.confinement != null else NAN
+	var off_latitude: Array = sim.off.latitude_rows()
+	var on_latitude: Array = sim.on.latitude_rows()
+	var off_surface := surface_flux(off_latitude, c.radius_m, off_row.measurement_elapsed_s)
+	var on_surface := surface_flux(on_latitude, c.radius_m, on_row.measurement_elapsed_s)
+	var disk_eta: float = (1.0 - on_particle_flux / off_particle_flux) * 100.0 if c.get("measurement_kind", "gate") == "planet_disk" and off_particle_flux > 0.0 else NAN
+	var surface_eta: float = (1.0 - on_surface.flux_w_m2 / off_surface.flux_w_m2) * 100.0 if off_surface.flux_w_m2 > 0.0 else NAN
 	return {"off_number": off_n, "on_number": on_n, "off_energy_j": sim.off.measured_energy_j, "on_energy_j": sim.on.measured_energy_j,
 		"off_crossings": sim.off.measured_tracers, "on_crossings": sim.on.measured_tracers, "off_impacts": sim.off.impacts, "on_impacts": sim.on.impacts, "overflow_retired": sim.off.overflow_retired + sim.on.overflow_retired,
 		"eta_particle_pct": (1.0 - on_particle_flux / off_particle_flux) * 100.0 if use_flux and off_particle_flux > 0.0 else ((1.0 - on_n / off_n) * 100.0 if not use_flux and off_n > 0.0 else NAN),
 		"eta_energy_pct": (1.0 - on_energy_flux / off_energy_flux) * 100.0 if use_flux and off_energy_flux > 0.0 else ((1.0 - sim.on.measured_energy_j / sim.off.measured_energy_j) * 100.0 if not use_flux and sim.off.measured_energy_j > 0.0 else NAN),
+		"eta_disk_particle_pct": disk_eta, "eta_surface_energy_pct": surface_eta,
+		"off_surface_energy_j": off_surface.energy_j, "on_surface_energy_j": on_surface.energy_j,
+		"off_surface_energy_flux_w_m2": off_surface.flux_w_m2, "on_surface_energy_flux_w_m2": on_surface.flux_w_m2,
+		"off_surface_samples": off_surface.samples, "on_surface_samples": on_surface.samples,
+		"off_surface_latitudes": off_latitude, "on_surface_latitudes": on_latitude,
 		"measure_s": timing.measure_s, "warm_s": timing.warm_s, "domain_halfheight_r": c.domain_halfheight_r,
 		"particle_steps": particle_steps, "planet_field_enabled": c.planet_field_enabled,
 		"field_model": c.get("field_model", "vacuum"), "measurement_kind": c.get("measurement_kind", "gate"), "reconnection_entry": c.get("reconnection_entry", "off"), "shadow_pressure_enabled": c.get("shadow_pressure_enabled", false),

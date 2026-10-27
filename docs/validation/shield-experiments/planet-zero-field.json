@@ -1,0 +1,475 @@
+{
+	"config": {
+		"compute_backend": "Native CPU",
+		"custom_sources": [],
+		"density_1au_m3": 3000000.0,
+		"distance_au": 1.0,
+		"domain_downstream_r": 4.0,
+		"domain_halfheight_r": 6.807527360174937,
+		"domain_upstream_r": 16.0,
+		"dt_s": 0.5,
+		"electron_temperature_1au_k": 150000.0,
+		"field_model": "vacuum",
+		"geometry": "Dipole",
+		"gyro_limit_rad": 0.3,
+		"imf_1au_t": 3e-09,
+		"imf_angle_deg": 45.0,
+		"imf_elevation_deg": 0.0,
+		"ion_charge_c": 1.6021766340000001e-19,
+		"ion_mass_kg": 1.67262192369e-27,
+		"mass_kg": 5.9722e+24,
+		"max_substeps": 8192,
+		"measurement_halfheight_r": 1.0,
+		"measurement_kind": "planet_disk",
+		"measurement_x_r": -1.05,
+		"orbit_phase_deg": 180.0,
+		"placement": "Fixed axis",
+		"planet": "Earth",
+		"planet_angle_deg": 79.0,
+		"planet_b_t": 3e-05,
+		"planet_elevation_deg": 0.0,
+		"planet_field_enabled": false,
+		"pressure_probe_enabled": false,
+		"pressure_probe_halfheight_m": 0.0,
+		"pressure_probe_x_m": 0.0,
+		"radius_m": 6371000.0,
+		"reconnection_entry": "off",
+		"sat_ampere_turns": 100000000.0,
+		"sat_angle_deg": 90.0,
+		"sat_distance_m": 76452000.0,
+		"sat_elevation_deg": 0.0,
+		"sat_moment_am2": 0.0,
+		"sat_radius_m": 100000.0,
+		"sat_y_m": 0.0,
+		"satellite_enabled": true,
+		"seed": 20261015,
+		"shadow_pressure_enabled": false,
+		"shield_on": true,
+		"source_mode": "Solar launch",
+		"species": "Protons",
+		"speed_m_s": 300000.0,
+		"start_at_arrival": true,
+		"storm_b_factor": 3.0,
+		"storm_density_factor": 4.0,
+		"storm_duration_s": 80.0,
+		"storm_enabled": false,
+		"storm_imf_angle_deg": 135.0,
+		"storm_speed_m_s": 900000.0,
+		"storm_start_s": 20.0,
+		"storm_temperature_factor": 3.0,
+		"substep_overflow": "retire",
+		"temperature_1au_k": 70000.0,
+		"tracers": 80,
+		"wind_angle_deg": 0.0
+	},
+	"result": {
+		"area_time_m2_s": 0.0,
+		"backend": "Native CPU Float64",
+		"domain_halfheight_r": 6.807527360174937,
+		"eta_disk_particle_pct": 0.0,
+		"eta_energy_pct": 0.0,
+		"eta_particle_pct": 0.0,
+		"eta_surface_energy_pct": 0.0,
+		"field_model": "vacuum",
+		"measure_s": 1445.691893722484,
+		"measurement_area_m2": 12742000.0,
+		"measurement_kind": "planet_disk",
+		"off_crossings": 36,
+		"off_energy_flux_w_m2": 6.231999883279899e-05,
+		"off_energy_j": 1148241.7407344007,
+		"off_entry": {
+			"events": [],
+			"exposure_tracers": 0,
+			"exposure_weight": 0.0,
+			"ratio": null,
+			"regions": {
+				"low_day": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"low_night": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"mid_day": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"mid_night": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"polar_day": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"polar_night": {
+					"count": 0,
+					"weight": 0.0
+				}
+			},
+			"shell_tracers": 0,
+			"shell_weight": 0.0
+		},
+		"off_impacts": 37,
+		"off_number": 1.492126932621643e+22,
+		"off_number_sq": 6.22061236539442e+42,
+		"off_particle_flux_m2_s": 809841215490.8594,
+		"off_probe_crossings": 0,
+		"off_probe_momentum_flux_pa": null,
+		"off_probe_number_flux_m2_s": null,
+		"off_standoff_m": null,
+		"off_surface_energy_flux_w_m2": 2.0529772553330966e-05,
+		"off_surface_energy_j": 1188337.7792802325,
+		"off_surface_latitudes": [
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": -85.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 1.1397687029849316e-05,
+				"energy_j": 36652.19502499413,
+				"latitude_deg": -75.0,
+				"number": 4.043081864691009e+20,
+				"particle_flux_m2_s": 125727208693.45827,
+				"samples": 1
+			},
+			{
+				"energy_flux_w_m2": 2.3901697316204684e-05,
+				"energy_j": 76862.0571145385,
+				"latitude_deg": -65.0,
+				"number": 8.77725873761189e+20,
+				"particle_flux_m2_s": 272945312014.98386,
+				"samples": 2
+			},
+			{
+				"energy_flux_w_m2": 2.160966948313286e-05,
+				"energy_j": 69491.45192767422,
+				"latitude_deg": -55.0,
+				"number": 8.500646850096252e+20,
+				"particle_flux_m2_s": 264343546907.90314,
+				"samples": 2
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": -45.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 1.9949320066596384e-05,
+				"energy_j": 64152.171206493134,
+				"latitude_deg": -35.0,
+				"number": 8.285334737097358e+20,
+				"particle_flux_m2_s": 257648013186.0525,
+				"samples": 2
+			},
+			{
+				"energy_flux_w_m2": 4.599187772476244e-05,
+				"energy_j": 147898.71554807574,
+				"latitude_deg": -25.0,
+				"number": 2.01250939413211e+21,
+				"particle_flux_m2_s": 625827517378.0845,
+				"samples": 5
+			},
+			{
+				"energy_flux_w_m2": 2.637405861739806e-05,
+				"energy_j": 84812.57096408276,
+				"latitude_deg": -15.0,
+				"number": 1.2010946913726533e+21,
+				"particle_flux_m2_s": 373502906883.02783,
+				"samples": 3
+			},
+			{
+				"energy_flux_w_m2": 3.8667208414956863e-05,
+				"energy_j": 124344.35690201873,
+				"latitude_deg": -5.0,
+				"number": 1.691147916530282e+21,
+				"particle_flux_m2_s": 525894142510.4178,
+				"samples": 4
+			},
+			{
+				"energy_flux_w_m2": 1.1503671636456374e-05,
+				"energy_j": 36993.01579510616,
+				"latitude_deg": 5.0,
+				"number": 4.507078322467416e+20,
+				"particle_flux_m2_s": 140156048235.23148,
+				"samples": 1
+			},
+			{
+				"energy_flux_w_m2": 4.019369174081488e-05,
+				"energy_j": 129253.15676774809,
+				"latitude_deg": 15.0,
+				"number": 1.6415454193643652e+21,
+				"particle_flux_m2_s": 510469316297.1289,
+				"samples": 4
+			},
+			{
+				"energy_flux_w_m2": 4.33250866024101e-05,
+				"energy_j": 139322.9625859703,
+				"latitude_deg": 25.0,
+				"number": 1.7157003433647798e+21,
+				"particle_flux_m2_s": 533529179830.61237,
+				"samples": 4
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": 35.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 3.0928277971311536e-05,
+				"energy_j": 99457.83499959175,
+				"latitude_deg": 45.0,
+				"number": 1.299099370180522e+21,
+				"particle_flux_m2_s": 403979298699.4324,
+				"samples": 3
+			},
+			{
+				"energy_flux_w_m2": 2.71086358062244e-05,
+				"energy_j": 87174.79290571567,
+				"latitude_deg": 55.0,
+				"number": 1.1653132760003732e+21,
+				"particle_flux_m2_s": 362376005107.56305,
+				"samples": 3
+			},
+			{
+				"energy_flux_w_m2": 1.8292832828466046e-05,
+				"energy_j": 58825.31031363268,
+				"latitude_deg": 65.0,
+				"number": 8.197807614394806e+20,
+				"particle_flux_m2_s": 254926193250.01154,
+				"samples": 2
+			},
+			{
+				"energy_flux_w_m2": 1.0292190721373274e-05,
+				"energy_j": 33097.18722459038,
+				"latitude_deg": 75.0,
+				"number": 3.647418790184391e+20,
+				"particle_flux_m2_s": 113423323784.4668,
+				"samples": 1
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": 85.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			}
+		],
+		"off_surface_samples": 37,
+		"on_area_time_m2_s": 0.0,
+		"on_crossings": 36,
+		"on_energy_flux_w_m2": 6.231999883279899e-05,
+		"on_energy_j": 1148241.7407344007,
+		"on_entry": {
+			"events": [],
+			"exposure_tracers": 0,
+			"exposure_weight": 0.0,
+			"ratio": null,
+			"regions": {
+				"low_day": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"low_night": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"mid_day": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"mid_night": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"polar_day": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"polar_night": {
+					"count": 0,
+					"weight": 0.0
+				}
+			},
+			"shell_tracers": 0,
+			"shell_weight": 0.0
+		},
+		"on_impacts": 37,
+		"on_number": 1.492126932621643e+22,
+		"on_number_sq": 6.22061236539442e+42,
+		"on_particle_flux_m2_s": 809841215490.8594,
+		"on_probe_crossings": 0,
+		"on_probe_momentum_flux_pa": null,
+		"on_probe_number_flux_m2_s": null,
+		"on_standoff_m": null,
+		"on_surface_energy_flux_w_m2": 2.0529772553330966e-05,
+		"on_surface_energy_j": 1188337.7792802325,
+		"on_surface_latitudes": [
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": -85.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 1.1397687029849316e-05,
+				"energy_j": 36652.19502499413,
+				"latitude_deg": -75.0,
+				"number": 4.043081864691009e+20,
+				"particle_flux_m2_s": 125727208693.45827,
+				"samples": 1
+			},
+			{
+				"energy_flux_w_m2": 2.3901697316204684e-05,
+				"energy_j": 76862.0571145385,
+				"latitude_deg": -65.0,
+				"number": 8.77725873761189e+20,
+				"particle_flux_m2_s": 272945312014.98386,
+				"samples": 2
+			},
+			{
+				"energy_flux_w_m2": 2.160966948313286e-05,
+				"energy_j": 69491.45192767422,
+				"latitude_deg": -55.0,
+				"number": 8.500646850096252e+20,
+				"particle_flux_m2_s": 264343546907.90314,
+				"samples": 2
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": -45.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 1.9949320066596384e-05,
+				"energy_j": 64152.171206493134,
+				"latitude_deg": -35.0,
+				"number": 8.285334737097358e+20,
+				"particle_flux_m2_s": 257648013186.0525,
+				"samples": 2
+			},
+			{
+				"energy_flux_w_m2": 4.599187772476244e-05,
+				"energy_j": 147898.71554807574,
+				"latitude_deg": -25.0,
+				"number": 2.01250939413211e+21,
+				"particle_flux_m2_s": 625827517378.0845,
+				"samples": 5
+			},
+			{
+				"energy_flux_w_m2": 2.637405861739806e-05,
+				"energy_j": 84812.57096408276,
+				"latitude_deg": -15.0,
+				"number": 1.2010946913726533e+21,
+				"particle_flux_m2_s": 373502906883.02783,
+				"samples": 3
+			},
+			{
+				"energy_flux_w_m2": 3.8667208414956863e-05,
+				"energy_j": 124344.35690201873,
+				"latitude_deg": -5.0,
+				"number": 1.691147916530282e+21,
+				"particle_flux_m2_s": 525894142510.4178,
+				"samples": 4
+			},
+			{
+				"energy_flux_w_m2": 1.1503671636456374e-05,
+				"energy_j": 36993.01579510616,
+				"latitude_deg": 5.0,
+				"number": 4.507078322467416e+20,
+				"particle_flux_m2_s": 140156048235.23148,
+				"samples": 1
+			},
+			{
+				"energy_flux_w_m2": 4.019369174081488e-05,
+				"energy_j": 129253.15676774809,
+				"latitude_deg": 15.0,
+				"number": 1.6415454193643652e+21,
+				"particle_flux_m2_s": 510469316297.1289,
+				"samples": 4
+			},
+			{
+				"energy_flux_w_m2": 4.33250866024101e-05,
+				"energy_j": 139322.9625859703,
+				"latitude_deg": 25.0,
+				"number": 1.7157003433647798e+21,
+				"particle_flux_m2_s": 533529179830.61237,
+				"samples": 4
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": 35.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 3.0928277971311536e-05,
+				"energy_j": 99457.83499959175,
+				"latitude_deg": 45.0,
+				"number": 1.299099370180522e+21,
+				"particle_flux_m2_s": 403979298699.4324,
+				"samples": 3
+			},
+			{
+				"energy_flux_w_m2": 2.71086358062244e-05,
+				"energy_j": 87174.79290571567,
+				"latitude_deg": 55.0,
+				"number": 1.1653132760003732e+21,
+				"particle_flux_m2_s": 362376005107.56305,
+				"samples": 3
+			},
+			{
+				"energy_flux_w_m2": 1.8292832828466046e-05,
+				"energy_j": 58825.31031363268,
+				"latitude_deg": 65.0,
+				"number": 8.197807614394806e+20,
+				"particle_flux_m2_s": 254926193250.01154,
+				"samples": 2
+			},
+			{
+				"energy_flux_w_m2": 1.0292190721373274e-05,
+				"energy_j": 33097.18722459038,
+				"latitude_deg": 75.0,
+				"number": 3.647418790184391e+20,
+				"particle_flux_m2_s": 113423323784.4668,
+				"samples": 1
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": 85.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			}
+		],
+		"on_surface_samples": 37,
+		"overflow_retired": 0,
+		"particle_steps": 486764,
+		"planet_field_enabled": false,
+		"reconnection_entry": "off",
+		"shadow_pressure_enabled": false,
+		"wall_s": 4.783931,
+		"warm_s": 380.9858
+	},
+	"scope": "Small paired disk and surface diagnostic, not a quantitative experiment result."
+}

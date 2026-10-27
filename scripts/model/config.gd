@@ -64,6 +64,9 @@ static func migrate(c: Dictionary) -> Dictionary:
 
 static func planet(c: Dictionary, name: String) -> Dictionary:
 	var n := c.duplicate(true)
+	if name == "Custom":
+		n.planet = name
+		return n
 	var p: Array = PLANETS[name]
 	n.merge({"planet": name, "radius_m": p[0], "mass_kg": p[1], "distance_au": p[2], "planet_b_t": p[3], "planet_angle_deg": p[4], "sat_distance_m": 6.0 * p[0]}, true)
 	return n
@@ -86,7 +89,7 @@ static func domain(c: Dictionary) -> Dictionary:
 
 static func validate(c: Dictionary) -> String:
 	if c.get("field_model", "vacuum") not in ["vacuum", "confined"]: return "알 수 없는 자기장 모델"
-	if c.get("measurement_kind", "gate") not in ["gate", "planet_exposure"]: return "알 수 없는 측정량"
+	if c.get("measurement_kind", "gate") not in ["gate", "planet_disk", "planet_exposure"]: return "알 수 없는 측정량"
 	if c.get("reconnection_entry", "off") not in ["off", "literature"]: return "알 수 없는 재결합 유입 설정"
 	if c.get("reconnection_entry", "off") == "literature" and (not c.planet_field_enabled or c.get("field_model", "vacuum") != "confined"): return "재결합 유입 근사는 행성 장 ON·가둔 모델에서 사용하세요."
 	if c.get("shadow_pressure_enabled", false) and (not c.planet_field_enabled or c.get("field_model", "vacuum") != "confined" or c.get("measurement_kind", "gate") != "planet_exposure"): return "그림자 압력 반복은 행성 장 ON·가둔 자기권 노출 측정에서 사용하세요."
@@ -121,7 +124,7 @@ static func validate(c: Dictionary) -> String:
 	for key in ["tracers", "max_substeps", "seed"]:
 		if float(c[key]) != floorf(float(c[key])):
 			return "Integer required: " + key
-	if not PLANETS.has(c.planet) or not c.species in ["Protons", "Electrons", "Both"] or not c.geometry in ["Dipole", "Toroidal", "Multipole", "Custom"]:
+	if (not PLANETS.has(c.planet) and c.planet != "Custom") or not c.species in ["Protons", "Electrons", "Both"] or not c.geometry in ["Dipole", "Toroidal", "Multipole", "Custom"]:
 		return "Unknown planet/species/geometry"
 	if not c.placement in ["Fixed axis", "L1 region", "GEO orbit"]:
 		return "Unknown placement"

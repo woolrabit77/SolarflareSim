@@ -611,7 +611,7 @@ func sync_inputs() -> void:
 	if custom_editor != null and not custom_dirty:
 		custom_editor.text = JSON.stringify(pending.custom_sources, "\t")
 	if environment_label != null:
-		environment_label.text = Config.PLANETS[pending.planet][5] + ". Wind: n ∝ r⁻², T ∝ r⁻⁰·⁷; IMF radial r⁻² / transverse r⁻¹."
+		environment_label.text = Config.PLANETS.get(pending.planet, [0, 0, 0, 0, 0, "Custom planet"])[5] + ". Wind: n ∝ r⁻², T ∝ r⁻⁰·⁷; IMF radial r⁻² / transverse r⁻¹."
 	ui_sync = false
 
 func update_wind_selection() -> void:

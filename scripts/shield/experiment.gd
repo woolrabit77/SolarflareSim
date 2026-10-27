@@ -67,8 +67,8 @@ static func cell_config(base: Dictionary, geometry: String, distance_m: float, l
 	c.dt_s = DT_S
 	c.max_substeps = 8192
 	c.substep_overflow = "retire"
-	c.measurement_x_r = -1.1
-	c.measurement_halfheight_r = gate_halfheight_r
+	c.measurement_x_r = -1.05 if c.get("measurement_kind", "gate") == "planet_disk" else -1.1
+	c.measurement_halfheight_r = 1.0 if c.get("measurement_kind", "gate") == "planet_disk" else gate_halfheight_r
 	var r: float = c.radius_m
 	c.domain_upstream_r = maxf(8.0, distance_m / r + 4.0)
 	c.domain_downstream_r = 4.0
@@ -134,7 +134,7 @@ func build_cells(s: Dictionary) -> Array:
 								var event_row := Omni.select_times(Omni.valid_rows(), [c.get("omni_utc_s", 0)])
 								var shue: float = Omni.shue_1998_rp(event_row.rows[0]) if level == "Storm2015" and not event_row.has("error") else NAN
 								cells.append({"config": c, "timing": timing_for(c, s.get("target_crossings", DEFAULT_CROSSINGS)), "error": error,
-									"meta": {"geometry": geometry, "distance_m": distance, "level": level, "moment": moment, "seed": seed, "seed_index": k, "expected_seeds": s.get("seeds", DEFAULT_SEEDS), "field_model": c.field_model, "measurement_kind": c.measurement_kind, "reconnection_entry": c.get("reconnection_entry", "off"), "shadow_pressure_enabled": c.get("shadow_pressure_enabled", false), "omni_utc_s": c.get("omni_utc_s", 0.0) if level == "Storm2015" else 0.0, "shue_rp": shue, "planet_field_enabled": c.planet_field_enabled, "preview": is_preview(s), "sample_label": "미리보기 · 정량 사용 불가" if is_preview(s) else "정량 설정"}})
+									"meta": {"geometry": geometry, "distance_m": distance, "level": level, "moment": moment, "seed": seed, "seed_index": k, "expected_seeds": s.get("seeds", DEFAULT_SEEDS), "planet": c.planet, "planet_radius_m": c.radius_m, "distance_au": c.distance_au, "field_model": c.field_model, "measurement_kind": c.measurement_kind, "reconnection_entry": c.get("reconnection_entry", "off"), "shadow_pressure_enabled": c.get("shadow_pressure_enabled", false), "omni_utc_s": c.get("omni_utc_s", 0.0) if level == "Storm2015" else 0.0, "shue_rp": shue, "planet_field_enabled": c.planet_field_enabled, "preview": is_preview(s), "sample_label": "미리보기 · 정량 사용 불가" if is_preview(s) else "정량 설정"}})
 	return cells
 
 static func excluded(s: Dictionary, geometry: String, distance: float, level: String) -> bool:
@@ -226,7 +226,7 @@ static func counting_interval(eta: float, off: int, on: int) -> Dictionary:
 	return {"low_pct": eta - half, "high_pct": eta + half}
 
 static func group_id(row: Dictionary, with_moment: bool = true) -> String:
-	var id := "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [row.geometry, str(row.distance_m), row.level, row.get("field_model", "vacuum"), row.get("measurement_kind", "gate"), row.get("reconnection_entry", "off"), str(row.get("shadow_pressure_enabled", false)), str(row.get("planet_field_enabled", false)), str(row.get("comparison", false)), str(row.get("omni_utc_s", 0))]
+	var id := "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [row.geometry, str(row.distance_m), row.level, row.get("field_model", "vacuum"), row.get("measurement_kind", "gate"), row.get("reconnection_entry", "off"), str(row.get("shadow_pressure_enabled", false)), str(row.get("planet_field_enabled", false)), str(row.get("comparison", false)), str(row.get("omni_utc_s", 0)), row.get("planet", "Earth"), str(row.get("planet_radius_m", 6371000.0)), str(row.get("distance_au", 1.0))]
 	return id + "|" + str(row.moment) if with_moment else id
 
 ## Mean, 95% CI over seeds; one seed falls back to counting statistics.
@@ -234,19 +234,20 @@ static func aggregate(rows: Array, key: String = "eta_particle_pct") -> Array:
 	var groups := {}
 	for row in rows:
 		var id := group_id(row)
-		if not groups.has(id): groups[id] = {"geometry": row.geometry, "distance_m": row.distance_m, "level": row.level, "moment": row.moment, "field_model": row.get("field_model", "vacuum"), "measurement_kind": row.get("measurement_kind", "gate"), "reconnection_entry": row.get("reconnection_entry", "off"), "shadow_pressure_enabled": row.get("shadow_pressure_enabled", false), "omni_utc_s": row.get("omni_utc_s", 0), "planet_field_enabled": row.get("planet_field_enabled", false), "comparison": row.get("comparison", false), "values": [], "off_crossings": 0, "on_crossings": 0, "excluded_numerical_cells": 0, "error_cells": 0, "expected_seeds": row.get("expected_seeds", 1), "preview": false}
+		if not groups.has(id): groups[id] = {"geometry": row.geometry, "distance_m": row.distance_m, "level": row.level, "moment": row.moment, "planet": row.get("planet", "Earth"), "planet_radius_m": row.get("planet_radius_m", 6371000.0), "distance_au": row.get("distance_au", 1.0), "field_model": row.get("field_model", "vacuum"), "measurement_kind": row.get("measurement_kind", "gate"), "reconnection_entry": row.get("reconnection_entry", "off"), "shadow_pressure_enabled": row.get("shadow_pressure_enabled", false), "omni_utc_s": row.get("omni_utc_s", 0), "planet_field_enabled": row.get("planet_field_enabled", false), "comparison": row.get("comparison", false), "values": [], "off_crossings": 0, "on_crossings": 0, "excluded_numerical_cells": 0, "error_cells": 0, "expected_seeds": row.get("expected_seeds", 1), "preview": false}
 		if row.has("error"): groups[id].error_cells += 1; continue
 		var quality: bool = row.get("numerically_reliable", true) and row.get("shadow_converged", true)
 		if not quality: groups[id].excluded_numerical_cells += 1
 		groups[id].preview = groups[id].preview or row.get("preview", false)
-		var value: float = row[key]
+		var value: float = row.get(key, NAN)
 		if quality:
 			if is_finite(value): groups[id].values.append(value)
-			groups[id].off_crossings += int(row.off_crossings)
-			groups[id].on_crossings += int(row.on_crossings)
+			groups[id].off_crossings += int(row.get("off_surface_samples", 0) if key == "eta_surface_energy_pct" else row.off_crossings)
+			groups[id].on_crossings += int(row.get("on_surface_samples", 0) if key == "eta_surface_energy_pct" else row.on_crossings)
 	var out: Array = []
 	for id in groups:
 		var g: Dictionary = groups[id]
+		g["metric_key"] = key
 		var n: int = g.values.size()
 		var mean := NAN
 		var half := NAN
@@ -310,21 +311,25 @@ static func minimum_moments(agg: Array, target_pct: float) -> Array:
 		if valid_points == 0: status = "기준 통과 없음 · N/A"
 		if excluded_points > 0: status += " · %d점 제외(수치/표본/미리보기)" % excluded_points
 		out.append({"geometry": rows[0].geometry, "distance_m": rows[0].distance_m, "level": rows[0].level, "target_pct": target_pct,
-			"field_model": rows[0].get("field_model", "vacuum"), "measurement_kind": rows[0].get("measurement_kind", "gate"), "reconnection_entry": rows[0].get("reconnection_entry", "off"), "shadow_pressure_enabled": rows[0].get("shadow_pressure_enabled", false), "omni_utc_s": rows[0].get("omni_utc_s", 0), "planet_field_enabled": rows[0].get("planet_field_enabled", false), "comparison": rows[0].get("comparison", false), "excluded_points": excluded_points, "min_moment_ci": conservative, "min_moment_mean": interpolated, "max_tested": rows.back().moment, "status": status})
+			"planet": rows[0].get("planet", "Earth"), "planet_radius_m": rows[0].get("planet_radius_m", 6371000.0), "distance_au": rows[0].get("distance_au", 1.0), "field_model": rows[0].get("field_model", "vacuum"), "measurement_kind": rows[0].get("measurement_kind", "gate"), "reconnection_entry": rows[0].get("reconnection_entry", "off"), "shadow_pressure_enabled": rows[0].get("shadow_pressure_enabled", false), "omni_utc_s": rows[0].get("omni_utc_s", 0), "planet_field_enabled": rows[0].get("planet_field_enabled", false), "comparison": rows[0].get("comparison", false), "excluded_points": excluded_points, "min_moment_ci": conservative, "min_moment_mean": interpolated, "max_tested": rows.back().moment, "status": status})
 	return out
 
 func export_results(target_pct: float) -> Dictionary:
 	var base: String = spec.get("export_base", IO.directory().path_join("shield-experiment-" + IO.stamp()))
-	var agg := aggregate(results)
+	var metric: String = spec.get("metric_key", "eta_particle_pct")
+	var agg := aggregate(results, metric)
+	var disk_agg := aggregate(results, "eta_disk_particle_pct")
+	var surface_agg := aggregate(results, "eta_surface_energy_pct")
 	var mins := minimum_moments(agg, target_pct)
 	for row in mins:
+		row["metric_key"] = metric
 		var c := cell_config(spec.base, row.geometry, row.distance_m, row.level, 1e16, spec.base.seed, spec.gate_halfheight_r, spec.tracers)
-		row["theory_required_moment"] = Scaling.summary(c, spec.gate_halfheight_r * c.radius_m).required_moment
+		row["theory_required_moment"] = Scaling.summary(c, c.measurement_halfheight_r * c.radius_m).required_moment
 		row["overflow_warning"] = false
 		for cell in results:
 			if not cell.has("error") and group_id(cell, false) == group_id(row, false):
 				row.overflow_warning = row.overflow_warning or cell.get("overflow_retired", 0) > 0.05 * (cell.off_crossings + cell.on_crossings)
-	var tables := {"-cells.csv": results, "-summary.csv": agg, "-minimum.csv": mins}
+	var tables := {"-cells.csv": results, "-summary.csv": agg, "-minimum.csv": mins, "-disk-summary.csv": disk_agg, "-surface-summary.csv": surface_agg}
 	for suffix in tables:
 		var rows: Array = tables[suffix]
 		var file := FileAccess.open(base + suffix, FileAccess.WRITE)
@@ -343,7 +348,7 @@ func export_results(target_pct: float) -> Dictionary:
 		file.flush()
 		if file.get_error() != OK: return {"error": "CSV 쓰기 실패: " + base + suffix}
 	var data := IO.metadata(spec.base)
-	data["shield_experiment"] = {"spec": spec, "cells": results, "summary": agg, "minimum_moments": mins,
+	data["shield_experiment"] = {"spec": spec, "cells": results, "summary": agg, "disk_summary": disk_agg, "surface_summary": surface_agg, "selected_metric": metric, "minimum_moments": mins,
 		"method": {"measurement": "paired OFF/ON selected measurement_kind after warm-up; gate: first +x plane crossing / area-time; planet_exposure: first inward dayside Shue radial-offset crossing / integrated curve-length-time; common random numbers per seed", "ci": "95% Student t over seeds; single seed uses counting approximation; separate raw counting_ci columns retained",
 			"wind_levels": "steady presets (Config.WIND), no CME slab", "dt_s": DT_S, "domain": "auto: sunward extent = distance + 4 Rp, half-height covers gate, 3σ thermal spread and bubble"},
 			"limits": ["2D3V prescribed field; no self-consistent currents", "eta is the selected local first-crossing observable", "see regime classification for applicability"], "preview": is_preview(spec), "sample_label": "미리보기 · 정량 사용 불가" if is_preview(spec) else "정량 설정"}

@@ -50,9 +50,9 @@ func run() -> void:
 	check(exported.get("final_state", {}).get("on", {}).has("overflow_retired"), "live saved state includes numerical retirement counts")
 	var experiment: Dictionary = lab.experiment.export_results(50.0)
 	var files_ok := not experiment.has("error")
-	for suffix in ["-cells.csv", "-summary.csv", "-minimum.csv", ".json"]:
+	for suffix in ["-cells.csv", "-summary.csv", "-minimum.csv", "-disk-summary.csv", "-surface-summary.csv", ".json"]:
 		files_ok = files_ok and FileAccess.file_exists(experiment.get("base", "") + suffix)
-	check(files_ok, "experiment writes three CSV files and one JSON")
+	check(files_ok, "experiment writes both metric summaries, selected minimum and JSON")
 	lab.settings_path.text = "res://.scratch/shield-lab/ui-settings.json"
 	lab.save_settings()
 	lab.set_parameter("sat_moment_am2", 1e19, true)
@@ -81,10 +81,22 @@ func run() -> void:
 	lab._update_storm_chart()
 	check(lab.storm_chart.series.size() == 3 and lab.storm_chart.references[0].value == 6.6 and lab.storm_detail.text.contains("1칸"), "storm chart shows OFF, ON, Shue and GEO and excludes nonconverged cells")
 	lab.experiment.results = old_rows
+	lab.storm_series_check.set_pressed_no_signal(false)
+	var original_rp: float = lab.config.sat_distance_m / lab.config.radius_m
+	lab.select_planet(1)
+	check(lab.config.planet == "Mars" and not lab.config.planet_field_enabled and lab.config.radius_m == 3.3895e6 and absf(lab.config.sat_distance_m / lab.config.radius_m - original_rp) < 1e-9, "Mars selection turns off the planetary field and preserves the Rp distance")
+	check(lab.regime_detail.text.contains("유도 자기권"), "applicability card warns that induced magnetospheres are omitted")
+	lab.select_planet(2)
+	check(lab.config.planet == "Venus" and lab.config.distance_au == 0.7233, "Venus selection uses its existing distance")
+	lab.select_planet(3); lab.set_parameter("radius_m", 4e6)
+	check(lab.config.planet == "Custom" and lab.config.radius_m == 4e6 and absf(lab.config.sat_distance_m / lab.config.radius_m - original_rp) < 1e-9 and lab.inputs.radius_m.editable, "custom radius remains editable and keeps the satellite Rp distance")
+	lab.set_parameter("measurement_kind", "planet_disk"); lab.metric_option.select(1)
+	check(lab.experiment_spec().metric_key == "eta_surface_energy_pct", "surface energy is selectable as the experiment criterion")
+	check(lab.config.measurement_halfheight_r == 1.0 and not lab.inputs.measurement_halfheight_r.editable, "disk half-height is visibly fixed to one planetary radius")
 	root.size = Vector2i(1100, 700); root.content_scale_size = Vector2i(1100, 700)
 	await process_frame; await process_frame
 	check(lab.right_panel.get_global_rect().end.x <= 1101 and lab.view.size.x >= 290, "minimum window retains the viewport and right panel")
-	IO.write_json("res://docs/validation/shield-experiments/ui-shadow.json", {"passed": passed, "failed": failed, "checks": checks, "tiny_experiment": lab.experiment.results})
+	IO.write_json("res://docs/validation/shield-experiments/ui-planets.json", {"passed": passed, "failed": failed, "checks": checks, "tiny_experiment": lab.experiment.results})
 	lab.queue_free(); await process_frame
 	print("VERIFICATION: %d passed, %d failed" % [passed, failed])
 	quit(0 if failed == 0 else 1)
