@@ -7,6 +7,9 @@ const IMAGE_COUNT := 17
 const SAMPLE_COUNT := 128
 const NOSE_IMAGE := 8
 const TABLE_PATH := "res://assets/research/shield-curved-projector.json"
+const RECONNECTION_RATE := 0.1
+## Literature's analysis window, used as a proxy rather than an observed width.
+const RECONNECTION_HALF_ANGLE := PI / 6.0
 static var _table: Dictionary = _load_table()
 
 static func _load_table() -> Dictionary:
@@ -62,4 +65,38 @@ static func field(p: PackedFloat64Array, center: PackedFloat64Array, r0: float, 
 		var offset := EM.vec(center[0] + r0 * data.image_positions[i][0], center[1] + r0 * data.image_positions[i][1], center[2])
 		var moment := EM.vec(moments[3 * i], moments[3 * i + 1], moments[3 * i + 2])
 		result = EM.add(result, EM.dipole(EM.add(p, EM.mul(offset, -1.0)), moment, 1.0))
+	return result
+
+## The local meridian uses +y as north and +z as the out-of-plane east/west
+## component. A purely northward IMF has factor 0; purely southward has 1.
+static func clock_factor(c: Dictionary, storm: bool) -> float:
+	if c.imf_1au_t <= 0.0 or (storm and c.storm_b_factor <= 0.0): return 0.0
+	var direction := EM.direction(c.storm_imf_angle_deg if storm else c.imf_angle_deg, c.imf_elevation_deg)
+	var transverse := sqrt(direction[1] * direction[1] + direction[2] * direction[2])
+	if transverse <= 1e-15: return 0.0
+	return clampf(0.5 * (1.0 - direction[1] / transverse), 0.0, 1.0)
+
+## Add the normal-field target through the same external dipole basis. This
+## preserves the dipole field's divergence-free form inside the model domain,
+## but is a static proxy, not time-dependent magnetic reconnection.
+static func reconnection_coefficients(sources: Array, r0: float, closed: PackedFloat64Array, factor: float) -> PackedFloat64Array:
+	var result := closed.duplicate()
+	if factor <= 0.0 or r0 <= 0.0 or not is_finite(r0): return result
+	var data := table()
+	var rhs := PackedFloat64Array()
+	rhs.resize(SAMPLE_COUNT)
+	for j in range(SAMPLE_COUNT):
+		var point := EM.vec(r0 * data.sample_positions[j][0], r0 * data.sample_positions[j][1])
+		var theta := atan2(point[1], -point[0])
+		if absf(theta) > RECONNECTION_HALF_ANGLE: continue
+		var source_field := EM.vec()
+		for source in sources:
+			source_field = EM.add(source_field, EM.dipole(EM.add(point, EM.mul(source.offset, -1.0)), source.moment, source.radius))
+		var closed_field := EM.add(source_field, field(point, EM.vec(), r0, closed))
+		rhs[j] = RECONNECTION_RATE * factor * EM.length(closed_field) * pow(r0, 3.0) * (4.0 * PI / EM.MU0)
+	for i in range(IMAGE_COUNT):
+		for component in range(2):
+			var correction := 0.0
+			for j in range(SAMPLE_COUNT): correction += data.projector[2 * i + component][j] * rhs[j]
+			result[3 * i + component] += correction
 	return result

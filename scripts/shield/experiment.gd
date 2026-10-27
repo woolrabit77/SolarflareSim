@@ -221,7 +221,7 @@ static func counting_interval(eta: float, off: int, on: int) -> Dictionary:
 	return {"low_pct": eta - half, "high_pct": eta + half}
 
 static func group_id(row: Dictionary, with_moment: bool = true) -> String:
-	var id := "%s|%s|%s|%s|%s|%s|%s" % [row.geometry, str(row.distance_m), row.level, row.get("field_model", "vacuum"), row.get("measurement_kind", "gate"), str(row.get("planet_field_enabled", false)), str(row.get("comparison", false))]
+	var id := "%s|%s|%s|%s|%s|%s|%s|%s" % [row.geometry, str(row.distance_m), row.level, row.get("field_model", "vacuum"), row.get("measurement_kind", "gate"), row.get("reconnection_entry", "off"), str(row.get("planet_field_enabled", false)), str(row.get("comparison", false))]
 	return id + "|" + str(row.moment) if with_moment else id
 
 ## Mean, 95% CI over seeds; one seed falls back to counting statistics.
@@ -229,7 +229,7 @@ static func aggregate(rows: Array, key: String = "eta_particle_pct") -> Array:
 	var groups := {}
 	for row in rows:
 		var id := group_id(row)
-		if not groups.has(id): groups[id] = {"geometry": row.geometry, "distance_m": row.distance_m, "level": row.level, "moment": row.moment, "field_model": row.get("field_model", "vacuum"), "measurement_kind": row.get("measurement_kind", "gate"), "planet_field_enabled": row.get("planet_field_enabled", false), "comparison": row.get("comparison", false), "values": [], "off_crossings": 0, "on_crossings": 0, "excluded_numerical_cells": 0, "error_cells": 0, "expected_seeds": row.get("expected_seeds", 1), "preview": false}
+		if not groups.has(id): groups[id] = {"geometry": row.geometry, "distance_m": row.distance_m, "level": row.level, "moment": row.moment, "field_model": row.get("field_model", "vacuum"), "measurement_kind": row.get("measurement_kind", "gate"), "reconnection_entry": row.get("reconnection_entry", "off"), "planet_field_enabled": row.get("planet_field_enabled", false), "comparison": row.get("comparison", false), "values": [], "off_crossings": 0, "on_crossings": 0, "excluded_numerical_cells": 0, "error_cells": 0, "expected_seeds": row.get("expected_seeds", 1), "preview": false}
 		if row.has("error"): groups[id].error_cells += 1; continue
 		var quality: bool = row.get("numerically_reliable", true)
 		if not quality: groups[id].excluded_numerical_cells += 1
@@ -305,7 +305,7 @@ static func minimum_moments(agg: Array, target_pct: float) -> Array:
 		if valid_points == 0: status = "기준 통과 없음 · N/A"
 		if excluded_points > 0: status += " · %d점 제외(수치/표본/미리보기)" % excluded_points
 		out.append({"geometry": rows[0].geometry, "distance_m": rows[0].distance_m, "level": rows[0].level, "target_pct": target_pct,
-			"field_model": rows[0].get("field_model", "vacuum"), "measurement_kind": rows[0].get("measurement_kind", "gate"), "planet_field_enabled": rows[0].get("planet_field_enabled", false), "comparison": rows[0].get("comparison", false), "excluded_points": excluded_points, "min_moment_ci": conservative, "min_moment_mean": interpolated, "max_tested": rows.back().moment, "status": status})
+			"field_model": rows[0].get("field_model", "vacuum"), "measurement_kind": rows[0].get("measurement_kind", "gate"), "reconnection_entry": rows[0].get("reconnection_entry", "off"), "planet_field_enabled": rows[0].get("planet_field_enabled", false), "comparison": rows[0].get("comparison", false), "excluded_points": excluded_points, "min_moment_ci": conservative, "min_moment_mean": interpolated, "max_tested": rows.back().moment, "status": status})
 	return out
 
 func export_results(target_pct: float) -> Dictionary:

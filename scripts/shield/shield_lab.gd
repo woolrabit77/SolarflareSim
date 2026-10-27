@@ -24,6 +24,7 @@ var preset: OptionButton
 var wind_option: OptionButton
 var geometry_option: OptionButton
 var model_option: OptionButton
+var reconnection_option: OptionButton
 var measurement_option: OptionButton
 var both_models: CheckBox
 var quick_preview: CheckBox
@@ -246,6 +247,13 @@ func _build_inputs(parent: VBoxContainer) -> void:
 	gate.add_child(model_option)
 	model_option.item_selected.connect(func(index: int):
 		if not _sync: set_parameter("field_model", "vacuum" if index == 0 else "confined"))
+	reconnection_option = OptionButton.new()
+	reconnection_option.add_item("재결합 유입 근사 끔")
+	reconnection_option.add_item("재결합 유입 · 문헌 기반 근사")
+	reconnection_option.tooltip_text = "정규화 재결합률과 태양 방향 ±30°의 문헌 분석 범위를 이용한 정적 법선장 근사입니다. 실제 재결합을 직접 계산하지 않습니다."
+	gate.add_child(reconnection_option)
+	reconnection_option.item_selected.connect(func(index: int):
+		if not _sync: set_parameter("reconnection_entry", "off" if index == 0 else "literature"))
 	measurement_option = OptionButton.new(); measurement_option.add_item("위성 단독 측정면 · x=−1.1 Rp"); measurement_option.add_item("지구 자기권 노출 · 경계 +0.3 Rp")
 	gate.add_child(measurement_option)
 	measurement_option.item_selected.connect(func(index: int):
@@ -364,8 +372,9 @@ func _sync_inputs() -> void:
 		slider.set_value_no_signal(log(maxf(value, 1e-30)) / log(10.0) if control.get_meta("logarithmic") else value)
 	geometry_option.select(maxi(["Dipole", "Toroidal", "Multipole"].find(config.geometry), 0))
 	model_option.select(1 if config.field_model == "confined" else 0)
+	reconnection_option.select(1 if config.reconnection_entry == "literature" else 0)
 	measurement_option.select(1 if config.measurement_kind == "planet_exposure" else 0)
-	both_models.disabled = config.measurement_kind == "planet_exposure"
+	both_models.disabled = config.measurement_kind == "planet_exposure" or config.reconnection_entry == "literature"
 	if both_models.disabled: both_models.set_pressed_no_signal(false)
 	var wind_index := 4
 	for i in range(LEVELS.size()):
@@ -378,8 +387,9 @@ func _sync_inputs() -> void:
 func set_parameter(key: String, value: Variant, live: bool = false) -> void:
 	var candidate := config.duplicate(true)
 	candidate[key] = value
+	if key == "reconnection_entry" and value == "literature": candidate.field_model = "confined"; candidate.planet_field_enabled = true
 	if key == "measurement_kind" and value == "planet_exposure": candidate.field_model = "confined"; candidate.planet_field_enabled = true
-	if (key == "field_model" and value == "vacuum") or (key == "planet_field_enabled" and not value): candidate.measurement_kind = "gate"
+	if (key == "field_model" and value == "vacuum") or (key == "planet_field_enabled" and not value): candidate.measurement_kind = "gate"; candidate.reconnection_entry = "off"
 	if key in ["seed", "tracers"]: candidate[key] = int(value)
 	if key in ["sat_moment_am2", "sat_radius_m", "geometry"]:
 		candidate.sat_ampere_turns = candidate.sat_moment_am2 / (PI * candidate.sat_radius_m * candidate.sat_radius_m)
@@ -442,7 +452,8 @@ func _update_theory() -> void:
 	regime_detail.text += "\n" + {"fluid": "유체 영역: 가둔 모델을 우선 해석합니다.", "kinetic": "비자화 산란: 진공 모델은 한쪽 경계입니다. 전자–이온 분리 전기장이 빠집니다.", "transition": "전이 영역: 두 모델의 값을 범위로만 해석합니다."}.get(regime.id, "이상적 외부장 가정을 확인하세요.")
 	if config.field_model == "confined": regime_detail.text += "\nShue 함수형 가정 · α=0.58 · 평면 영상 전류 근사"
 	pressure_label.text = "동압 %s nPa · 총압 %s nPa" % [_fmt(theory.wind.dynamic_pressure_pa * 1e9), _fmt(theory.wind.total_pressure_pa * 1e9)]
-	planet_warning.text = ("지구 경계 바깥 노출 측정 · 닫힌 자기권 안쪽 E=0" if config.measurement_kind == "planet_exposure" else "지구 장 ON: 내부 측정면의 통과는 거의 0이 정상입니다.") if config.planet_field_enabled else "위성 단독 조건 · 지구 몸체의 흡수는 유지"
+	planet_warning.text = ("행성 경계 바깥 노출 및 1.5 Rp 유입 측정 · 내부 E=0" if config.measurement_kind == "planet_exposure" else "행성 장 ON: 내부 유입은 별도로 측정하고 표본·적용 범위를 확인하세요.") if config.planet_field_enabled else "위성 단독 조건 · 행성 몸체의 흡수는 유지"
+	if config.reconnection_entry == "literature": planet_warning.text += "\n재결합 근사: 정적 법선장 대용값 · 실제 재결합을 직접 풀지 않음"
 	if theory.inside_planet_magnetosphere: planet_warning.text += "\n위성 중심은 이론 자기권계면 내부"
 	if config.field_model == "confined" and config.planet_field_enabled:
 		var model := Confined.new(config)

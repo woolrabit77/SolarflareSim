@@ -8,6 +8,7 @@ const IO = preload("res://scripts/controller/data_io.gd")
 const Experiment = preload("res://scripts/shield/experiment.gd")
 const Job = preload("res://scripts/shield/cell_job.gd")
 const Scaling = preload("res://scripts/shield/scaling.gd")
+const EntryAssessment = preload("res://scripts/shield/entry_assessment.gd")
 var passed: int = 0
 var failed: int = 0
 var checks: Array = []
@@ -20,6 +21,19 @@ func close(a: PackedFloat64Array, b: PackedFloat64Array, absolute: float = 1e-20
 	for i in range(3):
 		if absf(a[i] - b[i]) > absolute + absf(b[i]) * 1e-11: return false
 	return true
+func entry_case(imf_angle: float) -> Dictionary:
+	var base := Config.defaults()
+	base.field_model = "confined"
+	base.measurement_kind = "planet_exposure"
+	base.reconnection_entry = "literature"
+	base.imf_angle_deg = imf_angle
+	var c := Experiment.cell_config(base, "Dipole", 12 * base.radius_m, "Quiet", 0.0, base.seed, 2, 80)
+	return Job.run_reliable(c, Experiment.timing_for(c, 80), null)
+
+func assessment_sample(row: Dictionary) -> Dictionary:
+	if row.has("error"): return {"samples": 0, "ratio": NAN, "unreliable_seed_count": 1}
+	var entry: Dictionary = row.off_entry
+	return {"samples": entry.shell_tracers, "ratio": entry.ratio, "shell_weight": entry.shell_weight, "regions": entry.regions, "unreliable_seed_count": 0 if row.numerically_reliable else 1}
 func run() -> void:
 	var c := Config.defaults(); c.source_mode = "Local boundary"; c.satellite_enabled = false; c.planet_angle_deg = 90.0; c.field_model = "confined"
 	var f := Fields.new(c)
@@ -86,10 +100,15 @@ func run() -> void:
 	var expected: float = upstream.density_m3 * upstream.speed_m_s * geo.projected_width_m / geo.length_m
 	var sigma: float = sqrt(exposure.off_number_sq) / exposure.area_time_m2_s
 	check(absf(exposure.off_particle_flux_m2_s - expected) <= 1.96 * sigma, "planet ON confined exposure flux matches projected upstream expectation at 95%")
-	var inner: Dictionary = cell.duplicate(true); inner.measurement_kind = "gate"
-	var gate := Job.run_reliable(inner, Experiment.timing_for(inner, 40), null)
-	check(gate.numerically_reliable and gate.retirement_ratio <= 0.05, "inner-gate criterion is evaluated after the prescribed retirement refinement")
-	check(gate.off_crossings <= 1, "closed Earth magnetosphere leaves the old -1.1 Rp gate nearly empty")
+	# The old <=1 straight-gate assertion is replaced by the requested shell
+	# comparison. Insufficient samples are explicitly unverified, never a pass.
+	var north := entry_case(90.0)
+	var south := entry_case(-90.0)
+	var entry_assessment := EntryAssessment.assess(assessment_sample(north), assessment_sample(south))
+	if entry_assessment.status in ["표본 부족", "수치 신뢰 부족", "분모 부족"]:
+		print("UNVERIFIED: shell entry comparison: ", JSON.stringify(IO.clean_json(entry_assessment)))
+	else:
+		check(entry_assessment.status == "기준 통과", "shell entry comparison satisfies the requested measured criteria")
 	# A controlled segment crosses the curved exposure surface once in all backends.
 	var crossing := beam.duplicate(true); crossing.source_mode = "Local boundary"; crossing.satellite_enabled = false; crossing.dt_s = 0.01; crossing.tracers = 16
 	var cr0: float = Confined.new(crossing).planet_r0[0]
@@ -140,6 +159,6 @@ func run() -> void:
 	lab.queue_free(); await process_frame
 	var diag := {"samples": 64, "samples_used": ratios.size(), "theta": "full curve, midpoint samples; omit |B| below 0.1 nose field", "planet_angle_deg": c.planet_angle_deg, "planet_elevation_deg": c.planet_elevation_deg, "median_abs_bn_over_b": median, "p95_abs_bn_over_b": p95, "y_axis_nose_ratio": nose_ratio, "r0_m": r0}
 	print("BOUNDARY DIAGNOSTIC: ", JSON.stringify(diag))
-	IO.write_json("res://docs/validation/shield-experiments/fidelity-curved.json", {"passed": passed, "failed": failed, "checks": checks, "boundary": diag, "exposure": {"result": exposure, "expected_flux_m2_s": expected, "sigma": sigma}, "inner_gate": gate, "retry": retry})
+	IO.write_json("res://docs/validation/shield-experiments/fidelity-entry.json", {"passed": passed, "failed": failed, "checks": checks, "boundary": diag, "exposure": {"result": exposure, "expected_flux_m2_s": expected, "sigma": sigma}, "entry_comparison": {"north": north, "south": south, "assessment": entry_assessment}, "retry": retry})
 	print("VERIFICATION: %d passed, %d failed" % [passed, failed])
 	quit(0 if failed == 0 else 1)

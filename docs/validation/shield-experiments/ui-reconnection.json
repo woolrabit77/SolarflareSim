@@ -1,0 +1,326 @@
+{
+	"checks": [
+		{
+			"name": "opens at 12 Rp in satellite-only conditions",
+			"passed": true
+		},
+		{
+			"name": "GEO is fixed at the noon distance",
+			"passed": true
+		},
+		{
+			"name": "L1 preset selects 1.5e9 m",
+			"passed": true
+		},
+		{
+			"name": "nearby preset returns to 12 Rp",
+			"passed": true
+		},
+		{
+			"name": "moment edit changes the theory card",
+			"passed": true
+		},
+		{
+			"name": "30 playback frames advance the published simulation time",
+			"passed": true
+		},
+		{
+			"name": "live satellite edit retains all particle IDs and positions",
+			"passed": true
+		},
+		{
+			"name": "visual layers and camera leave physics untouched",
+			"passed": true
+		},
+		{
+			"name": "one cell is not incorrectly divided across idle workers",
+			"passed": true
+		},
+		{
+			"name": "two-cell tiny experiment starts",
+			"passed": true
+		},
+		{
+			"name": "two real experiment cells publish result rows",
+			"passed": true
+		},
+		{
+			"name": "cell has no execution error",
+			"passed": true
+		},
+		{
+			"name": "cell has no execution error",
+			"passed": true
+		},
+		{
+			"name": "live CSV and JSON are written",
+			"passed": true
+		},
+		{
+			"name": "live saved state includes numerical retirement counts",
+			"passed": true
+		},
+		{
+			"name": "experiment writes three CSV files and one JSON",
+			"passed": true
+		},
+		{
+			"name": "saved settings reload the chosen satellite moment",
+			"passed": true
+		},
+		{
+			"name": "reconnection selection enables the compatible field and planet",
+			"passed": true
+		},
+		{
+			"name": "switching to vacuum disables the reconnection proxy",
+			"passed": true
+		},
+		{
+			"name": "minimum window retains the viewport and right panel",
+			"passed": true
+		}
+	],
+	"failed": 0,
+	"passed": 20,
+	"tiny_experiment": [
+		{
+			"area_time_m2_s": 0.0,
+			"attempts": [
+				{
+					"crossings": 2,
+					"dt_s": 0.5,
+					"retired": 0,
+					"retirement_ratio": 0.0
+				}
+			],
+			"backend": "Native CPU Float64",
+			"distance_m": 12742000.0,
+			"domain_halfheight_r": 4.884516416104963,
+			"eta_energy_pct": 3.669751946766553e-06,
+			"eta_particle_pct": 0.0,
+			"expected_seeds": 1,
+			"field_model": "vacuum",
+			"final_dt_s": 0.5,
+			"geometry": "Dipole",
+			"level": "Quiet",
+			"measure_s": 127.42,
+			"measurement_area_m2": 25484000.0,
+			"measurement_kind": "gate",
+			"moment": 1000000000000.0,
+			"numerical_status": "정상",
+			"numerically_reliable": true,
+			"off_crossings": 1,
+			"off_energy_j": 69906.75529514978,
+			"off_entry": {
+				"events": [],
+				"exposure_tracers": 0,
+				"exposure_weight": 0.0,
+				"ratio": null,
+				"regions": {
+					"low_day": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"low_night": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"mid_day": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"mid_night": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"polar_day": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"polar_night": {
+						"count": 0,
+						"weight": 0.0
+					}
+				},
+				"shell_tracers": 0,
+				"shell_weight": 0.0
+			},
+			"off_impacts": 0,
+			"off_number": 9.904666441267429e+20,
+			"off_number_sq": 9.81024173127692e+41,
+			"off_particle_flux_m2_s": 304833065307.1802,
+			"on_crossings": 1,
+			"on_energy_j": 69906.75272974526,
+			"on_entry": {
+				"events": [],
+				"exposure_tracers": 0,
+				"exposure_weight": 0.0,
+				"ratio": null,
+				"regions": {
+					"low_day": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"low_night": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"mid_day": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"mid_night": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"polar_day": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"polar_night": {
+						"count": 0,
+						"weight": 0.0
+					}
+				},
+				"shell_tracers": 0,
+				"shell_weight": 0.0
+			},
+			"on_impacts": 0,
+			"on_number": 9.904666441267429e+20,
+			"on_number_sq": 9.81024173127692e+41,
+			"on_particle_flux_m2_s": 304833065307.1802,
+			"overflow_retired": 0,
+			"particle_steps": 10854,
+			"planet_field_enabled": false,
+			"preview": true,
+			"reconnection_entry": "off",
+			"retirement_ratio": 0.0,
+			"retry_count": 0,
+			"sample_label": "미리보기 · 정량 사용 불가",
+			"seed": 20261015,
+			"seed_index": 0,
+			"wall_s": 0.148116,
+			"warm_s": 175.8396
+		},
+		{
+			"area_time_m2_s": 0.0,
+			"attempts": [
+				{
+					"crossings": 2,
+					"dt_s": 0.5,
+					"retired": 0,
+					"retirement_ratio": 0.0
+				}
+			],
+			"backend": "Native CPU Float64",
+			"distance_m": 12742000.0,
+			"domain_halfheight_r": 4.884516416104963,
+			"eta_energy_pct": 3.669752043355956e-05,
+			"eta_particle_pct": 0.0,
+			"expected_seeds": 1,
+			"field_model": "vacuum",
+			"final_dt_s": 0.5,
+			"geometry": "Dipole",
+			"level": "Quiet",
+			"measure_s": 127.42,
+			"measurement_area_m2": 25484000.0,
+			"measurement_kind": "gate",
+			"moment": 10000000000000.0,
+			"numerical_status": "정상",
+			"numerically_reliable": true,
+			"off_crossings": 1,
+			"off_energy_j": 69906.75529514978,
+			"off_entry": {
+				"events": [],
+				"exposure_tracers": 0,
+				"exposure_weight": 0.0,
+				"ratio": null,
+				"regions": {
+					"low_day": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"low_night": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"mid_day": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"mid_night": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"polar_day": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"polar_night": {
+						"count": 0,
+						"weight": 0.0
+					}
+				},
+				"shell_tracers": 0,
+				"shell_weight": 0.0
+			},
+			"off_impacts": 0,
+			"off_number": 9.904666441267429e+20,
+			"off_number_sq": 9.81024173127692e+41,
+			"off_particle_flux_m2_s": 304833065307.1802,
+			"on_crossings": 1,
+			"on_energy_j": 69906.72964110397,
+			"on_entry": {
+				"events": [],
+				"exposure_tracers": 0,
+				"exposure_weight": 0.0,
+				"ratio": null,
+				"regions": {
+					"low_day": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"low_night": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"mid_day": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"mid_night": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"polar_day": {
+						"count": 0,
+						"weight": 0.0
+					},
+					"polar_night": {
+						"count": 0,
+						"weight": 0.0
+					}
+				},
+				"shell_tracers": 0,
+				"shell_weight": 0.0
+			},
+			"on_impacts": 0,
+			"on_number": 9.904666441267429e+20,
+			"on_number_sq": 9.81024173127692e+41,
+			"on_particle_flux_m2_s": 304833065307.1802,
+			"overflow_retired": 0,
+			"particle_steps": 10854,
+			"planet_field_enabled": false,
+			"preview": true,
+			"reconnection_entry": "off",
+			"retirement_ratio": 0.0,
+			"retry_count": 0,
+			"sample_label": "미리보기 · 정량 사용 불가",
+			"seed": 20261015,
+			"seed_index": 0,
+			"wall_s": 0.153591,
+			"warm_s": 175.8396
+		}
+	]
+}

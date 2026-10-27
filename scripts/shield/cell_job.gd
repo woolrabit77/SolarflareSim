@@ -75,7 +75,7 @@ static func run_cell(c: Dictionary, timing: Dictionary, flag: RefCounted) -> Dic
 		"eta_energy_pct": (1.0 - sim.on.measured_energy_j / sim.off.measured_energy_j) * 100.0 if sim.off.measured_energy_j > 0.0 else NAN,
 		"measure_s": timing.measure_s, "warm_s": timing.warm_s, "domain_halfheight_r": c.domain_halfheight_r,
 		"particle_steps": particle_steps, "planet_field_enabled": c.planet_field_enabled,
-		"field_model": c.get("field_model", "vacuum"), "measurement_kind": c.get("measurement_kind", "gate"),
+		"field_model": c.get("field_model", "vacuum"), "measurement_kind": c.get("measurement_kind", "gate"), "reconnection_entry": c.get("reconnection_entry", "off"),
 		"off_number_sq": sim.off.measured_number_sq, "on_number_sq": sim.on.measured_number_sq,
 		"off_entry": sim.off.entry_summary(), "on_entry": sim.on.entry_summary(),
 		"off_particle_flux_m2_s": off_row.particle_flux_m2_s, "on_particle_flux_m2_s": on_row.particle_flux_m2_s,

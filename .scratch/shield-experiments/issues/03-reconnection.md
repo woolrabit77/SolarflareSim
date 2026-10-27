@@ -4,4 +4,4 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** in-progress — 구현·문헌 조사 완료, 북향 50개 표본을 별도 체크포인트 계산으로 수집 중이다.

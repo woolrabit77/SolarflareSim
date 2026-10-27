@@ -8,6 +8,9 @@ const Simulation = preload("res://scripts/controller/simulation.gd")
 const IO = preload("res://scripts/controller/data_io.gd")
 const Fields = preload("res://scripts/physics/fields.gd")
 const Confined = preload("res://scripts/shield/confined_field.gd")
+const CurvedFit = preload("res://scripts/shield/curved_shield_fit.gd")
+const EntryAssessment = preload("res://scripts/shield/entry_assessment.gd")
+const Experiment = preload("res://scripts/shield/experiment.gd")
 var passed := 0
 var failed := 0
 
@@ -37,7 +40,7 @@ func fixture(backend: String) -> RefCounted:
 		engine.particles.append({"id": engine.particles.size(), "born_time_s": 0.0, "p": EM.vec(-r0 - 0.6 * c.radius_m, test[0] * c.radius_m), "v": velocity.duplicate(), "initial_v": velocity.duplicate(), "mass": EM.MP, "charge": 0.0, "weight": test[1], "kind": "Protons", "measured": false})
 	return engine
 
-func physical_fixture(backend: String, geometry: String) -> RefCounted:
+func physical_fixture(backend: String, geometry: String, reconnection: bool = false) -> RefCounted:
 	var c := Config.defaults()
 	c.source_mode = "Local boundary"
 	c.field_model = "confined"
@@ -52,6 +55,9 @@ func physical_fixture(backend: String, geometry: String) -> RefCounted:
 	c.sat_elevation_deg = 22.0
 	c.custom_sources = [{"x_m": 10000.0, "y_m": 20000.0, "radius_m": 100000.0, "moment_am2": 1e20, "angle_deg": 76.0, "elevation_deg": 22.0}]
 	c.planet_field_enabled = geometry == "Planet"
+	if reconnection:
+		c.reconnection_entry = "literature"
+		c.imf_angle_deg = -90.0
 	c.satellite_enabled = geometry != "Planet"
 	c.geometry = "Dipole" if geometry == "Planet" else geometry
 	var engine := ParticleEngine.new(c, true)
@@ -127,5 +133,35 @@ func run() -> void:
 	var total := EM.add(source, Confined.image_sum(model.planet_sources, nose, EM.vec(), r0))
 	var nose_ratio := EM.length(total) / EM.length(source)
 	check(nose_ratio >= 1.8 and nose_ratio <= 2.2, "default axis nose field/source ratio is within 1.8..2.2")
+	c.reconnection_entry = "literature"
+	c.imf_angle_deg = 90.0
+	check(absf(CurvedFit.clock_factor(c, false)) < 1e-12, "northward IMF has zero dayside clock factor")
+	var north := Confined.new(c)
+	c.imf_angle_deg = -90.0
+	check(absf(CurvedFit.clock_factor(c, false) - 1.0) < 1e-12, "southward IMF has unit dayside clock factor")
+	var south := Confined.new(c)
+	var north_field := EM.add(Confined.source_sum(north.planet_sources, nose), CurvedFit.field(nose, EM.vec(), r0, north.planet_images[0]))
+	var south_field := EM.add(Confined.source_sum(south.planet_sources, nose), CurvedFit.field(nose, EM.vec(), r0, south.planet_images[0]))
+	var normal := Confined.boundary_normal(nose)
+	check(EM.dot(south_field, normal) > EM.dot(north_field, normal), "literature proxy opens a positive southward normal field at the nose")
+	var open_reference := physical_fixture("GDScript", "Planet", true)
+	var open_ok: bool = open_reference.step()
+	for backend in ["Native CPU", "CUDA GPU"]:
+		var actual := physical_fixture(backend, "Planet", true)
+		check(open_ok and actual.step() and same_trajectory(open_reference, actual), "reconnection proxy trajectory parity: " + backend)
+	var north_sample := {"samples": 49, "ratio": 0.05, "shell_weight": 100.0, "regions": {"low_day": {"weight": 9.0}}}
+	var south_sample := {"samples": 50, "ratio": 0.08, "shell_weight": 100.0, "regions": {"low_day": {"weight": 10.0}}}
+	check(EntryAssessment.assess(north_sample, south_sample).status == "표본 부족", "49 shell crossings cannot pass the physical comparison")
+	north_sample.samples = 50
+	check(EntryAssessment.assess(north_sample, south_sample).status == "기준 통과", "50 samples, stronger southward entry and at most 10% low-day entry pass the specified criteria")
+	south_sample.regions.low_day.weight = 11.0
+	check(EntryAssessment.assess(north_sample, south_sample).status == "기준 미달", "low-day entry over 10% fails the specified criteria")
+	south_sample["unreliable_seed_count"] = 1
+	check(EntryAssessment.assess(north_sample, south_sample).status == "수치 신뢰 부족", "numerical retirement prevents a physical pass")
+	var cell := {"geometry": "Dipole", "distance_m": 1.0, "level": "Quiet", "moment": 1.0, "field_model": "confined", "measurement_kind": "planet_exposure", "planet_field_enabled": true, "eta_particle_pct": 50.0, "off_crossings": 100, "on_crossings": 50, "reconnection_entry": "off"}
+	var open_cell := cell.duplicate(true)
+	open_cell.reconnection_entry = "literature"
+	var separated := Experiment.aggregate([cell, open_cell])
+	check(separated.size() == 2 and Experiment.minimum_moments(separated, 40.0).size() == 2, "aggregation and minimum thresholds keep reconnection settings separate")
 	print("VERIFICATION: %d passed, %d failed" % [passed, failed])
 	quit(0 if failed == 0 else 1)

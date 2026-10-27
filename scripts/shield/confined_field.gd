@@ -38,7 +38,10 @@ func _init(settings: Dictionary) -> void:
 		satellite_r0.append(balance_radius(satellite_sources, c.sat_radius_m, p) if c.satellite_enabled and c.geometry != "Toroidal" else 0.0)
 	planet_r0.append(INF); satellite_r0.append(INF)
 	for index in range(3):
-		planet_images.append(CurvedFit.coefficients(planet_sources, planet_r0[index]))
+		var fitted := CurvedFit.coefficients(planet_sources, planet_r0[index])
+		if index < 2 and c.get("reconnection_entry", "off") == "literature":
+			fitted = CurvedFit.reconnection_coefficients(planet_sources, planet_r0[index], fitted, CurvedFit.clock_factor(c, index == 1))
+		planet_images.append(fitted)
 		satellite_images.append(CurvedFit.coefficients(satellite_sources, satellite_r0[index]))
 
 static func pressure(config: Dictionary, storm: bool = false) -> float:

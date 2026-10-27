@@ -1,0 +1,2649 @@
+{
+	"elapsed_s": 337.946,
+	"method": "Five seeds per IMF direction; quiet wind; planet on, satellite moment zero; 300 tracers, target exposure crossings 400 per seed. Existing numerical retirement retry retained. Not a 3D global mass efficiency.",
+	"north": {
+		"exposure_weight": 7.989264299836747e+23,
+		"ratio": 0.0,
+		"regions": {
+			"low_day": {
+				"count": 0,
+				"weight": 0.0
+			},
+			"low_night": {
+				"count": 0,
+				"weight": 0.0
+			},
+			"mid_day": {
+				"count": 0,
+				"weight": 0.0
+			},
+			"mid_night": {
+				"count": 0,
+				"weight": 0.0
+			},
+			"polar_day": {
+				"count": 0,
+				"weight": 0.0
+			},
+			"polar_night": {
+				"count": 0,
+				"weight": 0.0
+			}
+		},
+		"samples": 0,
+		"shell_weight": 0.0
+	},
+	"rows": [
+		{
+			"config": {
+				"compute_backend": "Native CPU",
+				"custom_sources": [],
+				"density_1au_m3": 3000000.0,
+				"distance_au": 1.0,
+				"domain_downstream_r": 4.0,
+				"domain_halfheight_r": 23.596270477417477,
+				"domain_upstream_r": 16.575721622958785,
+				"dt_s": 0.5,
+				"electron_temperature_1au_k": 150000.0,
+				"field_model": "confined",
+				"geometry": "Dipole",
+				"gyro_limit_rad": 0.3,
+				"imf_1au_t": 3e-09,
+				"imf_angle_deg": 90.0,
+				"imf_elevation_deg": 0.0,
+				"ion_charge_c": 1.6021766340000001e-19,
+				"ion_mass_kg": 1.67262192369e-27,
+				"mass_kg": 5.9722e+24,
+				"max_substeps": 8192,
+				"measurement_halfheight_r": 2.0,
+				"measurement_kind": "planet_exposure",
+				"measurement_x_r": -1.1,
+				"orbit_phase_deg": 180.0,
+				"placement": "Fixed axis",
+				"planet": "Earth",
+				"planet_angle_deg": 79.0,
+				"planet_b_t": 3e-05,
+				"planet_elevation_deg": 0.0,
+				"planet_field_enabled": true,
+				"radius_m": 6371000.0,
+				"reconnection_entry": "literature",
+				"sat_ampere_turns": 100000000.0,
+				"sat_angle_deg": 90.0,
+				"sat_distance_m": 76452000.0,
+				"sat_elevation_deg": 0.0,
+				"sat_moment_am2": 0.0,
+				"sat_radius_m": 100000.0,
+				"sat_y_m": 0.0,
+				"satellite_enabled": true,
+				"seed": 20261015,
+				"shield_on": true,
+				"source_mode": "Solar launch",
+				"species": "Protons",
+				"speed_m_s": 300000.0,
+				"start_at_arrival": true,
+				"storm_b_factor": 3.0,
+				"storm_density_factor": 4.0,
+				"storm_duration_s": 80.0,
+				"storm_enabled": false,
+				"storm_imf_angle_deg": 135.0,
+				"storm_speed_m_s": 900000.0,
+				"storm_start_s": 20.0,
+				"storm_temperature_factor": 3.0,
+				"substep_overflow": "retire",
+				"temperature_1au_k": 70000.0,
+				"tracers": 300,
+				"wind_angle_deg": 0.0
+			},
+			"direction": "north",
+			"result": {
+				"area_time_m2_s": 221832716353.67148,
+				"attempts": [
+					{
+						"crossings": 778,
+						"dt_s": 0.5,
+						"retired": 2,
+						"retirement_ratio": 0.002570694087403599
+					}
+				],
+				"backend": "Native CPU Float64",
+				"domain_halfheight_r": 23.596270477417477,
+				"eta_energy_pct": 0.0,
+				"eta_particle_pct": 0.0,
+				"field_model": "confined",
+				"final_dt_s": 0.5,
+				"measure_s": 737.1170660963867,
+				"measurement_area_m2": 300790123.86938775,
+				"measurement_kind": "planet_exposure",
+				"numerical_status": "정상",
+				"numerically_reliable": true,
+				"off_crossings": 389,
+				"off_energy_j": 11931151.196568035,
+				"off_entry": {
+					"events": [],
+					"exposure_tracers": 389,
+					"exposure_weight": 1.537589278517758e+23,
+					"ratio": 0.0,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 0,
+					"shell_weight": 0.0
+				},
+				"off_impacts": 0,
+				"off_number": 1.537589278517758e+23,
+				"off_number_sq": 6.11767523330794e+43,
+				"off_particle_flux_m2_s": 693130077380.6306,
+				"on_crossings": 389,
+				"on_energy_j": 11931151.196568035,
+				"on_entry": {
+					"events": [],
+					"exposure_tracers": 389,
+					"exposure_weight": 1.537589278517758e+23,
+					"ratio": 0.0,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 0,
+					"shell_weight": 0.0
+				},
+				"on_impacts": 0,
+				"on_number": 1.537589278517758e+23,
+				"on_number_sq": 6.11767523330794e+43,
+				"on_particle_flux_m2_s": 693130077380.6306,
+				"overflow_retired": 2,
+				"particle_steps": 859926,
+				"planet_field_enabled": true,
+				"reconnection_entry": "literature",
+				"retirement_ratio": 0.002570694087403599,
+				"retry_count": 0,
+				"wall_s": 20.432296,
+				"warm_s": 394.3832898394817
+			},
+			"seed": 20261015,
+			"timing": {
+				"expected_off_crossings": 400.0,
+				"measure_s": 737.1170660963867,
+				"particle_steps": 1358400.0,
+				"steps": 2264,
+				"warm_s": 394.3832898394817
+			}
+		},
+		{
+			"config": {
+				"compute_backend": "Native CPU",
+				"custom_sources": [],
+				"density_1au_m3": 3000000.0,
+				"distance_au": 1.0,
+				"domain_downstream_r": 4.0,
+				"domain_halfheight_r": 23.596270477417477,
+				"domain_upstream_r": 16.575721622958785,
+				"dt_s": 0.5,
+				"electron_temperature_1au_k": 150000.0,
+				"field_model": "confined",
+				"geometry": "Dipole",
+				"gyro_limit_rad": 0.3,
+				"imf_1au_t": 3e-09,
+				"imf_angle_deg": 90.0,
+				"imf_elevation_deg": 0.0,
+				"ion_charge_c": 1.6021766340000001e-19,
+				"ion_mass_kg": 1.67262192369e-27,
+				"mass_kg": 5.9722e+24,
+				"max_substeps": 8192,
+				"measurement_halfheight_r": 2.0,
+				"measurement_kind": "planet_exposure",
+				"measurement_x_r": -1.1,
+				"orbit_phase_deg": 180.0,
+				"placement": "Fixed axis",
+				"planet": "Earth",
+				"planet_angle_deg": 79.0,
+				"planet_b_t": 3e-05,
+				"planet_elevation_deg": 0.0,
+				"planet_field_enabled": true,
+				"radius_m": 6371000.0,
+				"reconnection_entry": "literature",
+				"sat_ampere_turns": 100000000.0,
+				"sat_angle_deg": 90.0,
+				"sat_distance_m": 76452000.0,
+				"sat_elevation_deg": 0.0,
+				"sat_moment_am2": 0.0,
+				"sat_radius_m": 100000.0,
+				"sat_y_m": 0.0,
+				"satellite_enabled": true,
+				"seed": 20268934,
+				"shield_on": true,
+				"source_mode": "Solar launch",
+				"species": "Protons",
+				"speed_m_s": 300000.0,
+				"start_at_arrival": true,
+				"storm_b_factor": 3.0,
+				"storm_density_factor": 4.0,
+				"storm_duration_s": 80.0,
+				"storm_enabled": false,
+				"storm_imf_angle_deg": 135.0,
+				"storm_speed_m_s": 900000.0,
+				"storm_start_s": 20.0,
+				"storm_temperature_factor": 3.0,
+				"substep_overflow": "retire",
+				"temperature_1au_k": 70000.0,
+				"tracers": 300,
+				"wind_angle_deg": 0.0
+			},
+			"direction": "north",
+			"result": {
+				"area_time_m2_s": 221832716353.67148,
+				"attempts": [
+					{
+						"crossings": 846,
+						"dt_s": 0.5,
+						"retired": 2,
+						"retirement_ratio": 0.002364066193853428
+					}
+				],
+				"backend": "Native CPU Float64",
+				"domain_halfheight_r": 23.596270477417477,
+				"eta_energy_pct": 0.0,
+				"eta_particle_pct": 0.0,
+				"field_model": "confined",
+				"final_dt_s": 0.5,
+				"measure_s": 737.1170660963867,
+				"measurement_area_m2": 300790123.86938775,
+				"measurement_kind": "planet_exposure",
+				"numerical_status": "정상",
+				"numerically_reliable": true,
+				"off_crossings": 423,
+				"off_energy_j": 12996658.913675763,
+				"off_entry": {
+					"events": [],
+					"exposure_tracers": 423,
+					"exposure_weight": 1.6696807070786463e+23,
+					"ratio": 0.0,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 0,
+					"shell_weight": 0.0
+				},
+				"off_impacts": 0,
+				"off_number": 1.6696807070786463e+23,
+				"off_number_sq": 6.632495279781517e+43,
+				"off_particle_flux_m2_s": 752675590203.1364,
+				"on_crossings": 423,
+				"on_energy_j": 12996658.913675763,
+				"on_entry": {
+					"events": [],
+					"exposure_tracers": 423,
+					"exposure_weight": 1.6696807070786463e+23,
+					"ratio": 0.0,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 0,
+					"shell_weight": 0.0
+				},
+				"on_impacts": 0,
+				"on_number": 1.6696807070786463e+23,
+				"on_number_sq": 6.632495279781517e+43,
+				"on_particle_flux_m2_s": 752675590203.1364,
+				"overflow_retired": 2,
+				"particle_steps": 842196,
+				"planet_field_enabled": true,
+				"reconnection_entry": "literature",
+				"retirement_ratio": 0.002364066193853428,
+				"retry_count": 0,
+				"wall_s": 22.329197,
+				"warm_s": 394.3832898394817
+			},
+			"seed": 20268934,
+			"timing": {
+				"expected_off_crossings": 400.0,
+				"measure_s": 737.1170660963867,
+				"particle_steps": 1358400.0,
+				"steps": 2264,
+				"warm_s": 394.3832898394817
+			}
+		},
+		{
+			"config": {
+				"compute_backend": "Native CPU",
+				"custom_sources": [],
+				"density_1au_m3": 3000000.0,
+				"distance_au": 1.0,
+				"domain_downstream_r": 4.0,
+				"domain_halfheight_r": 23.596270477417477,
+				"domain_upstream_r": 16.575721622958785,
+				"dt_s": 0.5,
+				"electron_temperature_1au_k": 150000.0,
+				"field_model": "confined",
+				"geometry": "Dipole",
+				"gyro_limit_rad": 0.3,
+				"imf_1au_t": 3e-09,
+				"imf_angle_deg": 90.0,
+				"imf_elevation_deg": 0.0,
+				"ion_charge_c": 1.6021766340000001e-19,
+				"ion_mass_kg": 1.67262192369e-27,
+				"mass_kg": 5.9722e+24,
+				"max_substeps": 8192,
+				"measurement_halfheight_r": 2.0,
+				"measurement_kind": "planet_exposure",
+				"measurement_x_r": -1.1,
+				"orbit_phase_deg": 180.0,
+				"placement": "Fixed axis",
+				"planet": "Earth",
+				"planet_angle_deg": 79.0,
+				"planet_b_t": 3e-05,
+				"planet_elevation_deg": 0.0,
+				"planet_field_enabled": true,
+				"radius_m": 6371000.0,
+				"reconnection_entry": "literature",
+				"sat_ampere_turns": 100000000.0,
+				"sat_angle_deg": 90.0,
+				"sat_distance_m": 76452000.0,
+				"sat_elevation_deg": 0.0,
+				"sat_moment_am2": 0.0,
+				"sat_radius_m": 100000.0,
+				"sat_y_m": 0.0,
+				"satellite_enabled": true,
+				"seed": 20276853,
+				"shield_on": true,
+				"source_mode": "Solar launch",
+				"species": "Protons",
+				"speed_m_s": 300000.0,
+				"start_at_arrival": true,
+				"storm_b_factor": 3.0,
+				"storm_density_factor": 4.0,
+				"storm_duration_s": 80.0,
+				"storm_enabled": false,
+				"storm_imf_angle_deg": 135.0,
+				"storm_speed_m_s": 900000.0,
+				"storm_start_s": 20.0,
+				"storm_temperature_factor": 3.0,
+				"substep_overflow": "retire",
+				"temperature_1au_k": 70000.0,
+				"tracers": 300,
+				"wind_angle_deg": 0.0
+			},
+			"direction": "north",
+			"result": {
+				"area_time_m2_s": 221832716353.67148,
+				"attempts": [
+					{
+						"crossings": 796,
+						"dt_s": 0.5,
+						"retired": 6,
+						"retirement_ratio": 0.007537688442211055
+					}
+				],
+				"backend": "Native CPU Float64",
+				"domain_halfheight_r": 23.596270477417477,
+				"eta_energy_pct": 0.0,
+				"eta_particle_pct": 0.0,
+				"field_model": "confined",
+				"final_dt_s": 0.5,
+				"measure_s": 737.1170660963867,
+				"measurement_area_m2": 300790123.86938775,
+				"measurement_kind": "planet_exposure",
+				"numerical_status": "정상",
+				"numerically_reliable": true,
+				"off_crossings": 398,
+				"off_energy_j": 12286228.060704459,
+				"off_entry": {
+					"events": [],
+					"exposure_tracers": 398,
+					"exposure_weight": 1.5673024158047467e+23,
+					"ratio": 0.0,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 0,
+					"shell_weight": 0.0
+				},
+				"off_impacts": 0,
+				"off_number": 1.5673024158047467e+23,
+				"off_number_sq": 6.209267642616262e+43,
+				"off_particle_flux_m2_s": 706524466529.0809,
+				"on_crossings": 398,
+				"on_energy_j": 12286228.060704459,
+				"on_entry": {
+					"events": [],
+					"exposure_tracers": 398,
+					"exposure_weight": 1.5673024158047467e+23,
+					"ratio": 0.0,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 0,
+					"shell_weight": 0.0
+				},
+				"on_impacts": 0,
+				"on_number": 1.5673024158047467e+23,
+				"on_number_sq": 6.209267642616262e+43,
+				"on_particle_flux_m2_s": 706524466529.0809,
+				"overflow_retired": 6,
+				"particle_steps": 856614,
+				"planet_field_enabled": true,
+				"reconnection_entry": "literature",
+				"retirement_ratio": 0.007537688442211055,
+				"retry_count": 0,
+				"wall_s": 24.605105,
+				"warm_s": 394.3832898394817
+			},
+			"seed": 20276853,
+			"timing": {
+				"expected_off_crossings": 400.0,
+				"measure_s": 737.1170660963867,
+				"particle_steps": 1358400.0,
+				"steps": 2264,
+				"warm_s": 394.3832898394817
+			}
+		},
+		{
+			"config": {
+				"compute_backend": "Native CPU",
+				"custom_sources": [],
+				"density_1au_m3": 3000000.0,
+				"distance_au": 1.0,
+				"domain_downstream_r": 4.0,
+				"domain_halfheight_r": 23.596270477417477,
+				"domain_upstream_r": 16.575721622958785,
+				"dt_s": 0.5,
+				"electron_temperature_1au_k": 150000.0,
+				"field_model": "confined",
+				"geometry": "Dipole",
+				"gyro_limit_rad": 0.3,
+				"imf_1au_t": 3e-09,
+				"imf_angle_deg": 90.0,
+				"imf_elevation_deg": 0.0,
+				"ion_charge_c": 1.6021766340000001e-19,
+				"ion_mass_kg": 1.67262192369e-27,
+				"mass_kg": 5.9722e+24,
+				"max_substeps": 8192,
+				"measurement_halfheight_r": 2.0,
+				"measurement_kind": "planet_exposure",
+				"measurement_x_r": -1.1,
+				"orbit_phase_deg": 180.0,
+				"placement": "Fixed axis",
+				"planet": "Earth",
+				"planet_angle_deg": 79.0,
+				"planet_b_t": 3e-05,
+				"planet_elevation_deg": 0.0,
+				"planet_field_enabled": true,
+				"radius_m": 6371000.0,
+				"reconnection_entry": "literature",
+				"sat_ampere_turns": 100000000.0,
+				"sat_angle_deg": 90.0,
+				"sat_distance_m": 76452000.0,
+				"sat_elevation_deg": 0.0,
+				"sat_moment_am2": 0.0,
+				"sat_radius_m": 100000.0,
+				"sat_y_m": 0.0,
+				"satellite_enabled": true,
+				"seed": 20284772,
+				"shield_on": true,
+				"source_mode": "Solar launch",
+				"species": "Protons",
+				"speed_m_s": 300000.0,
+				"start_at_arrival": true,
+				"storm_b_factor": 3.0,
+				"storm_density_factor": 4.0,
+				"storm_duration_s": 80.0,
+				"storm_enabled": false,
+				"storm_imf_angle_deg": 135.0,
+				"storm_speed_m_s": 900000.0,
+				"storm_start_s": 20.0,
+				"storm_temperature_factor": 3.0,
+				"substep_overflow": "retire",
+				"temperature_1au_k": 70000.0,
+				"tracers": 300,
+				"wind_angle_deg": 0.0
+			},
+			"direction": "north",
+			"result": {
+				"area_time_m2_s": 221832716353.67148,
+				"attempts": [
+					{
+						"crossings": 822,
+						"dt_s": 0.5,
+						"retired": 0,
+						"retirement_ratio": 0.0
+					}
+				],
+				"backend": "Native CPU Float64",
+				"domain_halfheight_r": 23.596270477417477,
+				"eta_energy_pct": 0.0,
+				"eta_particle_pct": 0.0,
+				"field_model": "confined",
+				"final_dt_s": 0.5,
+				"measure_s": 737.1170660963867,
+				"measurement_area_m2": 300790123.86938775,
+				"measurement_kind": "planet_exposure",
+				"numerical_status": "정상",
+				"numerically_reliable": true,
+				"off_crossings": 411,
+				"off_energy_j": 12515767.078522539,
+				"off_entry": {
+					"events": [],
+					"exposure_tracers": 411,
+					"exposure_weight": 1.6215231050729837e+23,
+					"ratio": 0.0,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 0,
+					"shell_weight": 0.0
+				},
+				"off_impacts": 0,
+				"off_number": 1.6215231050729837e+23,
+				"off_number_sq": 6.434170256326985e+43,
+				"off_particle_flux_m2_s": 730966618326.8312,
+				"on_crossings": 411,
+				"on_energy_j": 12515767.078522539,
+				"on_entry": {
+					"events": [],
+					"exposure_tracers": 411,
+					"exposure_weight": 1.6215231050729837e+23,
+					"ratio": 0.0,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 0,
+					"shell_weight": 0.0
+				},
+				"on_impacts": 0,
+				"on_number": 1.6215231050729837e+23,
+				"on_number_sq": 6.434170256326985e+43,
+				"on_particle_flux_m2_s": 730966618326.8312,
+				"overflow_retired": 0,
+				"particle_steps": 852766,
+				"planet_field_enabled": true,
+				"reconnection_entry": "literature",
+				"retirement_ratio": 0.0,
+				"retry_count": 0,
+				"wall_s": 22.990494,
+				"warm_s": 394.3832898394817
+			},
+			"seed": 20284772,
+			"timing": {
+				"expected_off_crossings": 400.0,
+				"measure_s": 737.1170660963867,
+				"particle_steps": 1358400.0,
+				"steps": 2264,
+				"warm_s": 394.3832898394817
+			}
+		},
+		{
+			"config": {
+				"compute_backend": "Native CPU",
+				"custom_sources": [],
+				"density_1au_m3": 3000000.0,
+				"distance_au": 1.0,
+				"domain_downstream_r": 4.0,
+				"domain_halfheight_r": 23.596270477417477,
+				"domain_upstream_r": 16.575721622958785,
+				"dt_s": 0.5,
+				"electron_temperature_1au_k": 150000.0,
+				"field_model": "confined",
+				"geometry": "Dipole",
+				"gyro_limit_rad": 0.3,
+				"imf_1au_t": 3e-09,
+				"imf_angle_deg": 90.0,
+				"imf_elevation_deg": 0.0,
+				"ion_charge_c": 1.6021766340000001e-19,
+				"ion_mass_kg": 1.67262192369e-27,
+				"mass_kg": 5.9722e+24,
+				"max_substeps": 8192,
+				"measurement_halfheight_r": 2.0,
+				"measurement_kind": "planet_exposure",
+				"measurement_x_r": -1.1,
+				"orbit_phase_deg": 180.0,
+				"placement": "Fixed axis",
+				"planet": "Earth",
+				"planet_angle_deg": 79.0,
+				"planet_b_t": 3e-05,
+				"planet_elevation_deg": 0.0,
+				"planet_field_enabled": true,
+				"radius_m": 6371000.0,
+				"reconnection_entry": "literature",
+				"sat_ampere_turns": 100000000.0,
+				"sat_angle_deg": 90.0,
+				"sat_distance_m": 76452000.0,
+				"sat_elevation_deg": 0.0,
+				"sat_moment_am2": 0.0,
+				"sat_radius_m": 100000.0,
+				"sat_y_m": 0.0,
+				"satellite_enabled": true,
+				"seed": 20292691,
+				"shield_on": true,
+				"source_mode": "Solar launch",
+				"species": "Protons",
+				"speed_m_s": 300000.0,
+				"start_at_arrival": true,
+				"storm_b_factor": 3.0,
+				"storm_density_factor": 4.0,
+				"storm_duration_s": 80.0,
+				"storm_enabled": false,
+				"storm_imf_angle_deg": 135.0,
+				"storm_speed_m_s": 900000.0,
+				"storm_start_s": 20.0,
+				"storm_temperature_factor": 3.0,
+				"substep_overflow": "retire",
+				"temperature_1au_k": 70000.0,
+				"tracers": 300,
+				"wind_angle_deg": 0.0
+			},
+			"direction": "north",
+			"result": {
+				"area_time_m2_s": 221832716353.67148,
+				"attempts": [
+					{
+						"crossings": 808,
+						"dt_s": 0.5,
+						"retired": 0,
+						"retirement_ratio": 0.0
+					}
+				],
+				"backend": "Native CPU Float64",
+				"domain_halfheight_r": 23.596270477417477,
+				"eta_energy_pct": 0.0,
+				"eta_particle_pct": 0.0,
+				"field_model": "confined",
+				"final_dt_s": 0.5,
+				"measure_s": 737.1170660963867,
+				"measurement_area_m2": 300790123.86938775,
+				"measurement_kind": "planet_exposure",
+				"numerical_status": "정상",
+				"numerically_reliable": true,
+				"off_crossings": 404,
+				"off_energy_j": 12439785.74618757,
+				"off_entry": {
+					"events": [],
+					"exposure_tracers": 404,
+					"exposure_weight": 1.5931687933626127e+23,
+					"ratio": 0.0,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 0,
+					"shell_weight": 0.0
+				},
+				"off_impacts": 0,
+				"off_number": 1.5931687933626127e+23,
+				"off_number_sq": 6.327971289338347e+43,
+				"off_particle_flux_m2_s": 718184774342.5718,
+				"on_crossings": 404,
+				"on_energy_j": 12439785.74618757,
+				"on_entry": {
+					"events": [],
+					"exposure_tracers": 404,
+					"exposure_weight": 1.5931687933626127e+23,
+					"ratio": 0.0,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 0,
+					"shell_weight": 0.0
+				},
+				"on_impacts": 0,
+				"on_number": 1.5931687933626127e+23,
+				"on_number_sq": 6.327971289338347e+43,
+				"on_particle_flux_m2_s": 718184774342.5718,
+				"overflow_retired": 0,
+				"particle_steps": 863404,
+				"planet_field_enabled": true,
+				"reconnection_entry": "literature",
+				"retirement_ratio": 0.0,
+				"retry_count": 0,
+				"wall_s": 22.968834,
+				"warm_s": 394.3832898394817
+			},
+			"seed": 20292691,
+			"timing": {
+				"expected_off_crossings": 400.0,
+				"measure_s": 737.1170660963867,
+				"particle_steps": 1358400.0,
+				"steps": 2264,
+				"warm_s": 394.3832898394817
+			}
+		},
+		{
+			"config": {
+				"compute_backend": "Native CPU",
+				"custom_sources": [],
+				"density_1au_m3": 3000000.0,
+				"distance_au": 1.0,
+				"domain_downstream_r": 4.0,
+				"domain_halfheight_r": 23.596270477417477,
+				"domain_upstream_r": 16.575721622958785,
+				"dt_s": 0.5,
+				"electron_temperature_1au_k": 150000.0,
+				"field_model": "confined",
+				"geometry": "Dipole",
+				"gyro_limit_rad": 0.3,
+				"imf_1au_t": 3e-09,
+				"imf_angle_deg": -90.0,
+				"imf_elevation_deg": 0.0,
+				"ion_charge_c": 1.6021766340000001e-19,
+				"ion_mass_kg": 1.67262192369e-27,
+				"mass_kg": 5.9722e+24,
+				"max_substeps": 8192,
+				"measurement_halfheight_r": 2.0,
+				"measurement_kind": "planet_exposure",
+				"measurement_x_r": -1.1,
+				"orbit_phase_deg": 180.0,
+				"placement": "Fixed axis",
+				"planet": "Earth",
+				"planet_angle_deg": 79.0,
+				"planet_b_t": 3e-05,
+				"planet_elevation_deg": 0.0,
+				"planet_field_enabled": true,
+				"radius_m": 6371000.0,
+				"reconnection_entry": "literature",
+				"sat_ampere_turns": 100000000.0,
+				"sat_angle_deg": 90.0,
+				"sat_distance_m": 76452000.0,
+				"sat_elevation_deg": 0.0,
+				"sat_moment_am2": 0.0,
+				"sat_radius_m": 100000.0,
+				"sat_y_m": 0.0,
+				"satellite_enabled": true,
+				"seed": 20261015,
+				"shield_on": true,
+				"source_mode": "Solar launch",
+				"species": "Protons",
+				"speed_m_s": 300000.0,
+				"start_at_arrival": true,
+				"storm_b_factor": 3.0,
+				"storm_density_factor": 4.0,
+				"storm_duration_s": 80.0,
+				"storm_enabled": false,
+				"storm_imf_angle_deg": 135.0,
+				"storm_speed_m_s": 900000.0,
+				"storm_start_s": 20.0,
+				"storm_temperature_factor": 3.0,
+				"substep_overflow": "retire",
+				"temperature_1au_k": 70000.0,
+				"tracers": 300,
+				"wind_angle_deg": 0.0
+			},
+			"direction": "south",
+			"result": {
+				"area_time_m2_s": 221832716353.67148,
+				"attempts": [
+					{
+						"crossings": 776,
+						"dt_s": 0.5,
+						"retired": 10,
+						"retirement_ratio": 0.01288659793814433
+					}
+				],
+				"backend": "Native CPU Float64",
+				"domain_halfheight_r": 23.596270477417477,
+				"eta_energy_pct": 0.0,
+				"eta_particle_pct": 0.0,
+				"field_model": "confined",
+				"final_dt_s": 0.5,
+				"measure_s": 737.1170660963867,
+				"measurement_area_m2": 300790123.86938775,
+				"measurement_kind": "planet_exposure",
+				"numerical_status": "정상",
+				"numerically_reliable": true,
+				"off_crossings": 388,
+				"off_energy_j": 12055512.526106391,
+				"off_entry": {
+					"events": [
+						{
+							"boundary_bn_ratio": 0.016367154281099684,
+							"boundary_theta_deg": 43.496402313888375,
+							"boundary_vz_fraction": 0.11584054332243583,
+							"day": true,
+							"latitude_deg": 77.8898069343281,
+							"weight": 4.460329246578895e+20
+						},
+						{
+							"boundary_bn_ratio": 0.11639029951264063,
+							"boundary_theta_deg": -5.163581528582622,
+							"boundary_vz_fraction": 0.07231355666366822,
+							"day": true,
+							"latitude_deg": -77.97907494900534,
+							"weight": 3.7183440712138e+20
+						},
+						{
+							"boundary_bn_ratio": 0.022345024790319874,
+							"boundary_theta_deg": 58.23570312090752,
+							"boundary_vz_fraction": 0.29463209135163254,
+							"day": true,
+							"latitude_deg": 78.44434526609895,
+							"weight": 4.084574286159159e+20
+						},
+						{
+							"boundary_bn_ratio": 0.08047076269360443,
+							"boundary_theta_deg": -41.203950348641456,
+							"boundary_vz_fraction": 0.12398876315828301,
+							"day": true,
+							"latitude_deg": -78.40824864720057,
+							"weight": 3.168602106785501e+20
+						},
+						{
+							"boundary_bn_ratio": 0.07374662837825682,
+							"boundary_theta_deg": 51.48398986622207,
+							"boundary_vz_fraction": 0.013374158156992215,
+							"day": true,
+							"latitude_deg": 78.32178531687138,
+							"weight": 3.8504720225218567e+20
+						},
+						{
+							"boundary_bn_ratio": 0.030784940664766614,
+							"boundary_theta_deg": 40.49374121921692,
+							"boundary_vz_fraction": 0.039448884895154385,
+							"day": true,
+							"latitude_deg": 77.96866627088619,
+							"weight": 3.883945186460079e+20
+						},
+						{
+							"boundary_bn_ratio": 0.07911971618553722,
+							"boundary_theta_deg": -32.25051759248999,
+							"boundary_vz_fraction": 0.034928343293292495,
+							"day": true,
+							"latitude_deg": -77.86660540742852,
+							"weight": 3.328631450950677e+20
+						},
+						{
+							"boundary_bn_ratio": 0.10381303056048635,
+							"boundary_theta_deg": -38.86209191672473,
+							"boundary_vz_fraction": 0.02704168913909752,
+							"day": true,
+							"latitude_deg": -78.53312416261657,
+							"weight": 3.593510231183395e+20
+						}
+					],
+					"exposure_tracers": 388,
+					"exposure_weight": 1.533934696749583e+23,
+					"ratio": 0.01961518222751652,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 8,
+							"weight": 3.0088408601853365e+21
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 8,
+					"shell_weight": 3.0088408601853365e+21
+				},
+				"off_impacts": 3,
+				"off_number": 1.533934696749583e+23,
+				"off_number_sq": 6.104361131058253e+43,
+				"off_particle_flux_m2_s": 691482627974.4987,
+				"on_crossings": 388,
+				"on_energy_j": 12055512.526106391,
+				"on_entry": {
+					"events": [
+						{
+							"boundary_bn_ratio": 0.016367154281099684,
+							"boundary_theta_deg": 43.496402313888375,
+							"boundary_vz_fraction": 0.11584054332243583,
+							"day": true,
+							"latitude_deg": 77.8898069343281,
+							"weight": 4.460329246578895e+20
+						},
+						{
+							"boundary_bn_ratio": 0.11639029951264063,
+							"boundary_theta_deg": -5.163581528582622,
+							"boundary_vz_fraction": 0.07231355666366822,
+							"day": true,
+							"latitude_deg": -77.97907494900534,
+							"weight": 3.7183440712138e+20
+						},
+						{
+							"boundary_bn_ratio": 0.022345024790319874,
+							"boundary_theta_deg": 58.23570312090752,
+							"boundary_vz_fraction": 0.29463209135163254,
+							"day": true,
+							"latitude_deg": 78.44434526609895,
+							"weight": 4.084574286159159e+20
+						},
+						{
+							"boundary_bn_ratio": 0.08047076269360443,
+							"boundary_theta_deg": -41.203950348641456,
+							"boundary_vz_fraction": 0.12398876315828301,
+							"day": true,
+							"latitude_deg": -78.40824864720057,
+							"weight": 3.168602106785501e+20
+						},
+						{
+							"boundary_bn_ratio": 0.07374662837825682,
+							"boundary_theta_deg": 51.48398986622207,
+							"boundary_vz_fraction": 0.013374158156992215,
+							"day": true,
+							"latitude_deg": 78.32178531687138,
+							"weight": 3.8504720225218567e+20
+						},
+						{
+							"boundary_bn_ratio": 0.030784940664766614,
+							"boundary_theta_deg": 40.49374121921692,
+							"boundary_vz_fraction": 0.039448884895154385,
+							"day": true,
+							"latitude_deg": 77.96866627088619,
+							"weight": 3.883945186460079e+20
+						},
+						{
+							"boundary_bn_ratio": 0.07911971618553722,
+							"boundary_theta_deg": -32.25051759248999,
+							"boundary_vz_fraction": 0.034928343293292495,
+							"day": true,
+							"latitude_deg": -77.86660540742852,
+							"weight": 3.328631450950677e+20
+						},
+						{
+							"boundary_bn_ratio": 0.10381303056048635,
+							"boundary_theta_deg": -38.86209191672473,
+							"boundary_vz_fraction": 0.02704168913909752,
+							"day": true,
+							"latitude_deg": -78.53312416261657,
+							"weight": 3.593510231183395e+20
+						}
+					],
+					"exposure_tracers": 388,
+					"exposure_weight": 1.533934696749583e+23,
+					"ratio": 0.01961518222751652,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 8,
+							"weight": 3.0088408601853365e+21
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 8,
+					"shell_weight": 3.0088408601853365e+21
+				},
+				"on_impacts": 3,
+				"on_number": 1.533934696749583e+23,
+				"on_number_sq": 6.104361131058253e+43,
+				"on_particle_flux_m2_s": 691482627974.4987,
+				"overflow_retired": 10,
+				"particle_steps": 1080020,
+				"planet_field_enabled": true,
+				"reconnection_entry": "literature",
+				"retirement_ratio": 0.01288659793814433,
+				"retry_count": 0,
+				"wall_s": 41.504089,
+				"warm_s": 394.3832898394817
+			},
+			"seed": 20261015,
+			"timing": {
+				"expected_off_crossings": 400.0,
+				"measure_s": 737.1170660963867,
+				"particle_steps": 1358400.0,
+				"steps": 2264,
+				"warm_s": 394.3832898394817
+			}
+		},
+		{
+			"config": {
+				"compute_backend": "Native CPU",
+				"custom_sources": [],
+				"density_1au_m3": 3000000.0,
+				"distance_au": 1.0,
+				"domain_downstream_r": 4.0,
+				"domain_halfheight_r": 23.596270477417477,
+				"domain_upstream_r": 16.575721622958785,
+				"dt_s": 0.5,
+				"electron_temperature_1au_k": 150000.0,
+				"field_model": "confined",
+				"geometry": "Dipole",
+				"gyro_limit_rad": 0.3,
+				"imf_1au_t": 3e-09,
+				"imf_angle_deg": -90.0,
+				"imf_elevation_deg": 0.0,
+				"ion_charge_c": 1.6021766340000001e-19,
+				"ion_mass_kg": 1.67262192369e-27,
+				"mass_kg": 5.9722e+24,
+				"max_substeps": 8192,
+				"measurement_halfheight_r": 2.0,
+				"measurement_kind": "planet_exposure",
+				"measurement_x_r": -1.1,
+				"orbit_phase_deg": 180.0,
+				"placement": "Fixed axis",
+				"planet": "Earth",
+				"planet_angle_deg": 79.0,
+				"planet_b_t": 3e-05,
+				"planet_elevation_deg": 0.0,
+				"planet_field_enabled": true,
+				"radius_m": 6371000.0,
+				"reconnection_entry": "literature",
+				"sat_ampere_turns": 100000000.0,
+				"sat_angle_deg": 90.0,
+				"sat_distance_m": 76452000.0,
+				"sat_elevation_deg": 0.0,
+				"sat_moment_am2": 0.0,
+				"sat_radius_m": 100000.0,
+				"sat_y_m": 0.0,
+				"satellite_enabled": true,
+				"seed": 20268934,
+				"shield_on": true,
+				"source_mode": "Solar launch",
+				"species": "Protons",
+				"speed_m_s": 300000.0,
+				"start_at_arrival": true,
+				"storm_b_factor": 3.0,
+				"storm_density_factor": 4.0,
+				"storm_duration_s": 80.0,
+				"storm_enabled": false,
+				"storm_imf_angle_deg": 135.0,
+				"storm_speed_m_s": 900000.0,
+				"storm_start_s": 20.0,
+				"storm_temperature_factor": 3.0,
+				"substep_overflow": "retire",
+				"temperature_1au_k": 70000.0,
+				"tracers": 300,
+				"wind_angle_deg": 0.0
+			},
+			"direction": "south",
+			"result": {
+				"area_time_m2_s": 221832716353.67148,
+				"attempts": [
+					{
+						"crossings": 844,
+						"dt_s": 0.5,
+						"retired": 8,
+						"retirement_ratio": 0.009478672985781991
+					}
+				],
+				"backend": "Native CPU Float64",
+				"domain_halfheight_r": 23.596270477417477,
+				"eta_energy_pct": 0.0,
+				"eta_particle_pct": 0.0,
+				"field_model": "confined",
+				"final_dt_s": 0.5,
+				"measure_s": 737.1170660963867,
+				"measurement_area_m2": 300790123.86938775,
+				"measurement_kind": "planet_exposure",
+				"numerical_status": "정상",
+				"numerically_reliable": true,
+				"off_crossings": 422,
+				"off_energy_j": 12934930.435230399,
+				"off_entry": {
+					"events": [
+						{
+							"boundary_bn_ratio": 0.03084988744979868,
+							"boundary_theta_deg": 40.4462353080707,
+							"boundary_vz_fraction": 0.022787196987204675,
+							"day": true,
+							"latitude_deg": 78.00793789817484,
+							"weight": 3.868379988144452e+20
+						},
+						{
+							"boundary_bn_ratio": 0.018620057115898248,
+							"boundary_theta_deg": 43.20706979104163,
+							"boundary_vz_fraction": 0.13087352383736026,
+							"day": true,
+							"latitude_deg": 77.90722762564364,
+							"weight": 4.502928897416946e+20
+						},
+						{
+							"boundary_bn_ratio": 0.03072108990489402,
+							"boundary_theta_deg": 40.537201354907225,
+							"boundary_vz_fraction": 0.043777951179134036,
+							"day": true,
+							"latitude_deg": 78.08248062986748,
+							"weight": 3.690554202047845e+20
+						},
+						{
+							"boundary_bn_ratio": 0.02788157733233566,
+							"boundary_theta_deg": 41.5865565239019,
+							"boundary_vz_fraction": 0.10972209252335273,
+							"day": true,
+							"latitude_deg": 77.95659956431821,
+							"weight": 4.036285919926521e+20
+						},
+						{
+							"boundary_bn_ratio": 0.07207014303080721,
+							"boundary_theta_deg": 51.27458598594985,
+							"boundary_vz_fraction": 0.029458185671617024,
+							"day": true,
+							"latitude_deg": 78.29363824951997,
+							"weight": 3.982748591898078e+20
+						},
+						{
+							"boundary_bn_ratio": 0.08807007289513084,
+							"boundary_theta_deg": 2.1283620764872757,
+							"boundary_vz_fraction": 0.17567419968391054,
+							"day": true,
+							"latitude_deg": -77.67744911361062,
+							"weight": 3.2714197011593645e+20
+						},
+						{
+							"boundary_bn_ratio": 0.058695263024390036,
+							"boundary_theta_deg": 28.370793322210375,
+							"boundary_vz_fraction": 0.15425014691305372,
+							"day": true,
+							"latitude_deg": 77.84912002412396,
+							"weight": 3.3253567535756116e+20
+						},
+						{
+							"boundary_bn_ratio": 0.08135445847071054,
+							"boundary_theta_deg": -41.160873755545346,
+							"boundary_vz_fraction": 0.02887110463211237,
+							"day": true,
+							"latitude_deg": -78.09982650174739,
+							"weight": 3.730513490206089e+20
+						},
+						{
+							"boundary_bn_ratio": 0.1037557841214515,
+							"boundary_theta_deg": -38.88323722266214,
+							"boundary_vz_fraction": 0.014043505680352572,
+							"day": true,
+							"latitude_deg": -78.46934744296226,
+							"weight": 4.178969619074225e+20
+						}
+					],
+					"exposure_tracers": 422,
+					"exposure_weight": 1.6652981476095468e+23,
+					"ratio": 0.020769348247397793,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 9,
+							"weight": 3.4587157163449133e+21
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 9,
+					"shell_weight": 3.4587157163449133e+21
+				},
+				"off_impacts": 3,
+				"off_number": 1.6652981476095468e+23,
+				"off_number_sq": 6.613288452281322e+43,
+				"off_particle_flux_m2_s": 750699975631.4281,
+				"on_crossings": 422,
+				"on_energy_j": 12934930.435230399,
+				"on_entry": {
+					"events": [
+						{
+							"boundary_bn_ratio": 0.03084988744979868,
+							"boundary_theta_deg": 40.4462353080707,
+							"boundary_vz_fraction": 0.022787196987204675,
+							"day": true,
+							"latitude_deg": 78.00793789817484,
+							"weight": 3.868379988144452e+20
+						},
+						{
+							"boundary_bn_ratio": 0.018620057115898248,
+							"boundary_theta_deg": 43.20706979104163,
+							"boundary_vz_fraction": 0.13087352383736026,
+							"day": true,
+							"latitude_deg": 77.90722762564364,
+							"weight": 4.502928897416946e+20
+						},
+						{
+							"boundary_bn_ratio": 0.03072108990489402,
+							"boundary_theta_deg": 40.537201354907225,
+							"boundary_vz_fraction": 0.043777951179134036,
+							"day": true,
+							"latitude_deg": 78.08248062986748,
+							"weight": 3.690554202047845e+20
+						},
+						{
+							"boundary_bn_ratio": 0.02788157733233566,
+							"boundary_theta_deg": 41.5865565239019,
+							"boundary_vz_fraction": 0.10972209252335273,
+							"day": true,
+							"latitude_deg": 77.95659956431821,
+							"weight": 4.036285919926521e+20
+						},
+						{
+							"boundary_bn_ratio": 0.07207014303080721,
+							"boundary_theta_deg": 51.27458598594985,
+							"boundary_vz_fraction": 0.029458185671617024,
+							"day": true,
+							"latitude_deg": 78.29363824951997,
+							"weight": 3.982748591898078e+20
+						},
+						{
+							"boundary_bn_ratio": 0.08807007289513084,
+							"boundary_theta_deg": 2.1283620764872757,
+							"boundary_vz_fraction": 0.17567419968391054,
+							"day": true,
+							"latitude_deg": -77.67744911361062,
+							"weight": 3.2714197011593645e+20
+						},
+						{
+							"boundary_bn_ratio": 0.058695263024390036,
+							"boundary_theta_deg": 28.370793322210375,
+							"boundary_vz_fraction": 0.15425014691305372,
+							"day": true,
+							"latitude_deg": 77.84912002412396,
+							"weight": 3.3253567535756116e+20
+						},
+						{
+							"boundary_bn_ratio": 0.08135445847071054,
+							"boundary_theta_deg": -41.160873755545346,
+							"boundary_vz_fraction": 0.02887110463211237,
+							"day": true,
+							"latitude_deg": -78.09982650174739,
+							"weight": 3.730513490206089e+20
+						},
+						{
+							"boundary_bn_ratio": 0.1037557841214515,
+							"boundary_theta_deg": -38.88323722266214,
+							"boundary_vz_fraction": 0.014043505680352572,
+							"day": true,
+							"latitude_deg": -78.46934744296226,
+							"weight": 4.178969619074225e+20
+						}
+					],
+					"exposure_tracers": 422,
+					"exposure_weight": 1.6652981476095468e+23,
+					"ratio": 0.020769348247397793,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 9,
+							"weight": 3.4587157163449133e+21
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 9,
+					"shell_weight": 3.4587157163449133e+21
+				},
+				"on_impacts": 3,
+				"on_number": 1.6652981476095468e+23,
+				"on_number_sq": 6.613288452281322e+43,
+				"on_particle_flux_m2_s": 750699975631.4281,
+				"overflow_retired": 8,
+				"particle_steps": 1067212,
+				"planet_field_enabled": true,
+				"reconnection_entry": "literature",
+				"retirement_ratio": 0.009478672985781991,
+				"retry_count": 0,
+				"wall_s": 45.376005,
+				"warm_s": 394.3832898394817
+			},
+			"seed": 20268934,
+			"timing": {
+				"expected_off_crossings": 400.0,
+				"measure_s": 737.1170660963867,
+				"particle_steps": 1358400.0,
+				"steps": 2264,
+				"warm_s": 394.3832898394817
+			}
+		},
+		{
+			"config": {
+				"compute_backend": "Native CPU",
+				"custom_sources": [],
+				"density_1au_m3": 3000000.0,
+				"distance_au": 1.0,
+				"domain_downstream_r": 4.0,
+				"domain_halfheight_r": 23.596270477417477,
+				"domain_upstream_r": 16.575721622958785,
+				"dt_s": 0.5,
+				"electron_temperature_1au_k": 150000.0,
+				"field_model": "confined",
+				"geometry": "Dipole",
+				"gyro_limit_rad": 0.3,
+				"imf_1au_t": 3e-09,
+				"imf_angle_deg": -90.0,
+				"imf_elevation_deg": 0.0,
+				"ion_charge_c": 1.6021766340000001e-19,
+				"ion_mass_kg": 1.67262192369e-27,
+				"mass_kg": 5.9722e+24,
+				"max_substeps": 8192,
+				"measurement_halfheight_r": 2.0,
+				"measurement_kind": "planet_exposure",
+				"measurement_x_r": -1.1,
+				"orbit_phase_deg": 180.0,
+				"placement": "Fixed axis",
+				"planet": "Earth",
+				"planet_angle_deg": 79.0,
+				"planet_b_t": 3e-05,
+				"planet_elevation_deg": 0.0,
+				"planet_field_enabled": true,
+				"radius_m": 6371000.0,
+				"reconnection_entry": "literature",
+				"sat_ampere_turns": 100000000.0,
+				"sat_angle_deg": 90.0,
+				"sat_distance_m": 76452000.0,
+				"sat_elevation_deg": 0.0,
+				"sat_moment_am2": 0.0,
+				"sat_radius_m": 100000.0,
+				"sat_y_m": 0.0,
+				"satellite_enabled": true,
+				"seed": 20276853,
+				"shield_on": true,
+				"source_mode": "Solar launch",
+				"species": "Protons",
+				"speed_m_s": 300000.0,
+				"start_at_arrival": true,
+				"storm_b_factor": 3.0,
+				"storm_density_factor": 4.0,
+				"storm_duration_s": 80.0,
+				"storm_enabled": false,
+				"storm_imf_angle_deg": 135.0,
+				"storm_speed_m_s": 900000.0,
+				"storm_start_s": 20.0,
+				"storm_temperature_factor": 3.0,
+				"substep_overflow": "retire",
+				"temperature_1au_k": 70000.0,
+				"tracers": 300,
+				"wind_angle_deg": 0.0
+			},
+			"direction": "south",
+			"result": {
+				"area_time_m2_s": 221832716353.67148,
+				"attempts": [
+					{
+						"crossings": 792,
+						"dt_s": 0.5,
+						"retired": 18,
+						"retirement_ratio": 0.022727272727272728
+					}
+				],
+				"backend": "Native CPU Float64",
+				"domain_halfheight_r": 23.596270477417477,
+				"eta_energy_pct": 0.0,
+				"eta_particle_pct": 0.0,
+				"field_model": "confined",
+				"final_dt_s": 0.5,
+				"measure_s": 737.1170660963867,
+				"measurement_area_m2": 300790123.86938775,
+				"measurement_kind": "planet_exposure",
+				"numerical_status": "정상",
+				"numerically_reliable": true,
+				"off_crossings": 396,
+				"off_energy_j": 12236507.39797235,
+				"off_entry": {
+					"events": [
+						{
+							"boundary_bn_ratio": 0.07795949724309395,
+							"boundary_theta_deg": 52.10289371427967,
+							"boundary_vz_fraction": 0.04714520624987833,
+							"day": true,
+							"latitude_deg": 78.32210525930783,
+							"weight": 4.113561144202255e+20
+						},
+						{
+							"boundary_bn_ratio": 0.10359027150823948,
+							"boundary_theta_deg": -38.94080607839337,
+							"boundary_vz_fraction": 0.10406869424272278,
+							"day": true,
+							"latitude_deg": -78.69916007609014,
+							"weight": 4.0111956938792586e+20
+						},
+						{
+							"boundary_bn_ratio": 0.07384441321689876,
+							"boundary_theta_deg": 51.4966887875379,
+							"boundary_vz_fraction": 0.06700918809877078,
+							"day": true,
+							"latitude_deg": 78.29086965778157,
+							"weight": 4.19103167766989e+20
+						},
+						{
+							"boundary_bn_ratio": 0.07972161437969942,
+							"boundary_theta_deg": 52.43523569057978,
+							"boundary_vz_fraction": 0.028784612039290378,
+							"day": true,
+							"latitude_deg": 78.3651750663789,
+							"weight": 4.056752534753049e+20
+						},
+						{
+							"boundary_bn_ratio": 0.07774457560183895,
+							"boundary_theta_deg": -31.999621476388832,
+							"boundary_vz_fraction": 0.100910400979101,
+							"day": true,
+							"latitude_deg": -78.47960552404182,
+							"weight": 4.420322564861242e+20
+						},
+						{
+							"boundary_bn_ratio": 0.09079870486531537,
+							"boundary_theta_deg": -34.302897641962176,
+							"boundary_vz_fraction": 0.07591096106031023,
+							"day": true,
+							"latitude_deg": -78.0688020653747,
+							"weight": 4.154052102393499e+20
+						},
+						{
+							"boundary_bn_ratio": 0.03067324848916306,
+							"boundary_theta_deg": 40.568014849773625,
+							"boundary_vz_fraction": 0.13161069108492854,
+							"day": true,
+							"latitude_deg": 77.96719897924439,
+							"weight": 4.520654345233329e+20
+						},
+						{
+							"boundary_bn_ratio": 0.10365506663084058,
+							"boundary_theta_deg": -38.9188532009625,
+							"boundary_vz_fraction": 0.14928492498011203,
+							"day": true,
+							"latitude_deg": -78.13594822283915,
+							"weight": 4.363164418288991e+20
+						},
+						{
+							"boundary_bn_ratio": 0.07096683670735476,
+							"boundary_theta_deg": 51.144165408322955,
+							"boundary_vz_fraction": 0.014398527072363276,
+							"day": true,
+							"latitude_deg": 78.29991176699012,
+							"weight": 3.8592694231198885e+20
+						},
+						{
+							"boundary_bn_ratio": 0.07362885229973326,
+							"boundary_theta_deg": -43.742590373487204,
+							"boundary_vz_fraction": 0.22250476013249262,
+							"day": true,
+							"latitude_deg": -78.47159551736377,
+							"weight": 4.319384572880585e+20
+						},
+						{
+							"boundary_bn_ratio": 0.1247460704897196,
+							"boundary_theta_deg": -8.734938622308324,
+							"boundary_vz_fraction": 0.0479963895648487,
+							"day": true,
+							"latitude_deg": -77.21131406097867,
+							"weight": 4.2002337004606266e+20
+						}
+					],
+					"exposure_tracers": 396,
+					"exposure_weight": 1.5591228173984172e+23,
+					"ratio": 0.029638218145539613,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 11,
+							"weight": 4.620962217774261e+21
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 11,
+					"shell_weight": 4.620962217774261e+21
+				},
+				"off_impacts": 3,
+				"off_number": 1.5591228173984172e+23,
+				"off_number_sq": 6.175784601493555e+43,
+				"off_particle_flux_m2_s": 702837184264.8685,
+				"on_crossings": 396,
+				"on_energy_j": 12236507.39797235,
+				"on_entry": {
+					"events": [
+						{
+							"boundary_bn_ratio": 0.07795949724309395,
+							"boundary_theta_deg": 52.10289371427967,
+							"boundary_vz_fraction": 0.04714520624987833,
+							"day": true,
+							"latitude_deg": 78.32210525930783,
+							"weight": 4.113561144202255e+20
+						},
+						{
+							"boundary_bn_ratio": 0.10359027150823948,
+							"boundary_theta_deg": -38.94080607839337,
+							"boundary_vz_fraction": 0.10406869424272278,
+							"day": true,
+							"latitude_deg": -78.69916007609014,
+							"weight": 4.0111956938792586e+20
+						},
+						{
+							"boundary_bn_ratio": 0.07384441321689876,
+							"boundary_theta_deg": 51.4966887875379,
+							"boundary_vz_fraction": 0.06700918809877078,
+							"day": true,
+							"latitude_deg": 78.29086965778157,
+							"weight": 4.19103167766989e+20
+						},
+						{
+							"boundary_bn_ratio": 0.07972161437969942,
+							"boundary_theta_deg": 52.43523569057978,
+							"boundary_vz_fraction": 0.028784612039290378,
+							"day": true,
+							"latitude_deg": 78.3651750663789,
+							"weight": 4.056752534753049e+20
+						},
+						{
+							"boundary_bn_ratio": 0.07774457560183895,
+							"boundary_theta_deg": -31.999621476388832,
+							"boundary_vz_fraction": 0.100910400979101,
+							"day": true,
+							"latitude_deg": -78.47960552404182,
+							"weight": 4.420322564861242e+20
+						},
+						{
+							"boundary_bn_ratio": 0.09079870486531537,
+							"boundary_theta_deg": -34.302897641962176,
+							"boundary_vz_fraction": 0.07591096106031023,
+							"day": true,
+							"latitude_deg": -78.0688020653747,
+							"weight": 4.154052102393499e+20
+						},
+						{
+							"boundary_bn_ratio": 0.03067324848916306,
+							"boundary_theta_deg": 40.568014849773625,
+							"boundary_vz_fraction": 0.13161069108492854,
+							"day": true,
+							"latitude_deg": 77.96719897924439,
+							"weight": 4.520654345233329e+20
+						},
+						{
+							"boundary_bn_ratio": 0.10365506663084058,
+							"boundary_theta_deg": -38.9188532009625,
+							"boundary_vz_fraction": 0.14928492498011203,
+							"day": true,
+							"latitude_deg": -78.13594822283915,
+							"weight": 4.363164418288991e+20
+						},
+						{
+							"boundary_bn_ratio": 0.07096683670735476,
+							"boundary_theta_deg": 51.144165408322955,
+							"boundary_vz_fraction": 0.014398527072363276,
+							"day": true,
+							"latitude_deg": 78.29991176699012,
+							"weight": 3.8592694231198885e+20
+						},
+						{
+							"boundary_bn_ratio": 0.07362885229973326,
+							"boundary_theta_deg": -43.742590373487204,
+							"boundary_vz_fraction": 0.22250476013249262,
+							"day": true,
+							"latitude_deg": -78.47159551736377,
+							"weight": 4.319384572880585e+20
+						},
+						{
+							"boundary_bn_ratio": 0.1247460704897196,
+							"boundary_theta_deg": -8.734938622308324,
+							"boundary_vz_fraction": 0.0479963895648487,
+							"day": true,
+							"latitude_deg": -77.21131406097867,
+							"weight": 4.2002337004606266e+20
+						}
+					],
+					"exposure_tracers": 396,
+					"exposure_weight": 1.5591228173984172e+23,
+					"ratio": 0.029638218145539613,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 11,
+							"weight": 4.620962217774261e+21
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 11,
+					"shell_weight": 4.620962217774261e+21
+				},
+				"on_impacts": 3,
+				"on_number": 1.5591228173984172e+23,
+				"on_number_sq": 6.175784601493555e+43,
+				"on_particle_flux_m2_s": 702837184264.8685,
+				"overflow_retired": 18,
+				"particle_steps": 1084284,
+				"planet_field_enabled": true,
+				"reconnection_entry": "literature",
+				"retirement_ratio": 0.022727272727272728,
+				"retry_count": 0,
+				"wall_s": 41.483426,
+				"warm_s": 394.3832898394817
+			},
+			"seed": 20276853,
+			"timing": {
+				"expected_off_crossings": 400.0,
+				"measure_s": 737.1170660963867,
+				"particle_steps": 1358400.0,
+				"steps": 2264,
+				"warm_s": 394.3832898394817
+			}
+		},
+		{
+			"config": {
+				"compute_backend": "Native CPU",
+				"custom_sources": [],
+				"density_1au_m3": 3000000.0,
+				"distance_au": 1.0,
+				"domain_downstream_r": 4.0,
+				"domain_halfheight_r": 23.596270477417477,
+				"domain_upstream_r": 16.575721622958785,
+				"dt_s": 0.5,
+				"electron_temperature_1au_k": 150000.0,
+				"field_model": "confined",
+				"geometry": "Dipole",
+				"gyro_limit_rad": 0.3,
+				"imf_1au_t": 3e-09,
+				"imf_angle_deg": -90.0,
+				"imf_elevation_deg": 0.0,
+				"ion_charge_c": 1.6021766340000001e-19,
+				"ion_mass_kg": 1.67262192369e-27,
+				"mass_kg": 5.9722e+24,
+				"max_substeps": 8192,
+				"measurement_halfheight_r": 2.0,
+				"measurement_kind": "planet_exposure",
+				"measurement_x_r": -1.1,
+				"orbit_phase_deg": 180.0,
+				"placement": "Fixed axis",
+				"planet": "Earth",
+				"planet_angle_deg": 79.0,
+				"planet_b_t": 3e-05,
+				"planet_elevation_deg": 0.0,
+				"planet_field_enabled": true,
+				"radius_m": 6371000.0,
+				"reconnection_entry": "literature",
+				"sat_ampere_turns": 100000000.0,
+				"sat_angle_deg": 90.0,
+				"sat_distance_m": 76452000.0,
+				"sat_elevation_deg": 0.0,
+				"sat_moment_am2": 0.0,
+				"sat_radius_m": 100000.0,
+				"sat_y_m": 0.0,
+				"satellite_enabled": true,
+				"seed": 20284772,
+				"shield_on": true,
+				"source_mode": "Solar launch",
+				"species": "Protons",
+				"speed_m_s": 300000.0,
+				"start_at_arrival": true,
+				"storm_b_factor": 3.0,
+				"storm_density_factor": 4.0,
+				"storm_duration_s": 80.0,
+				"storm_enabled": false,
+				"storm_imf_angle_deg": 135.0,
+				"storm_speed_m_s": 900000.0,
+				"storm_start_s": 20.0,
+				"storm_temperature_factor": 3.0,
+				"substep_overflow": "retire",
+				"temperature_1au_k": 70000.0,
+				"tracers": 300,
+				"wind_angle_deg": 0.0
+			},
+			"direction": "south",
+			"result": {
+				"area_time_m2_s": 221832716353.67148,
+				"attempts": [
+					{
+						"crossings": 814,
+						"dt_s": 0.5,
+						"retired": 18,
+						"retirement_ratio": 0.022113022113022112
+					}
+				],
+				"backend": "Native CPU Float64",
+				"domain_halfheight_r": 23.596270477417477,
+				"eta_energy_pct": 0.0,
+				"eta_particle_pct": 0.0,
+				"field_model": "confined",
+				"final_dt_s": 0.5,
+				"measure_s": 737.1170660963867,
+				"measurement_area_m2": 300790123.86938775,
+				"measurement_kind": "planet_exposure",
+				"numerical_status": "정상",
+				"numerically_reliable": true,
+				"off_crossings": 407,
+				"off_energy_j": 12645206.96932684,
+				"off_entry": {
+					"events": [
+						{
+							"boundary_bn_ratio": 0.022165888517408888,
+							"boundary_theta_deg": 42.696147211190464,
+							"boundary_vz_fraction": 0.0019515691455610465,
+							"day": true,
+							"latitude_deg": 77.93160518061211,
+							"weight": 4.3451114750753505e+20
+						},
+						{
+							"boundary_bn_ratio": 0.06879754033381463,
+							"boundary_theta_deg": 56.040958696888985,
+							"boundary_vz_fraction": 0.22535976910750272,
+							"day": true,
+							"latitude_deg": 78.60381897461687,
+							"weight": 4.2667587593811467e+20
+						},
+						{
+							"boundary_bn_ratio": 0.029742281645266773,
+							"boundary_theta_deg": 41.01343159337456,
+							"boundary_vz_fraction": 0.03632160635565523,
+							"day": true,
+							"latitude_deg": 78.04289208874332,
+							"weight": 4.067004772647339e+20
+						},
+						{
+							"boundary_bn_ratio": 0.07716763523545195,
+							"boundary_theta_deg": 51.97223586459496,
+							"boundary_vz_fraction": 0.01857384380642827,
+							"day": true,
+							"latitude_deg": 78.36343464870902,
+							"weight": 3.888125830198264e+20
+						},
+						{
+							"boundary_bn_ratio": 0.04008456740935679,
+							"boundary_theta_deg": -43.493473940842144,
+							"boundary_vz_fraction": 0.11010916702144598,
+							"day": true,
+							"latitude_deg": -78.10624563455815,
+							"weight": 3.4793168995638975e+20
+						},
+						{
+							"boundary_bn_ratio": 0.05874949706724244,
+							"boundary_theta_deg": 28.365505682613104,
+							"boundary_vz_fraction": 0.049587098147748976,
+							"day": true,
+							"latitude_deg": 77.82298906384781,
+							"weight": 3.735360078244837e+20
+						},
+						{
+							"boundary_bn_ratio": 0.09293273226454862,
+							"boundary_theta_deg": 0.6453735109936255,
+							"boundary_vz_fraction": 0.11716525840348975,
+							"day": true,
+							"latitude_deg": -77.04060298860149,
+							"weight": 4.3299231607620003e+20
+						},
+						{
+							"boundary_bn_ratio": 0.06917705257719668,
+							"boundary_theta_deg": 50.94264220833853,
+							"boundary_vz_fraction": 0.017940910803081238,
+							"day": true,
+							"latitude_deg": 78.28493664566282,
+							"weight": 3.74068112790256e+20
+						},
+						{
+							"boundary_bn_ratio": 0.029552376330621757,
+							"boundary_theta_deg": 41.08441716223613,
+							"boundary_vz_fraction": 0.02211665539568012,
+							"day": true,
+							"latitude_deg": 77.9968849760659,
+							"weight": 4.1805610111483845e+20
+						},
+						{
+							"boundary_bn_ratio": 0.02463857228119905,
+							"boundary_theta_deg": -42.730474637751335,
+							"boundary_vz_fraction": 0.02598903638277482,
+							"day": true,
+							"latitude_deg": 73.60458581328456,
+							"weight": 3.7893587012327145e+20
+						}
+					],
+					"exposure_tracers": 407,
+					"exposure_weight": 1.604893536157283e+23,
+					"ratio": 0.024812986605644745,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 10,
+							"weight": 3.982220181615649e+21
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 10,
+					"shell_weight": 3.982220181615649e+21
+				},
+				"off_impacts": 3,
+				"off_number": 1.604893536157283e+23,
+				"off_number_sq": 6.364986485357732e+43,
+				"off_particle_flux_m2_s": 723470172721.7618,
+				"on_crossings": 407,
+				"on_energy_j": 12645206.96932684,
+				"on_entry": {
+					"events": [
+						{
+							"boundary_bn_ratio": 0.022165888517408888,
+							"boundary_theta_deg": 42.696147211190464,
+							"boundary_vz_fraction": 0.0019515691455610465,
+							"day": true,
+							"latitude_deg": 77.93160518061211,
+							"weight": 4.3451114750753505e+20
+						},
+						{
+							"boundary_bn_ratio": 0.06879754033381463,
+							"boundary_theta_deg": 56.040958696888985,
+							"boundary_vz_fraction": 0.22535976910750272,
+							"day": true,
+							"latitude_deg": 78.60381897461687,
+							"weight": 4.2667587593811467e+20
+						},
+						{
+							"boundary_bn_ratio": 0.029742281645266773,
+							"boundary_theta_deg": 41.01343159337456,
+							"boundary_vz_fraction": 0.03632160635565523,
+							"day": true,
+							"latitude_deg": 78.04289208874332,
+							"weight": 4.067004772647339e+20
+						},
+						{
+							"boundary_bn_ratio": 0.07716763523545195,
+							"boundary_theta_deg": 51.97223586459496,
+							"boundary_vz_fraction": 0.01857384380642827,
+							"day": true,
+							"latitude_deg": 78.36343464870902,
+							"weight": 3.888125830198264e+20
+						},
+						{
+							"boundary_bn_ratio": 0.04008456740935679,
+							"boundary_theta_deg": -43.493473940842144,
+							"boundary_vz_fraction": 0.11010916702144598,
+							"day": true,
+							"latitude_deg": -78.10624563455815,
+							"weight": 3.4793168995638975e+20
+						},
+						{
+							"boundary_bn_ratio": 0.05874949706724244,
+							"boundary_theta_deg": 28.365505682613104,
+							"boundary_vz_fraction": 0.049587098147748976,
+							"day": true,
+							"latitude_deg": 77.82298906384781,
+							"weight": 3.735360078244837e+20
+						},
+						{
+							"boundary_bn_ratio": 0.09293273226454862,
+							"boundary_theta_deg": 0.6453735109936255,
+							"boundary_vz_fraction": 0.11716525840348975,
+							"day": true,
+							"latitude_deg": -77.04060298860149,
+							"weight": 4.3299231607620003e+20
+						},
+						{
+							"boundary_bn_ratio": 0.06917705257719668,
+							"boundary_theta_deg": 50.94264220833853,
+							"boundary_vz_fraction": 0.017940910803081238,
+							"day": true,
+							"latitude_deg": 78.28493664566282,
+							"weight": 3.74068112790256e+20
+						},
+						{
+							"boundary_bn_ratio": 0.029552376330621757,
+							"boundary_theta_deg": 41.08441716223613,
+							"boundary_vz_fraction": 0.02211665539568012,
+							"day": true,
+							"latitude_deg": 77.9968849760659,
+							"weight": 4.1805610111483845e+20
+						},
+						{
+							"boundary_bn_ratio": 0.02463857228119905,
+							"boundary_theta_deg": -42.730474637751335,
+							"boundary_vz_fraction": 0.02598903638277482,
+							"day": true,
+							"latitude_deg": 73.60458581328456,
+							"weight": 3.7893587012327145e+20
+						}
+					],
+					"exposure_tracers": 407,
+					"exposure_weight": 1.604893536157283e+23,
+					"ratio": 0.024812986605644745,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 10,
+							"weight": 3.982220181615649e+21
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 10,
+					"shell_weight": 3.982220181615649e+21
+				},
+				"on_impacts": 3,
+				"on_number": 1.604893536157283e+23,
+				"on_number_sq": 6.364986485357732e+43,
+				"on_particle_flux_m2_s": 723470172721.7618,
+				"overflow_retired": 18,
+				"particle_steps": 1089896,
+				"planet_field_enabled": true,
+				"reconnection_entry": "literature",
+				"retirement_ratio": 0.022113022113022112,
+				"retry_count": 0,
+				"wall_s": 47.631065,
+				"warm_s": 394.3832898394817
+			},
+			"seed": 20284772,
+			"timing": {
+				"expected_off_crossings": 400.0,
+				"measure_s": 737.1170660963867,
+				"particle_steps": 1358400.0,
+				"steps": 2264,
+				"warm_s": 394.3832898394817
+			}
+		},
+		{
+			"config": {
+				"compute_backend": "Native CPU",
+				"custom_sources": [],
+				"density_1au_m3": 3000000.0,
+				"distance_au": 1.0,
+				"domain_downstream_r": 4.0,
+				"domain_halfheight_r": 23.596270477417477,
+				"domain_upstream_r": 16.575721622958785,
+				"dt_s": 0.5,
+				"electron_temperature_1au_k": 150000.0,
+				"field_model": "confined",
+				"geometry": "Dipole",
+				"gyro_limit_rad": 0.3,
+				"imf_1au_t": 3e-09,
+				"imf_angle_deg": -90.0,
+				"imf_elevation_deg": 0.0,
+				"ion_charge_c": 1.6021766340000001e-19,
+				"ion_mass_kg": 1.67262192369e-27,
+				"mass_kg": 5.9722e+24,
+				"max_substeps": 8192,
+				"measurement_halfheight_r": 2.0,
+				"measurement_kind": "planet_exposure",
+				"measurement_x_r": -1.1,
+				"orbit_phase_deg": 180.0,
+				"placement": "Fixed axis",
+				"planet": "Earth",
+				"planet_angle_deg": 79.0,
+				"planet_b_t": 3e-05,
+				"planet_elevation_deg": 0.0,
+				"planet_field_enabled": true,
+				"radius_m": 6371000.0,
+				"reconnection_entry": "literature",
+				"sat_ampere_turns": 100000000.0,
+				"sat_angle_deg": 90.0,
+				"sat_distance_m": 76452000.0,
+				"sat_elevation_deg": 0.0,
+				"sat_moment_am2": 0.0,
+				"sat_radius_m": 100000.0,
+				"sat_y_m": 0.0,
+				"satellite_enabled": true,
+				"seed": 20292691,
+				"shield_on": true,
+				"source_mode": "Solar launch",
+				"species": "Protons",
+				"speed_m_s": 300000.0,
+				"start_at_arrival": true,
+				"storm_b_factor": 3.0,
+				"storm_density_factor": 4.0,
+				"storm_duration_s": 80.0,
+				"storm_enabled": false,
+				"storm_imf_angle_deg": 135.0,
+				"storm_speed_m_s": 900000.0,
+				"storm_start_s": 20.0,
+				"storm_temperature_factor": 3.0,
+				"substep_overflow": "retire",
+				"temperature_1au_k": 70000.0,
+				"tracers": 300,
+				"wind_angle_deg": 0.0
+			},
+			"direction": "south",
+			"result": {
+				"area_time_m2_s": 221832716353.67148,
+				"attempts": [
+					{
+						"crossings": 806,
+						"dt_s": 0.5,
+						"retired": 10,
+						"retirement_ratio": 0.01240694789081886
+					}
+				],
+				"backend": "Native CPU Float64",
+				"domain_halfheight_r": 23.596270477417477,
+				"eta_energy_pct": 0.0,
+				"eta_particle_pct": 0.0,
+				"field_model": "confined",
+				"final_dt_s": 0.5,
+				"measure_s": 737.1170660963867,
+				"measurement_area_m2": 300790123.86938775,
+				"measurement_kind": "planet_exposure",
+				"numerical_status": "정상",
+				"numerically_reliable": true,
+				"off_crossings": 403,
+				"off_energy_j": 12411015.65685759,
+				"off_entry": {
+					"events": [
+						{
+							"boundary_bn_ratio": 0.9464904357628807,
+							"boundary_theta_deg": -45.35049906786446,
+							"boundary_vz_fraction": 0.04009237279210106,
+							"day": true,
+							"latitude_deg": -79.16021106052973,
+							"weight": 4.217787073989302e+20
+						},
+						{
+							"boundary_bn_ratio": 0.10330083093392523,
+							"boundary_theta_deg": -37.09028878328937,
+							"boundary_vz_fraction": 0.015767387030513225,
+							"day": true,
+							"latitude_deg": -78.62594666285108,
+							"weight": 3.717867261727642e+20
+						},
+						{
+							"boundary_bn_ratio": 0.08046190135280092,
+							"boundary_theta_deg": 52.60161457146344,
+							"boundary_vz_fraction": 0.040733133992986996,
+							"day": true,
+							"latitude_deg": 78.35683272984889,
+							"weight": 3.5982128423613727e+20
+						},
+						{
+							"boundary_bn_ratio": 0.03078954664110334,
+							"boundary_theta_deg": 40.490490137477316,
+							"boundary_vz_fraction": 0.060228211712837335,
+							"day": true,
+							"latitude_deg": 77.99964228490032,
+							"weight": 3.74824315905145e+20
+						},
+						{
+							"boundary_bn_ratio": 0.10912019038532979,
+							"boundary_theta_deg": -3.290932492151637,
+							"boundary_vz_fraction": 0.047337871054709976,
+							"day": true,
+							"latitude_deg": -77.3864463911605,
+							"weight": 3.715612051904753e+20
+						},
+						{
+							"boundary_bn_ratio": 0.10460170013437889,
+							"boundary_theta_deg": -37.81573752736311,
+							"boundary_vz_fraction": 0.08930753708457144,
+							"day": true,
+							"latitude_deg": -78.24775515465383,
+							"weight": 4.021045420095332e+20
+						},
+						{
+							"boundary_bn_ratio": 0.09992759047622486,
+							"boundary_theta_deg": -36.11414105808228,
+							"boundary_vz_fraction": 0.0675843612447946,
+							"day": true,
+							"latitude_deg": -78.72799282336105,
+							"weight": 4.068757359274939e+20
+						},
+						{
+							"boundary_bn_ratio": 0.029847793040163183,
+							"boundary_theta_deg": 40.97201544791277,
+							"boundary_vz_fraction": 0.06016575136895173,
+							"day": true,
+							"latitude_deg": 77.98351356837897,
+							"weight": 4.296287820784875e+20
+						},
+						{
+							"boundary_bn_ratio": 0.08092030721578494,
+							"boundary_theta_deg": 52.71776536641515,
+							"boundary_vz_fraction": 0.018187431149616875,
+							"day": true,
+							"latitude_deg": 78.30345135984787,
+							"weight": 3.971597040686207e+20
+						},
+						{
+							"boundary_bn_ratio": 0.026799728569545166,
+							"boundary_theta_deg": 41.844620687301,
+							"boundary_vz_fraction": 0.032709073150577375,
+							"day": true,
+							"latitude_deg": 77.89701171949682,
+							"weight": 4.496802016120645e+20
+						}
+					],
+					"exposure_tracers": 403,
+					"exposure_weight": 1.589005140151327e+23,
+					"ratio": 0.025079976797432665,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 10,
+							"weight": 3.985221204599652e+21
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 10,
+					"shell_weight": 3.985221204599652e+21
+				},
+				"off_impacts": 4,
+				"off_number": 1.589005140151327e+23,
+				"off_number_sq": 6.310635281274498e+43,
+				"off_particle_flux_m2_s": 716307840552.2251,
+				"on_crossings": 403,
+				"on_energy_j": 12411015.65685759,
+				"on_entry": {
+					"events": [
+						{
+							"boundary_bn_ratio": 0.9464904357628807,
+							"boundary_theta_deg": -45.35049906786446,
+							"boundary_vz_fraction": 0.04009237279210106,
+							"day": true,
+							"latitude_deg": -79.16021106052973,
+							"weight": 4.217787073989302e+20
+						},
+						{
+							"boundary_bn_ratio": 0.10330083093392523,
+							"boundary_theta_deg": -37.09028878328937,
+							"boundary_vz_fraction": 0.015767387030513225,
+							"day": true,
+							"latitude_deg": -78.62594666285108,
+							"weight": 3.717867261727642e+20
+						},
+						{
+							"boundary_bn_ratio": 0.08046190135280092,
+							"boundary_theta_deg": 52.60161457146344,
+							"boundary_vz_fraction": 0.040733133992986996,
+							"day": true,
+							"latitude_deg": 78.35683272984889,
+							"weight": 3.5982128423613727e+20
+						},
+						{
+							"boundary_bn_ratio": 0.03078954664110334,
+							"boundary_theta_deg": 40.490490137477316,
+							"boundary_vz_fraction": 0.060228211712837335,
+							"day": true,
+							"latitude_deg": 77.99964228490032,
+							"weight": 3.74824315905145e+20
+						},
+						{
+							"boundary_bn_ratio": 0.10912019038532979,
+							"boundary_theta_deg": -3.290932492151637,
+							"boundary_vz_fraction": 0.047337871054709976,
+							"day": true,
+							"latitude_deg": -77.3864463911605,
+							"weight": 3.715612051904753e+20
+						},
+						{
+							"boundary_bn_ratio": 0.10460170013437889,
+							"boundary_theta_deg": -37.81573752736311,
+							"boundary_vz_fraction": 0.08930753708457144,
+							"day": true,
+							"latitude_deg": -78.24775515465383,
+							"weight": 4.021045420095332e+20
+						},
+						{
+							"boundary_bn_ratio": 0.09992759047622486,
+							"boundary_theta_deg": -36.11414105808228,
+							"boundary_vz_fraction": 0.0675843612447946,
+							"day": true,
+							"latitude_deg": -78.72799282336105,
+							"weight": 4.068757359274939e+20
+						},
+						{
+							"boundary_bn_ratio": 0.029847793040163183,
+							"boundary_theta_deg": 40.97201544791277,
+							"boundary_vz_fraction": 0.06016575136895173,
+							"day": true,
+							"latitude_deg": 77.98351356837897,
+							"weight": 4.296287820784875e+20
+						},
+						{
+							"boundary_bn_ratio": 0.08092030721578494,
+							"boundary_theta_deg": 52.71776536641515,
+							"boundary_vz_fraction": 0.018187431149616875,
+							"day": true,
+							"latitude_deg": 78.30345135984787,
+							"weight": 3.971597040686207e+20
+						},
+						{
+							"boundary_bn_ratio": 0.026799728569545166,
+							"boundary_theta_deg": 41.844620687301,
+							"boundary_vz_fraction": 0.032709073150577375,
+							"day": true,
+							"latitude_deg": 77.89701171949682,
+							"weight": 4.496802016120645e+20
+						}
+					],
+					"exposure_tracers": 403,
+					"exposure_weight": 1.589005140151327e+23,
+					"ratio": 0.025079976797432665,
+					"regions": {
+						"low_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"low_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_day": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"mid_night": {
+							"count": 0,
+							"weight": 0.0
+						},
+						"polar_day": {
+							"count": 10,
+							"weight": 3.985221204599652e+21
+						},
+						"polar_night": {
+							"count": 0,
+							"weight": 0.0
+						}
+					},
+					"shell_tracers": 10,
+					"shell_weight": 3.985221204599652e+21
+				},
+				"on_impacts": 4,
+				"on_number": 1.589005140151327e+23,
+				"on_number_sq": 6.310635281274498e+43,
+				"on_particle_flux_m2_s": 716307840552.2251,
+				"overflow_retired": 10,
+				"particle_steps": 1138852,
+				"planet_field_enabled": true,
+				"reconnection_entry": "literature",
+				"retirement_ratio": 0.01240694789081886,
+				"retry_count": 0,
+				"wall_s": 48.456835,
+				"warm_s": 394.3832898394817
+			},
+			"seed": 20292691,
+			"timing": {
+				"expected_off_crossings": 400.0,
+				"measure_s": 737.1170660963867,
+				"particle_steps": 1358400.0,
+				"steps": 2264,
+				"warm_s": 394.3832898394817
+			}
+		}
+	],
+	"south": {
+		"exposure_weight": 7.952254338066156e+23,
+		"ratio": 0.02396296618595561,
+		"regions": {
+			"low_day": {
+				"count": 0,
+				"weight": 0.0
+			},
+			"low_night": {
+				"count": 0,
+				"weight": 0.0
+			},
+			"mid_day": {
+				"count": 0,
+				"weight": 0.0
+			},
+			"mid_night": {
+				"count": 0,
+				"weight": 0.0
+			},
+			"polar_day": {
+				"count": 48,
+				"weight": 1.905596018051981e+22
+			},
+			"polar_night": {
+				"count": 0,
+				"weight": 0.0
+			}
+		},
+		"samples": 48,
+		"shell_weight": 1.905596018051981e+22
+	},
+	"status": "complete"
+}
