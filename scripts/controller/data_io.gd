@@ -59,7 +59,7 @@ static func metadata(c: Dictionary, frozen_domain: Dictionary = {}) -> Dictionar
 		out.measurement = {"kind": "planet_exposure", "curve": "r=r0*(2/(1+cos(theta)))^0.58+0.3*Rp; |theta|<pi/2", "offset_direction": "radial, not surface-normal", "extrusion_depth_m": 1.0, "direction": "first inward crossing per tracer", "species": "ions" if c.species != "Electrons" else "electrons", "normalization": "integral(curve_length_m * 1m dt) over measurement epoch", "flux": "sum(weight) / measured_area_time", "energy_flux": "sum(weight*m*|v|^2/2) / measured_area_time", "comparison": "paired seed, same planet boundary and incoming sample; satellite OFF/ON", "interpretation": "local dayside magnetosphere exposure; not global planetary protection"}
 	if c.get("field_model", "vacuum") == "confined":
 		out.limitations.erase("Analytical boundaries do not exert forces")
-		out.limitations.append("Shue-shaped imposed boundary changes E/B; planar image currents leave nonzero curved-normal B; no magnetosheath slowing")
+		out.limitations.append("Shue-shaped imposed boundary changes E/B; least-squares image currents fit only the z=0 meridian, retain residual normal B and do not model magnetosheath slowing")
 	return out
 
 static func export_run(sim: RefCounted, prefix: String = "run") -> Dictionary:

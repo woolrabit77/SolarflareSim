@@ -7,8 +7,14 @@
 #else
 #define F __device__ __forceinline__
 #endif
-#define SHIELD_CONSTANTS 60
+#define SHIELD_CONSTANTS 298
 #define SHIELD_PARTICLE_STRIDE 34
+#define SHIELD_IMAGE_COUNT 17
+#define SHIELD_IMAGE_POSITIONS 60
+#define SHIELD_PLANET_IMAGES_QUIET 94
+#define SHIELD_PLANET_IMAGES_STORM 145
+#define SHIELD_SATELLITE_IMAGES_QUIET 196
+#define SHIELD_SATELLITE_IMAGES_STORM 247
 typedef struct {double x,y,z;} V;
 F V v3(double x,double y,double z){V v={x,y,z};return v;}
 F V add(V a,V b){return v3(a.x+b.x,a.y+b.y,a.z+b.z);}
@@ -56,19 +62,21 @@ F int shield_inside(const double*c,V p,double t){
  V sat=satpos(c,t);double rp=shield_radius(c,t,0,51),rs=shield_radius(c,t,sat.x,54);
  return (c[26]&&shield_contains(c,p,rp))||(c[27]&&c[28]&&!shield_nested(c,sat,rp,rs)&&shield_contains(c,add(p,mul(sat,-1)),rs));
 }
-F V shield_image(V p,V origin,V m,double radius,double plane){V image=v3(2*plane-origin.x,origin.y,origin.z);return dipole(add(p,mul(image,-1)),v3(-m.x,m.y,m.z),radius);}
-F V shield_sat_images(const double*c,const double*s,V p,double t,double r0){
- V sat=satpos(c,t),a=axis(c[16],c[17]),m=mul(a,c[15]);double plane=sat.x-r0;
- if(c[25]==0)return shield_image(p,sat,m,c[18],plane);
- if(c[25]==2){V o=mul(a,c[18]*1.5);return add(shield_image(p,add(sat,mul(o,-1)),m,c[18]*0.5,plane),shield_image(p,add(sat,o),mul(m,-1),c[18]*0.5,plane));}
- V result=v3(0,0,0);if(c[25]==3)for(int i=0;i<(int)c[49];i++){const double*q=s+i*6;result=add(result,shield_image(p,add(sat,v3(q[0],q[1],0)),mul(axis(q[4],q[5]),q[3]),q[2],plane));}return result;
+F V shield_curved_images(const double*c,V p,V center,double r0,int slot){
+ V result=v3(0,0,0);
+ for(int i=0;i<SHIELD_IMAGE_COUNT;i++){
+  V image=add(center,v3(r0*c[SHIELD_IMAGE_POSITIONS+2*i],r0*c[SHIELD_IMAGE_POSITIONS+2*i+1],0));
+  V moment=v3(c[slot+3*i],c[slot+3*i+1],c[slot+3*i+2]);
+  result=add(result,dipole(add(p,mul(image,-1)),moment,1));
+ }
+ return result;
 }
 F V confined_magnetic(const double*c,const double*s,V p,double t){
  V sat=satpos(c,t),local=add(p,mul(sat,-1)),bp=v3(0,0,0),bs=v3(0,0,0),b,e;
  double rp=shield_radius(c,t,0,51),rs=shield_radius(c,t,sat.x,54);
  int ip=c[26]&&shield_contains(c,p,rp),nested=shield_nested(c,sat,rp,rs),is=c[27]&&c[28]&&!nested&&shield_contains(c,local,rs);
- if(c[26]){V m=mul(axis(c[2],c[3]),c[1]*pow(c[0],3)*12.56637061435917295384/1.25663706212e-6);if(ip)bp=add(dipole(p,m,c[0]),shield_image(p,v3(0,0,0),m,c[0],-rp));else if(!isfinite(rp))bp=dipole(p,m,c[0]);}
- if(c[27]&&c[28]){if(c[25]==1)bs=satellite(c,s,p,t);else if(nested){if(ip)bs=satellite(c,s,p,t);}else if(is)bs=add(satellite(c,s,p,t),shield_sat_images(c,s,p,t,rs));else if(!isfinite(rs))bs=satellite(c,s,p,t);}
+ if(c[26]){V m=mul(axis(c[2],c[3]),c[1]*pow(c[0],3)*12.56637061435917295384/1.25663706212e-6);if(ip)bp=add(dipole(p,m,c[0]),shield_curved_images(c,p,v3(0,0,0),rp,rp==c[52]?SHIELD_PLANET_IMAGES_STORM:SHIELD_PLANET_IMAGES_QUIET));else if(!isfinite(rp))bp=dipole(p,m,c[0]);}
+ if(c[27]&&c[28]){if(c[25]==1)bs=satellite(c,s,p,t);else if(nested){if(ip)bs=satellite(c,s,p,t);}else if(is)bs=add(satellite(c,s,p,t),shield_curved_images(c,p,sat,rs,rs==c[55]?SHIELD_SATELLITE_IMAGES_STORM:SHIELD_SATELLITE_IMAGES_QUIET));else if(!isfinite(rs))bs=satellite(c,s,p,t);}
  wind(c,t,p.x,&b,&e);return add(add(bp,bs),ip||is?v3(0,0,0):b);
 }
 F double shield_distance(const double*c,V p,double r0){

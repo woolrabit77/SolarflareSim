@@ -28,13 +28,10 @@ func run() -> void:
 	var nose := EM.vec(-r0)
 	var raw := f.planet_field(nose)
 	var image := Confined.image_sum(model.planet_sources, nose, EM.vec(), r0)
-	check(close(EM.add(raw, image), EM.mul(raw, 2), 1e-20), "CF tangential nose field doubles analytically")
+	var nose_ratio := EM.length(EM.add(raw, image)) / EM.length(raw)
+	check(nose_ratio >= 1.8 and nose_ratio <= 2.2, "curved field nose/source ratio 1.8..2.2 for the y-axis dipole (actual %.6f)" % nose_ratio)
 	c.planet_angle_deg = 37.0; c.planet_elevation_deg = 21.0
 	f = Fields.new(c); model = Confined.new(c); r0 = model.planet_r0[0]
-	for offset in [-0.3, 0.0, 0.4]:
-		var p := EM.vec(-r0, offset * r0)
-		var b := EM.add(f.planet_field(p), Confined.image_sum(model.planet_sources, p, EM.vec(), r0))
-		check(absf(b[0]) / EM.length(b) < 1e-12, "image field cancels normal B on the planar nose boundary")
 	var inside := EM.vec(-0.9 * r0)
 	var outside := EM.vec(-1.1 * r0)
 	check(close(f.magnetic(outside, 0, false), f._wind_vacuum(0, outside[0]).b), "outside is IMF only")
@@ -65,6 +62,8 @@ func run() -> void:
 			if same and not reference.particles.is_empty(): same = close(actual.particles[0].p, reference.particles[0].p, 1e-5) and close(actual.particles[0].v, reference.particles[0].v, 1e-6)
 			check(same, geometry + " confined GDScript / " + backend + " parity")
 	var ratios: Array = []
+	var nose_at_tilt := EM.vec(-r0)
+	var nose_strength := EM.length(EM.add(f.planet_field(nose_at_tilt), Confined.image_sum(model.planet_sources, nose_at_tilt, EM.vec(), r0)))
 	for i in range(64):
 		var theta: float = -PI + TAU * (i + 0.5) / 64.0
 		var radius: float = r0 * pow(2.0 / (1.0 + cos(theta)), Confined.ALPHA)
@@ -73,8 +72,11 @@ func run() -> void:
 		var normal := EM.vec(-cos(theta) - slope * sin(theta), sin(theta) - slope * cos(theta))
 		normal = EM.mul(normal, 1.0 / EM.length(normal))
 		var b := EM.add(f.planet_field(p), Confined.image_sum(model.planet_sources, p, EM.vec(), r0))
-		ratios.append(absf(EM.dot(b, normal)) / EM.length(b))
+		if EM.length(b) >= 0.1 * nose_strength: ratios.append(absf(EM.dot(b, normal)) / EM.length(b))
 	ratios.sort()
+	var median: float = (ratios[(ratios.size() - 1) / 2] + ratios[ratios.size() / 2]) * 0.5
+	var p95: float = ratios[mini(ceili(0.95 * ratios.size()) - 1, ratios.size() - 1)]
+	check(median < 0.48072101747551 and p95 < 0.925070669352622, "curved median and p95 normal field decrease from preserved planar comparison")
 	var beam := Config.defaults(); beam.field_model = "confined"; beam.measurement_kind = "planet_exposure"
 	beam.temperature_1au_k = 1.0; beam.electron_temperature_1au_k = 1.0; beam.imf_1au_t = 0.0
 	var cell := Experiment.cell_config(beam, "Dipole", 12 * beam.radius_m, "Custom", 0.0, beam.seed, 2, 80)
@@ -136,8 +138,8 @@ func run() -> void:
 	var probe: Dictionary = lab.view.observation_values()
 	check(probe.planet_t == 0 and probe.satellite_t == 0 and probe.imf_t > 0, "confined observation outside both sources displays only IMF")
 	lab.queue_free(); await process_frame
-	var diag := {"samples": 64, "theta": "full curve, midpoint samples excluding tail singularity", "planet_angle_deg": c.planet_angle_deg, "planet_elevation_deg": c.planet_elevation_deg, "median_abs_bn_over_b": (ratios[31] + ratios[32]) * 0.5, "p95_abs_bn_over_b": ratios[60], "r0_m": r0}
+	var diag := {"samples": 64, "samples_used": ratios.size(), "theta": "full curve, midpoint samples; omit |B| below 0.1 nose field", "planet_angle_deg": c.planet_angle_deg, "planet_elevation_deg": c.planet_elevation_deg, "median_abs_bn_over_b": median, "p95_abs_bn_over_b": p95, "y_axis_nose_ratio": nose_ratio, "r0_m": r0}
 	print("BOUNDARY DIAGNOSTIC: ", JSON.stringify(diag))
-	IO.write_json("res://docs/validation/shield-fidelity-fields.json", {"passed": passed, "failed": failed, "checks": checks, "boundary": diag, "exposure": {"result": exposure, "expected_flux_m2_s": expected, "sigma": sigma}, "inner_gate": gate, "retry": retry})
+	IO.write_json("res://docs/validation/shield-experiments/fidelity-curved.json", {"passed": passed, "failed": failed, "checks": checks, "boundary": diag, "exposure": {"result": exposure, "expected_flux_m2_s": expected, "sigma": sigma}, "inner_gate": gate, "retry": retry})
 	print("VERIFICATION: %d passed, %d failed" % [passed, failed])
 	quit(0 if failed == 0 else 1)

@@ -1,5 +1,6 @@
 extends RefCounted
 const Confined = preload("res://scripts/shield/confined_field.gd")
+const CurvedFit = preload("res://scripts/shield/curved_shield_fit.gd")
 ## c[0..49]: original ABI, unchanged. New named slots:
 const FIELD_MODEL: int = 50
 const PLANET_QUIET: int = 51
@@ -11,7 +12,12 @@ const SATELLITE_ABSENT: int = 56
 const SHUE_ALPHA: int = 57
 const MEASUREMENT_KIND: int = 58
 const EXPOSURE_OFFSET: int = 59
-const CONSTANT_COUNT: int = 60
+const IMAGE_POSITIONS: int = 60 # 17 x/y normalized positions
+const PLANET_IMAGES_QUIET: int = 94 # 17 x/y/z moments per phase
+const PLANET_IMAGES_STORM: int = 145
+const SATELLITE_IMAGES_QUIET: int = 196
+const SATELLITE_IMAGES_STORM: int = 247
+const CONSTANT_COUNT: int = 298
 ## Particle slots 24..33 carry first-crossing state and events, shared with kernel_model.h.
 const PARTICLE_STRIDE: int = 34
 ## CPU and CUDA execute the same Float64 subcycled Boris kernel.
@@ -36,6 +42,11 @@ func configure(c: Dictionary,shield: bool) -> void:
 	constants.append(Confined.ALPHA)
 	constants.append(float(c.get("measurement_kind", "gate") == "planet_exposure"))
 	constants.append(0.3 * c.radius_m)
+	if model != null:
+		for point in CurvedFit.table().image_positions: constants.append_array(PackedFloat64Array(point))
+		for values in [model.planet_images[0], model.planet_images[1], model.satellite_images[0], model.satellite_images[1]]: constants.append_array(values)
+	else:
+		constants.resize(CONSTANT_COUNT)
 	sources=PackedFloat64Array()
 	for source in c.custom_sources: sources.append_array(PackedFloat64Array([source.x_m,source.y_m,source.radius_m,source.moment_am2,source.angle_deg,source.elevation_deg]))
 

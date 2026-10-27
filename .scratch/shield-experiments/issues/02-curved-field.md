@@ -4,4 +4,4 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** complete — 코 압축 비율은 기본 축에서는 통과했으나 90° 및 기울어진 축에서 기준 미달로 기록했다.

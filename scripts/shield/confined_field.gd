@@ -4,6 +4,7 @@ extends RefCounted
 const EM = preload("res://scripts/physics/em.gd")
 const Config = preload("res://scripts/model/config.gd")
 const Solar = preload("res://scripts/physics/solar_source.gd")
+const CurvedFit = preload("res://scripts/shield/curved_shield_fit.gd")
 const ALPHA: float = 0.58
 const BOUNDARY_RESOLUTION: float = 1e-6
 var c: Dictionary
@@ -11,6 +12,8 @@ var planet_r0 := PackedFloat64Array()
 var satellite_r0 := PackedFloat64Array()
 var planet_sources: Array = []
 var satellite_sources: Array = []
+var planet_images: Array = []
+var satellite_images: Array = []
 var inlet_x: float
 var exposure_cache: Dictionary = {}
 
@@ -34,6 +37,9 @@ func _init(settings: Dictionary) -> void:
 		planet_r0.append(balance_radius(planet_sources, c.radius_m, p) if c.planet_field_enabled else 0.0)
 		satellite_r0.append(balance_radius(satellite_sources, c.sat_radius_m, p) if c.satellite_enabled and c.geometry != "Toroidal" else 0.0)
 	planet_r0.append(INF); satellite_r0.append(INF)
+	for index in range(3):
+		planet_images.append(CurvedFit.coefficients(planet_sources, planet_r0[index]))
+		satellite_images.append(CurvedFit.coefficients(satellite_sources, satellite_r0[index]))
 
 static func pressure(config: Dictionary, storm: bool = false) -> float:
 	var d: float = config.distance_au
@@ -104,13 +110,7 @@ func inside(p: PackedFloat64Array, t: float, shield: bool) -> bool:
 	return (c.planet_field_enabled and contains(p, radii[0])) or (shield and c.satellite_enabled and not nested(sat, radii) and contains(EM.add(p, EM.mul(sat, -1)), radii[1]))
 
 static func image_sum(sources: Array, p: PackedFloat64Array, center: PackedFloat64Array, r0: float) -> PackedFloat64Array:
-	var result := EM.vec()
-	for source in sources:
-		var origin := EM.add(center, source.offset)
-		var image := EM.vec(2.0 * (center[0] - r0) - origin[0], origin[1], origin[2])
-		var m: PackedFloat64Array = source.moment
-		result = EM.add(result, EM.dipole(EM.add(p, EM.mul(image, -1)), EM.vec(-m[0], m[1], m[2]), source.radius))
-	return result
+	return CurvedFit.field(p, center, r0, CurvedFit.coefficients(sources, r0))
 
 func magnetic(p: PackedFloat64Array, t: float, shield: bool, imf: PackedFloat64Array, layer: String) -> PackedFloat64Array:
 	var radii := radii_at(t)
@@ -122,13 +122,13 @@ func magnetic(p: PackedFloat64Array, t: float, shield: bool, imf: PackedFloat64A
 	var sat_inside := sat_on and not embedded and contains(local, radii[1])
 	var bp := EM.vec(); var bs := EM.vec()
 	if c.planet_field_enabled:
-		if planet_inside: bp = EM.add(source_sum(planet_sources, p), image_sum(planet_sources, p, EM.vec(), radii[0]))
+		if planet_inside: bp = EM.add(source_sum(planet_sources, p), CurvedFit.field(p, EM.vec(), radii[0], planet_images[phase(t, 0, planet_r0)]))
 		elif is_inf(radii[0]): bp = source_sum(planet_sources, p)
 	if sat_on:
 		if c.geometry == "Toroidal": bs = EM.toroid(local, EM.direction(c.sat_angle_deg, c.sat_elevation_deg), c.sat_radius_m, c.sat_radius_m * 0.25, c.sat_ampere_turns)
 		elif embedded:
 			if planet_inside: bs = source_sum(satellite_sources, local)
-		elif sat_inside: bs = EM.add(source_sum(satellite_sources, local), image_sum(satellite_sources, p, sat, radii[1]))
+		elif sat_inside: bs = EM.add(source_sum(satellite_sources, local), CurvedFit.field(p, sat, radii[1], satellite_images[phase(t, sat[0], satellite_r0)]))
 		elif is_inf(radii[1]): bs = source_sum(satellite_sources, local)
 	if layer == "Planet": return bp
 	if layer == "Satellite": return bs

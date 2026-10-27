@@ -26,6 +26,8 @@ func diagnostics(entry: Dictionary) -> Dictionary:
 	return {"theta_bins": theta_bins, "unknown_boundary": unknown, "large_vz_threshold": "abs(vz)/|v| >= 0.5, descriptive threshold", "large_vz_count": large_vz, "vz_known_count": known_vz, "large_vz_fraction": float(large_vz) / known_vz if known_vz > 0 else NAN}
 
 func run() -> void:
+	var stage := OS.get_environment("SHIELD_ENTRY_STAGE")
+	if stage not in ["baseline", "curved"]: printerr("Set SHIELD_ENTRY_STAGE to baseline or curved."); quit(1); return
 	var base := Config.defaults()
 	base.field_model = "confined"
 	base.measurement_kind = "planet_exposure"
@@ -36,9 +38,11 @@ func run() -> void:
 	var timing := Experiment.timing_for(c, 80)
 	var row := Job.run_cell(c, timing, null)
 	if row.has("error"): printerr(row.error); quit(1); return
-	var data := {"config": c, "timing": timing, "result": row, "off_diagnostics": diagnostics(row.off_entry), "on_diagnostics": diagnostics(row.on_entry), "method": "Unchanged planar-image field; same seed, cold beam and exposure timing as prior shield-exposure-probe; first inward shell crossing / first inward dayside exposure crossing in the measurement window. Not a global 3D mass efficiency."}
+	var data := {"config": c, "timing": timing, "result": row, "off_diagnostics": diagnostics(row.off_entry), "on_diagnostics": diagnostics(row.on_entry), "method": ("Existing planar-image field" if stage == "baseline" else "Curved-boundary least-squares image field") + "; same seed, cold beam and exposure timing as prior shield-exposure-probe; first inward shell crossing / first inward dayside exposure crossing in the measurement window. Not a global 3D mass efficiency."}
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://docs/validation/shield-experiments"))
-	var error := IO.write_json("res://docs/validation/shield-experiments/baseline-entry.json", data)
+	var output := "res://docs/validation/shield-experiments/" + ("baseline-entry.json" if stage == "baseline" else "curved-entry.json")
+	if stage == "baseline" and FileAccess.file_exists(output): printerr("Refusing to overwrite the preserved pre-change baseline."); quit(1); return
+	var error := IO.write_json(output, data)
 	if not error.is_empty(): printerr(error); quit(1); return
-	print("BASELINE: ", JSON.stringify(IO.clean_json({"off": row.off_entry, "diagnostics": data.off_diagnostics, "wall_s": row.wall_s})))
+	print(stage.to_upper(), ": ", JSON.stringify(IO.clean_json({"off": row.off_entry, "diagnostics": data.off_diagnostics, "wall_s": row.wall_s})))
 	quit()

@@ -6,6 +6,8 @@ const ParticleEngine = preload("res://scripts/physics/particle_engine.gd")
 const EM = preload("res://scripts/physics/em.gd")
 const Simulation = preload("res://scripts/controller/simulation.gd")
 const IO = preload("res://scripts/controller/data_io.gd")
+const Fields = preload("res://scripts/physics/fields.gd")
+const Confined = preload("res://scripts/shield/confined_field.gd")
 var passed := 0
 var failed := 0
 
@@ -34,6 +36,39 @@ func fixture(backend: String) -> RefCounted:
 	for test in [[0.0, 2.0], [2.0, 3.0]]:
 		engine.particles.append({"id": engine.particles.size(), "born_time_s": 0.0, "p": EM.vec(-r0 - 0.6 * c.radius_m, test[0] * c.radius_m), "v": velocity.duplicate(), "initial_v": velocity.duplicate(), "mass": EM.MP, "charge": 0.0, "weight": test[1], "kind": "Protons", "measured": false})
 	return engine
+
+func physical_fixture(backend: String, geometry: String) -> RefCounted:
+	var c := Config.defaults()
+	c.source_mode = "Local boundary"
+	c.field_model = "confined"
+	c.compute_backend = backend
+	c.tracers = 0
+	c.dt_s = 0.01
+	c.planet_angle_deg = 37.0
+	c.planet_elevation_deg = 21.0
+	c.sat_distance_m = 12.0 * c.radius_m
+	c.sat_moment_am2 = 1e20
+	c.sat_angle_deg = 76.0
+	c.sat_elevation_deg = 22.0
+	c.custom_sources = [{"x_m": 10000.0, "y_m": 20000.0, "radius_m": 100000.0, "moment_am2": 1e20, "angle_deg": 76.0, "elevation_deg": 22.0}]
+	c.planet_field_enabled = geometry == "Planet"
+	c.satellite_enabled = geometry != "Planet"
+	c.geometry = "Dipole" if geometry == "Planet" else geometry
+	var engine := ParticleEngine.new(c, true)
+	var radius: float = engine.fields.confinement.planet_r0[0] if geometry == "Planet" else engine.fields.confinement.satellite_r0[0]
+	var origin: float = 0.0 if geometry == "Planet" else -c.sat_distance_m
+	var velocity := EM.vec(3e5, 1000.0, 3000.0)
+	engine.particles.append({"id": 0, "born_time_s": 0.0, "p": EM.vec(origin - 0.9 * radius), "v": velocity.duplicate(), "initial_v": velocity.duplicate(), "mass": EM.MP, "charge": EM.QE, "weight": 1.0, "kind": "Protons", "measured": true})
+	return engine
+
+func same_trajectory(a: RefCounted, b: RefCounted) -> bool:
+	if a.particles.size() != 1 or b.particles.size() != 1: return false
+	for key in ["p", "v"]:
+		for i in range(3):
+			var first: float = a.particles[0][key][i]
+			var second: float = b.particles[0][key][i]
+			if absf(first - second) > 1e-5 + absf(first) * 1e-11: return false
+	return true
 
 func run() -> void:
 	var scripted := fixture("GDScript")
@@ -75,5 +110,22 @@ func run() -> void:
 	else:
 		check(false, "entry CSV is created")
 	check(saved.get("magnetosphere_entry", {}).get("off", {}).get("shell_tracers", 0) == 1, "JSON export preserves the entry summary")
+	for geometry in ["Planet", "Dipole", "Multipole", "Custom"]:
+		var reference := physical_fixture("GDScript", geometry)
+		var reference_ok: bool = reference.step()
+		for backend in ["Native CPU", "CUDA GPU"]:
+			var comparison := physical_fixture(backend, geometry)
+			check(reference_ok and comparison.step() and same_trajectory(reference, comparison), geometry + " curved field trajectory parity: " + backend)
+	var c := Config.defaults()
+	c.source_mode = "Local boundary"
+	c.field_model = "confined"
+	var fields := Fields.new(c)
+	var model := Confined.new(c)
+	var r0: float = model.planet_r0[0]
+	var nose := EM.vec(-r0)
+	var source := fields.planet_field(nose)
+	var total := EM.add(source, Confined.image_sum(model.planet_sources, nose, EM.vec(), r0))
+	var nose_ratio := EM.length(total) / EM.length(source)
+	check(nose_ratio >= 1.8 and nose_ratio <= 2.2, "default axis nose field/source ratio is within 1.8..2.2")
 	print("VERIFICATION: %d passed, %d failed" % [passed, failed])
 	quit(0 if failed == 0 else 1)
