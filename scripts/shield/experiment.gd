@@ -7,7 +7,8 @@ const IO = preload("res://scripts/controller/data_io.gd")
 const CellJob = preload("res://scripts/shield/cell_job.gd")
 const EM = preload("res://scripts/physics/em.gd")
 const Confined = preload("res://scripts/shield/confined_field.gd")
-const LEVELS := ["Quiet", "Moderate", "Severe", "Extreme"]
+const Omni = preload("res://scripts/shield/omni_storm.gd")
+const LEVELS := ["Quiet", "Moderate", "Severe", "Extreme", "Storm2015"]
 const DT_S: float = 0.5
 const DEFAULT_SEEDS: int = 5
 const DEFAULT_CROSSINGS: int = 400
@@ -35,7 +36,12 @@ var measured_us_per_step: float = 30.0
 
 static func cell_config(base: Dictionary, geometry: String, distance_m: float, level: String, moment: float, seed: int, gate_halfheight_r: float, tracers: int) -> Dictionary:
 	var c := base.duplicate(true)
-	if level in LEVELS:
+	if level == "Storm2015":
+		var selected := Omni.select_times(Omni.valid_rows(), [base.omni_selected_utc_s]) if base.has("omni_selected_utc_s") else {"rows": [Omni.peak(Omni.valid_rows())]}
+		var event := {"error": selected.error} if selected.has("error") else Omni.apply_row(c, selected.rows[0])
+		if event.has("error"): c["omni_error"] = event.error
+		else: c = event.config; c["omni_utc_s"] = event.utc_s
+	elif level in LEVELS:
 		c = Config.wind_preset(c, level)
 	c.source_mode = "Solar launch"
 	c.start_at_arrival = true
@@ -115,14 +121,20 @@ func build_cells(s: Dictionary) -> Array:
 					if conditions.is_empty():
 						for model in (["vacuum", "confined"] if s.get("both_models", false) else [s.base.get("field_model", "vacuum")]):
 							conditions.append({"field_model": model, "measurement_kind": s.base.get("measurement_kind", "gate"), "planet_field_enabled": s.base.planet_field_enabled})
+					var event_times: Array = s.get("event_times", []) if level == "Storm2015" else []
+					if event_times.is_empty(): event_times = [null]
 					for condition in conditions:
-						for k in range(int(s.get("seeds", DEFAULT_SEEDS))):
-							var seed: int = (int(s.base.seed) + 7919 * k) % 2147483648
-							var base: Dictionary = s.base.duplicate(true); base.merge(condition, true)
-							var c := cell_config(base, geometry, distance, level, moment, seed, s.gate_halfheight_r, s.get("tracers", DEFAULT_TRACERS))
-							var error := Config.validate(c)
-							cells.append({"config": c, "timing": timing_for(c, s.get("target_crossings", DEFAULT_CROSSINGS)), "error": error,
-								"meta": {"geometry": geometry, "distance_m": distance, "level": level, "moment": moment, "seed": seed, "seed_index": k, "expected_seeds": s.get("seeds", DEFAULT_SEEDS), "field_model": c.field_model, "measurement_kind": c.measurement_kind, "planet_field_enabled": c.planet_field_enabled, "preview": is_preview(s), "sample_label": "미리보기 · 정량 사용 불가" if is_preview(s) else "정량 설정"}})
+						for event_time in event_times:
+							for k in range(int(s.get("seeds", DEFAULT_SEEDS))):
+								var seed: int = (int(s.base.seed) + 7919 * k) % 2147483648
+								var base: Dictionary = s.base.duplicate(true); base.merge(condition, true)
+								if event_time != null: base["omni_selected_utc_s"] = event_time
+								var c := cell_config(base, geometry, distance, level, moment, seed, s.gate_halfheight_r, s.get("tracers", DEFAULT_TRACERS))
+								var error: String = c.get("omni_error", Config.validate(c))
+								var event_row := Omni.select_times(Omni.valid_rows(), [c.get("omni_utc_s", 0)])
+								var shue: float = Omni.shue_1998_rp(event_row.rows[0]) if level == "Storm2015" and not event_row.has("error") else NAN
+								cells.append({"config": c, "timing": timing_for(c, s.get("target_crossings", DEFAULT_CROSSINGS)), "error": error,
+									"meta": {"geometry": geometry, "distance_m": distance, "level": level, "moment": moment, "seed": seed, "seed_index": k, "expected_seeds": s.get("seeds", DEFAULT_SEEDS), "field_model": c.field_model, "measurement_kind": c.measurement_kind, "reconnection_entry": c.get("reconnection_entry", "off"), "shadow_pressure_enabled": c.get("shadow_pressure_enabled", false), "omni_utc_s": c.get("omni_utc_s", 0.0) if level == "Storm2015" else 0.0, "shue_rp": shue, "planet_field_enabled": c.planet_field_enabled, "preview": is_preview(s), "sample_label": "미리보기 · 정량 사용 불가" if is_preview(s) else "정량 설정"}})
 	return cells
 
 static func excluded(s: Dictionary, geometry: String, distance: float, level: String) -> bool:
@@ -139,18 +151,11 @@ func estimate(s: Dictionary, microseconds_per_particle_step: float = 30.0) -> Di
 	var invalid := 0
 	for cell in cells:
 		if not cell.error.is_empty(): invalid += 1
-		work += cell.timing.particle_steps
+		work += cell.timing.particle_steps * (3.0 if cell.config.get("shadow_pressure_enabled", false) else 1.0)
 	var serial: float = work * microseconds_per_particle_step / 1e6
-	var slots := PackedFloat64Array()
-	slots.resize(maxi(mini(workers, cells.size()), 1)); slots.fill(0)
-	for cell in cells:
-		var slot := 0
-		for i in range(1, slots.size()):
-			if slots[i] < slots[slot]: slot = i
-		slots[slot] += cell.timing.particle_steps * microseconds_per_particle_step / 1e6
-	var wall := 0.0
-	for seconds in slots: wall = maxf(wall, seconds)
-	return {"cells": cells.size(), "invalid": invalid, "serial_s": serial, "wall_s": wall, "first_error": cells.filter(func(cell): return not cell.error.is_empty()).map(func(cell): return cell.error).front() if invalid > 0 else ""}
+	# Native kernel calls are guarded by a process-wide lock; worker count does
+	# not multiply kernel throughput. Retry costs are additional and uncertain.
+	return {"cells": cells.size(), "invalid": invalid, "serial_s": serial, "wall_s": serial, "assumption": "serialized native calls; up to 3 shadow iterations; numerical retries not included", "first_error": cells.filter(func(cell): return not cell.error.is_empty()).map(func(cell): return cell.error).front() if invalid > 0 else ""}
 
 func start(s: Dictionary) -> String:
 	if active: return "이미 실험이 진행 중입니다."
@@ -207,9 +212,9 @@ func elapsed_s() -> float:
 
 func eta_remaining_s() -> float:
 	var work := 0.0
-	for cell in queue: work += cell.timing.particle_steps
-	for item in running: work += item.job.timing.particle_steps
-	return work * measured_us_per_step / 1e6 / maxf(mini(workers, queue.size() + running.size()), 1)
+	for cell in queue: work += cell.timing.particle_steps * (3.0 if cell.config.get("shadow_pressure_enabled", false) else 1.0)
+	for item in running: work += item.job.timing.particle_steps * (3.0 if item.job.config.get("shadow_pressure_enabled", false) else 1.0)
+	return work * measured_us_per_step / 1e6
 
 static func t95(df: int) -> float:
 	return T95[clampi(df, 1, T95.size()) - 1] if df > 0 else NAN
@@ -221,7 +226,7 @@ static func counting_interval(eta: float, off: int, on: int) -> Dictionary:
 	return {"low_pct": eta - half, "high_pct": eta + half}
 
 static func group_id(row: Dictionary, with_moment: bool = true) -> String:
-	var id := "%s|%s|%s|%s|%s|%s|%s|%s" % [row.geometry, str(row.distance_m), row.level, row.get("field_model", "vacuum"), row.get("measurement_kind", "gate"), row.get("reconnection_entry", "off"), str(row.get("planet_field_enabled", false)), str(row.get("comparison", false))]
+	var id := "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [row.geometry, str(row.distance_m), row.level, row.get("field_model", "vacuum"), row.get("measurement_kind", "gate"), row.get("reconnection_entry", "off"), str(row.get("shadow_pressure_enabled", false)), str(row.get("planet_field_enabled", false)), str(row.get("comparison", false)), str(row.get("omni_utc_s", 0))]
 	return id + "|" + str(row.moment) if with_moment else id
 
 ## Mean, 95% CI over seeds; one seed falls back to counting statistics.
@@ -229,9 +234,9 @@ static func aggregate(rows: Array, key: String = "eta_particle_pct") -> Array:
 	var groups := {}
 	for row in rows:
 		var id := group_id(row)
-		if not groups.has(id): groups[id] = {"geometry": row.geometry, "distance_m": row.distance_m, "level": row.level, "moment": row.moment, "field_model": row.get("field_model", "vacuum"), "measurement_kind": row.get("measurement_kind", "gate"), "reconnection_entry": row.get("reconnection_entry", "off"), "planet_field_enabled": row.get("planet_field_enabled", false), "comparison": row.get("comparison", false), "values": [], "off_crossings": 0, "on_crossings": 0, "excluded_numerical_cells": 0, "error_cells": 0, "expected_seeds": row.get("expected_seeds", 1), "preview": false}
+		if not groups.has(id): groups[id] = {"geometry": row.geometry, "distance_m": row.distance_m, "level": row.level, "moment": row.moment, "field_model": row.get("field_model", "vacuum"), "measurement_kind": row.get("measurement_kind", "gate"), "reconnection_entry": row.get("reconnection_entry", "off"), "shadow_pressure_enabled": row.get("shadow_pressure_enabled", false), "omni_utc_s": row.get("omni_utc_s", 0), "planet_field_enabled": row.get("planet_field_enabled", false), "comparison": row.get("comparison", false), "values": [], "off_crossings": 0, "on_crossings": 0, "excluded_numerical_cells": 0, "error_cells": 0, "expected_seeds": row.get("expected_seeds", 1), "preview": false}
 		if row.has("error"): groups[id].error_cells += 1; continue
-		var quality: bool = row.get("numerically_reliable", true)
+		var quality: bool = row.get("numerically_reliable", true) and row.get("shadow_converged", true)
 		if not quality: groups[id].excluded_numerical_cells += 1
 		groups[id].preview = groups[id].preview or row.get("preview", false)
 		var value: float = row[key]
@@ -305,7 +310,7 @@ static func minimum_moments(agg: Array, target_pct: float) -> Array:
 		if valid_points == 0: status = "기준 통과 없음 · N/A"
 		if excluded_points > 0: status += " · %d점 제외(수치/표본/미리보기)" % excluded_points
 		out.append({"geometry": rows[0].geometry, "distance_m": rows[0].distance_m, "level": rows[0].level, "target_pct": target_pct,
-			"field_model": rows[0].get("field_model", "vacuum"), "measurement_kind": rows[0].get("measurement_kind", "gate"), "reconnection_entry": rows[0].get("reconnection_entry", "off"), "planet_field_enabled": rows[0].get("planet_field_enabled", false), "comparison": rows[0].get("comparison", false), "excluded_points": excluded_points, "min_moment_ci": conservative, "min_moment_mean": interpolated, "max_tested": rows.back().moment, "status": status})
+			"field_model": rows[0].get("field_model", "vacuum"), "measurement_kind": rows[0].get("measurement_kind", "gate"), "reconnection_entry": rows[0].get("reconnection_entry", "off"), "shadow_pressure_enabled": rows[0].get("shadow_pressure_enabled", false), "omni_utc_s": rows[0].get("omni_utc_s", 0), "planet_field_enabled": rows[0].get("planet_field_enabled", false), "comparison": rows[0].get("comparison", false), "excluded_points": excluded_points, "min_moment_ci": conservative, "min_moment_mean": interpolated, "max_tested": rows.back().moment, "status": status})
 	return out
 
 func export_results(target_pct: float) -> Dictionary:

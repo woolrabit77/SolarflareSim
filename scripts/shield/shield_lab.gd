@@ -9,8 +9,9 @@ const IO = preload("res://scripts/controller/data_io.gd")
 const Lang = preload("res://scripts/ui/language.gd")
 const Format = preload("res://scripts/shield/format.gd")
 const Confined = preload("res://scripts/shield/confined_field.gd")
-const LEVELS := ["Quiet", "Moderate", "Severe", "Extreme"]
-const COLORS := [Color("65d2df"), Color("8fabef"), Color("e9b978"), Color("f58f9b")]
+const Omni = preload("res://scripts/shield/omni_storm.gd")
+const LEVELS := ["Quiet", "Moderate", "Severe", "Extreme", "Storm2015"]
+const COLORS := [Color("65d2df"), Color("8fabef"), Color("e9b978"), Color("f58f9b"), Color("b3a0ef")]
 var config: Dictionary
 var theory: Dictionary = {}
 var runner: Node
@@ -50,6 +51,10 @@ var minima: Tree
 var live_chart: Control
 var theory_chart: Control
 var experiment_chart: Control
+var storm_chart: Control
+var storm_detail: Label
+var storm_series_check: CheckBox
+var storm_times: LineEdit
 var distance_list: LineEdit
 var include_geo: CheckBox
 var include_l1: CheckBox
@@ -212,17 +217,27 @@ func _build() -> void:
 func _build_inputs(parent: VBoxContainer) -> void:
 	var wind := _section(parent, "태양풍")
 	wind_option = OptionButton.new()
-	for level in LEVELS: wind_option.add_item(Lang.text(level))
+	for level in LEVELS: wind_option.add_item(_level_label(level))
 	wind_option.add_item("사용자 설정"); wind.add_child(wind_option)
+	var peak := Omni.peak(Omni.valid_rows())
+	if not peak.is_empty():
+		var extreme: float = Scaling.upstream(Config.wind_preset(Config.defaults(), "Extreme")).dynamic_pressure_pa
+		wind_option.get_popup().set_item_tooltip(3, "극심함 동압은 2015-03-17 동압 최대의 약 %.1f배입니다." % (extreme / Omni.dynamic_pressure(peak)))
 	wind_option.item_selected.connect(func(index: int):
 		if _sync or index >= LEVELS.size(): return
-		config = Config.wind_preset(config, LEVELS[index]); _sync_inputs(); _update_theory(); _debounce.start())
+		if LEVELS[index] == "Storm2015":
+			var event := Omni.apply_row(config, Omni.peak(Omni.valid_rows()))
+			if event.has("error"): _message(event.error); _sync_inputs(); return
+			config = event.config; config["omni_utc_s"] = event.utc_s
+		else: config = Config.wind_preset(config, LEVELS[index]); config.erase("omni_utc_s")
+		_sync_inputs(); _update_theory(); _update_estimate(); _debounce.start())
 	_number(wind, "속도 · km/s", "speed_m_s", 10, 5000, 1, config.speed_m_s / 1000, 1000)
 	_number(wind, "밀도 · cm⁻³", "density_1au_m3", 0.01, 1000, 0.01, config.density_1au_m3 / 1e6, 1e6)
 	_number(wind, "이온 온도 · K", "temperature_1au_k", 100, 1e7, 100, config.temperature_1au_k, 1, true)
 	_number(wind, "전자 온도 · K", "electron_temperature_1au_k", 100, 1e7, 100, config.electron_temperature_1au_k, 1, true)
 	_number(wind, "IMF · nT", "imf_1au_t", 0, 1000, 0.1, config.imf_1au_t / 1e-9, 1e-9)
 	_number(wind, "IMF 방향 · °", "imf_angle_deg", -180, 180, 1, config.imf_angle_deg)
+	_number(wind, "IMF 단면 밖 방향 · °", "imf_elevation_deg", -90, 90, 1, config.imf_elevation_deg)
 	pressure_label = _label(wind, "", 12)
 	var satellite := _section(parent, "방패 위성")
 	geometry_option = OptionButton.new()
@@ -254,6 +269,10 @@ func _build_inputs(parent: VBoxContainer) -> void:
 	gate.add_child(reconnection_option)
 	reconnection_option.item_selected.connect(func(index: int):
 		if not _sync: set_parameter("reconnection_entry", "off" if index == 0 else "literature"))
+	var shadow := CheckBox.new(); shadow.text = "위성 그림자 압력으로 행성 경계 반복"; gate.add_child(shadow); inputs.shadow_pressure_enabled = shadow
+	shadow.tooltip_text = "자동 실험에서 입자 운동량·입자 수 비율로 ON 경계를 최대 3회 재계산하는 준정적 근사입니다."
+	shadow.toggled.connect(func(value: bool):
+		if not _sync: set_parameter("shadow_pressure_enabled", value))
 	measurement_option = OptionButton.new(); measurement_option.add_item("위성 단독 측정면 · x=−1.1 Rp"); measurement_option.add_item("지구 자기권 노출 · 경계 +0.3 Rp")
 	gate.add_child(measurement_option)
 	measurement_option.item_selected.connect(func(index: int):
@@ -314,8 +333,17 @@ func _build_experiment(parent: VBoxContainer) -> void:
 	for check in [include_geo, include_l1]: check.toggled.connect(func(_v: bool): _update_estimate())
 	var levels := GridContainer.new(); levels.columns = 2; parent.add_child(levels)
 	for level in LEVELS:
-		var check := CheckBox.new(); check.text = Lang.text(level); check.button_pressed = level == "Quiet"; levels.add_child(check); level_checks[level] = check
+		var check := CheckBox.new(); check.text = _level_label(level); check.button_pressed = level == "Quiet"; levels.add_child(check); level_checks[level] = check
 		check.toggled.connect(func(_v: bool): _update_estimate())
+	storm_series_check = CheckBox.new(); storm_series_check.text = "2015 사건: 선택 시각별 정상 상태"; parent.add_child(storm_series_check)
+	storm_series_check.tooltip_text = "품질 확인된 관측 시각을 독립된 정상 상태 칸으로 계산합니다."
+	storm_times = LineEdit.new(); parent.add_child(storm_times)
+	var default_times: Array = []
+	for row in Omni.representatives(Omni.valid_rows()): default_times.append(Time.get_time_string_from_unix_time(int(row.utc_s)).substr(0, 5))
+	storm_times.text = ", ".join(default_times)
+	storm_times.placeholder_text = "UTC 시각: 00:00, 03:00, …"; storm_times.tooltip_text = "2015-03-17 UTC, 관측된 시각을 쉼표로 구분하세요."
+	storm_series_check.toggled.connect(func(_v: bool): _update_estimate())
+	storm_times.text_changed.connect(func(_v: String): _update_estimate())
 	_exp_number(parent, "최소 모멘트 · 10^", "moment_min_exp", 12, 25, 0.1, 21)
 	_exp_number(parent, "최대 모멘트 · 10^", "moment_max_exp", 12, 25, 0.1, 23)
 	_exp_number(parent, "모멘트 개수 · 로그 간격", "moment_count", 1, 20, 1, 3)
@@ -336,6 +364,8 @@ func _build_experiment(parent: VBoxContainer) -> void:
 	progress_bar = ProgressBar.new(); progress_bar.custom_minimum_size.y = 16; parent.add_child(progress_bar)
 	progress_label = _label(parent, "실험 대기 중", 12)
 	experiment_chart = Chart.new(); experiment_chart.log_x = true; experiment_chart.x_title = "자기 모멘트 · A·m²"; experiment_chart.y_title = "입자 감소율 η · % (95% 구간)"; parent.add_child(experiment_chart)
+	storm_chart = Chart.new(); storm_chart.x_title = "2015-03-17 UTC · 시"; storm_chart.y_title = "지구 코 거리 · Rp"; parent.add_child(storm_chart)
+	storm_detail = _label(parent, "사건 시계열은 각 시각의 정상 상태이며, 수렴하지 않은 칸은 제외합니다.", 11)
 	result_sample_label = _label(parent, "결과 없음", 12)
 	_label(parent, "최소 모멘트 · 표를 가로로 스크롤할 수 있습니다.", 12)
 	minima = Tree.new(); minima.columns = 5; minima.hide_root = true; minima.column_titles_visible = true; minima.custom_minimum_size = Vector2(0, 170); parent.add_child(minima)
@@ -376,10 +406,14 @@ func _sync_inputs() -> void:
 	measurement_option.select(1 if config.measurement_kind == "planet_exposure" else 0)
 	both_models.disabled = config.measurement_kind == "planet_exposure" or config.reconnection_entry == "literature"
 	if both_models.disabled: both_models.set_pressed_no_signal(false)
-	var wind_index := 4
-	for i in range(LEVELS.size()):
+	var wind_index := LEVELS.size()
+	for i in range(LEVELS.size() - 1):
 		var w: Array = Config.WIND[LEVELS[i]]
 		if config.density_1au_m3 == w[0] and config.speed_m_s == w[1] and config.temperature_1au_k == w[2] and config.imf_1au_t == w[3]: wind_index = i
+	var event := Omni.apply_row(config, Omni.peak(Omni.valid_rows()))
+	if not event.has("error"):
+		var observed: Dictionary = event.config
+		if config.density_1au_m3 == observed.density_1au_m3 and config.speed_m_s == observed.speed_m_s and config.temperature_1au_k == observed.temperature_1au_k and config.imf_1au_t == observed.imf_1au_t and config.imf_angle_deg == observed.imf_angle_deg and config.imf_elevation_deg == observed.imf_elevation_deg: wind_index = LEVELS.size() - 1
 	wind_option.select(wind_index)
 	_sync_moment()
 	_sync = false
@@ -387,9 +421,12 @@ func _sync_inputs() -> void:
 func set_parameter(key: String, value: Variant, live: bool = false) -> void:
 	var candidate := config.duplicate(true)
 	candidate[key] = value
+	if key in ["speed_m_s", "density_1au_m3", "temperature_1au_k", "imf_1au_t", "imf_angle_deg", "imf_elevation_deg"]: candidate.erase("omni_utc_s")
 	if key == "reconnection_entry" and value == "literature": candidate.field_model = "confined"; candidate.planet_field_enabled = true
+	if key == "shadow_pressure_enabled" and value: candidate.field_model = "confined"; candidate.planet_field_enabled = true; candidate.measurement_kind = "planet_exposure"
 	if key == "measurement_kind" and value == "planet_exposure": candidate.field_model = "confined"; candidate.planet_field_enabled = true
-	if (key == "field_model" and value == "vacuum") or (key == "planet_field_enabled" and not value): candidate.measurement_kind = "gate"; candidate.reconnection_entry = "off"
+	if (key == "field_model" and value == "vacuum") or (key == "planet_field_enabled" and not value): candidate.measurement_kind = "gate"; candidate.reconnection_entry = "off"; candidate.shadow_pressure_enabled = false
+	if key == "measurement_kind" and value == "gate": candidate.shadow_pressure_enabled = false
 	if key in ["seed", "tracers"]: candidate[key] = int(value)
 	if key in ["sat_moment_am2", "sat_radius_m", "geometry"]:
 		candidate.sat_ampere_turns = candidate.sat_moment_am2 / (PI * candidate.sat_radius_m * candidate.sat_radius_m)
@@ -407,7 +444,7 @@ func set_parameter(key: String, value: Variant, live: bool = false) -> void:
 	else: _debounce.start()
 	config = candidate
 	_sync_inputs()
-	if key in ["density_1au_m3", "speed_m_s", "temperature_1au_k", "imf_1au_t"]: wind_option.select(4)
+	if key in ["density_1au_m3", "speed_m_s", "temperature_1au_k", "imf_1au_t"]: wind_option.select(LEVELS.size())
 	preset.select(3)
 	_update_theory()
 	_update_estimate()
@@ -450,7 +487,7 @@ func _update_theory() -> void:
 	regime_values.text = "시험 입자: %s  ·  이론: %s\n거품 %s km · dᵢ %s km · rɡ %s km" % [regime.particle, regime.theory, _fmt(theory.bubble_m / 1000), _fmt(regime.ion_inertial_m / 1000), _fmt(regime.boundary_gyroradius_m / 1000)]
 	regime_detail.text = regime.detail + "\n" + "\n".join(regime.notes)
 	regime_detail.text += "\n" + {"fluid": "유체 영역: 가둔 모델을 우선 해석합니다.", "kinetic": "비자화 산란: 진공 모델은 한쪽 경계입니다. 전자–이온 분리 전기장이 빠집니다.", "transition": "전이 영역: 두 모델의 값을 범위로만 해석합니다."}.get(regime.id, "이상적 외부장 가정을 확인하세요.")
-	if config.field_model == "confined": regime_detail.text += "\nShue 함수형 가정 · α=0.58 · 평면 영상 전류 근사"
+	if config.field_model == "confined": regime_detail.text += "\nShue 함수형 가정 · α=0.58 · 곡면 영상 전류 근사"
 	pressure_label.text = "동압 %s nPa · 총압 %s nPa" % [_fmt(theory.wind.dynamic_pressure_pa * 1e9), _fmt(theory.wind.total_pressure_pa * 1e9)]
 	planet_warning.text = ("행성 경계 바깥 노출 및 1.5 Rp 유입 측정 · 내부 E=0" if config.measurement_kind == "planet_exposure" else "행성 장 ON: 내부 유입은 별도로 측정하고 표본·적용 범위를 확인하세요.") if config.planet_field_enabled else "위성 단독 조건 · 행성 몸체의 흡수는 유지"
 	if config.reconnection_entry == "literature": planet_warning.text += "\n재결합 근사: 정적 법선장 대용값 · 실제 재결합을 직접 풀지 않음"
@@ -462,10 +499,15 @@ func _update_theory() -> void:
 	view.set_config(config, theory)
 	var curves: Array = []
 	for i in range(LEVELS.size()):
-		var condition := Config.wind_preset(config, LEVELS[i])
+		var condition: Dictionary
+		if LEVELS[i] == "Storm2015":
+			var event := Omni.apply_row(config, Omni.peak(Omni.valid_rows()))
+			if event.has("error"): continue
+			condition = event.config
+		else: condition = Config.wind_preset(config, LEVELS[i])
 		var points: Array = []
 		for p in Scaling.requirement_curve(condition, config.measurement_halfheight_r * config.radius_m, 6.6 * config.radius_m, 1.5e9): points.append({"x": p.x / config.radius_m, "y": p.y})
-		curves.append({"name": Lang.text(LEVELS[i]), "color": COLORS[i], "points": points, "dots": false})
+		curves.append({"name": _level_label(LEVELS[i]), "color": COLORS[i], "points": points, "dots": false})
 	if is_finite(theory.required_moment): curves.append({"name": "현재", "color": Color.WHITE, "line": false, "points": [{"x": config.sat_distance_m / config.radius_m, "y": theory.required_moment}]})
 	theory_chart.set_data(curves, [{"axis": 0, "value": 6.6, "label": "GEO"}, {"axis": 0, "value": 1.5e9 / config.radius_m, "label": "L1"}, {"axis": 1, "value": 8e22, "label": "지구 m"}])
 	theory_detail.text = "압력 균형 · (2B)²/(2µ₀)=P\n필요 원천장 B: %s nT\n압축 경계장 2B: %s nT\n현재 거품 반경: %s Rp\n그림자 길이: %s Rp\n지구에서 남은 그림자 반폭: %s Rp\n보호 단면에 필요한 반경: %s Rp\n필요 모멘트: %s A·m²\n지구 모멘트 대비: %s 배\n보정 자기권계면: %s Rp\n위치: %s\n재충전 기울기 cₛ/U = %.4f\n이상적 토로이드는 코일 밖 B=0입니다." % [_fmt(theory.balance_field_t * 1e9), _fmt(theory.boundary_field_t * 1e9), _fmt(theory.bubble_m / config.radius_m), _fmt(theory.shadow.length_m / config.radius_m), _fmt(theory.shadow.half_width_at_planet_m / config.radius_m), _fmt(theory.required_radius_m / config.radius_m), _fmt(theory.required_moment), _fmt(theory.earth_moment_ratio), _fmt(theory.planet_standoff_m / config.radius_m), "이론 자기권계면 내부" if theory.inside_planet_magnetosphere else "이론 자기권계면 외부", theory.shadow.slope]
@@ -474,6 +516,9 @@ func _update_theory() -> void:
 
 static func _fmt(value: float) -> String:
 	return Format.number(value)
+
+static func _level_label(level: String) -> String:
+	return "2015-03-17 최대" if level == "Storm2015" else Lang.text(level)
 
 static func _interval(eta: float, off: int, on: int) -> String:
 	if not is_finite(eta) or off == 0: return "N/A"
@@ -536,7 +581,16 @@ func experiment_spec() -> Dictionary:
 	for i in range(count):
 		var moment := pow(10, lerpf(low, high, float(i) / maxi(count - 1, 1)))
 		if not moment in moments: moments.append(moment)
-	return {"base": config.duplicate(true), "geometries": geometries, "distances_m": distances, "levels": levels, "moments": moments, "seeds": int(experiment_inputs.seeds.value), "gate_halfheight_r": config.measurement_halfheight_r, "target_crossings": int(experiment_inputs.target_crossings.value), "tracers": int(experiment_inputs.tracers.value), "target_pct": experiment_inputs.target_pct.value, "both_models": both_models.button_pressed, "preview": quick_preview.button_pressed}
+	var event_times: Array = []
+	if storm_series_check.button_pressed:
+		if not "Storm2015" in levels: return {"error": "사건 시계열을 쓰려면 2015-03-17 강도를 선택하세요."}
+		for text in storm_times.text.split(",", false):
+			var time := text.strip_edges()
+			var matches := Omni.valid_rows().filter(func(row): return Time.get_time_string_from_unix_time(int(row.utc_s)).substr(0, 5) == time)
+			if matches.is_empty(): return {"error": "품질 확인된 UTC 관측 시각이 아닙니다: " + time}
+			if not matches[0].utc_s in event_times: event_times.append(matches[0].utc_s)
+		if event_times.is_empty(): return {"error": "관측 시각을 하나 이상 입력하세요."}
+	return {"base": config.duplicate(true), "geometries": geometries, "distances_m": distances, "levels": levels, "event_times": event_times, "moments": moments, "seeds": int(experiment_inputs.seeds.value), "gate_halfheight_r": config.measurement_halfheight_r, "target_crossings": int(experiment_inputs.target_crossings.value), "tracers": int(experiment_inputs.tracers.value), "target_pct": experiment_inputs.target_pct.value, "both_models": both_models.button_pressed, "preview": quick_preview.button_pressed}
 
 func set_statistics_preview(value: bool) -> void:
 	experiment_inputs.seeds.value = 2 if value else Experiment.DEFAULT_SEEDS
@@ -550,7 +604,7 @@ func _update_estimate() -> void:
 	if spec.has("error"): estimate_label.text = spec.error; return
 	var estimate: Dictionary = experiment.estimate(spec)
 	if sample_label != null: sample_label.text = "미리보기 · 정량 사용 불가" if Experiment.is_preview(spec) else "정량 설정 · seed 5 이상 / OFF 목표 400 이상"
-	estimate_label.text = "%d칸 · 예상 %s · 병렬 %d개\n30 µs/입자·단계 기준" % [estimate.cells, _duration(estimate.wall_s), experiment.workers]
+	estimate_label.text = "%d칸 · 예상 %s\n네이티브 직렬 기준, 그림자 최대 3회 · 수치 재시도 제외" % [estimate.cells, _duration(estimate.wall_s)]
 	if estimate.invalid > 0: estimate_label.text += "\n조건 오류: " + estimate.first_error
 	elif estimate.wall_s > 1800: estimate_label.text += "\n주의: 30분을 넘는 계산입니다. 범위를 줄일 수 있습니다."
 
@@ -574,13 +628,15 @@ func _experiment_updated() -> void:
 	result_sample_label.text = "미리보기 · 정량 사용 불가" if Experiment.is_preview(experiment.spec) else "정량 설정 결과 · 물리 적용 범위와 수치 신뢰를 확인하세요."
 	var groups := {}
 	for row in aggregate:
-		var name := "%s %.1fRp %s · %s · %s" % [Lang.text(row.geometry), row.distance_m / config.radius_m, Lang.text(row.level), "진공" if row.field_model == "vacuum" else "가둔", "노출" if row.measurement_kind == "planet_exposure" else "측정면"]
+		var time_label_text := " " + Time.get_time_string_from_unix_time(int(row.omni_utc_s)).substr(0, 5) if row.get("omni_utc_s", 0) > 0 else ""
+		var name := "%s %.1fRp %s%s · %s · %s" % [Lang.text(row.geometry), row.distance_m / config.radius_m, _level_label(row.level), time_label_text, "진공" if row.field_model == "vacuum" else "가둔", "노출" if row.measurement_kind == "planet_exposure" else "측정면"]
 		if not groups.has(name): groups[name] = []
 		groups[name].append({"x": row.moment, "y": row.mean_pct, "lo": row.display_ci_low_pct, "hi": row.display_ci_high_pct})
 	var curves: Array = []
 	for name in groups: curves.append({"name": name, "color": COLORS[curves.size() % COLORS.size()], "points": groups[name]})
 	var target: float = experiment.spec.get("target_pct", experiment_inputs.target_pct.value)
 	experiment_chart.set_data(curves, [{"value": target, "label": "목표 %.0f%%" % target}])
+	_update_storm_chart()
 	minima.clear(); var root := minima.create_item()
 	for row in Experiment.minimum_moments(aggregate, target):
 		var item := minima.create_item(root)
@@ -590,10 +646,40 @@ func _experiment_updated() -> void:
 		for cell in experiment.results:
 			if not cell.has("error") and Experiment.group_id(cell, false) == Experiment.group_id(row, false):
 				warning = warning or cell.get("overflow_retired", 0) > 0.05 * (cell.off_crossings + cell.on_crossings)
-		var values := ["%s / %.1f Rp / %s / %s" % [Lang.text(row.geometry), row.distance_m / config.radius_m, Lang.text(row.level), "진공" if row.field_model == "vacuum" else "가둔"], _fmt(row.min_moment_ci), _fmt(row.min_moment_mean), _fmt(theoretical.required_moment), row.status + (" · 수치 신뢰 부족" if warning else "")]
+		var values := ["%s / %.1f Rp / %s / %s" % [Lang.text(row.geometry), row.distance_m / config.radius_m, _level_label(row.level), "진공" if row.field_model == "vacuum" else "가둔"], _fmt(row.min_moment_ci), _fmt(row.min_moment_mean), _fmt(theoretical.required_moment), row.status + (" · 수치 신뢰 부족" if warning else "")]
 		for i in range(5): item.set_text(i, values[i]); item.set_tooltip_text(i, values[i])
 		if warning: item.set_custom_color(4, Color("edb874"))
 	progress_bar.value = 100.0 * experiment.results.size() / maxi(experiment.total, 1)
+
+func _update_storm_chart() -> void:
+	var grouped := {}; var reference := {}; var excluded := 0
+	for row in experiment.results:
+		if row.get("level", "") != "Storm2015" or row.get("omni_utc_s", 0) <= 0: continue
+		var t: float = row.omni_utc_s
+		reference[t] = row.get("shue_rp", NAN)
+		if row.has("error") or not row.get("numerically_reliable", true) or not row.get("shadow_converged", true): excluded += 1; continue
+		var key := "%s · %.1f Rp · %s A·m²" % [Lang.text(row.geometry), row.distance_m / experiment.spec.base.radius_m, _fmt(row.moment)]
+		if not grouped.has(key): grouped[key] = {}
+		if not grouped[key].has(t): grouped[key][t] = {"off": 0.0, "on": 0.0, "n": 0}
+		grouped[key][t].off += row.get("off_standoff_m", NAN) / experiment.spec.base.radius_m
+		grouped[key][t].on += row.get("on_standoff_m", NAN) / experiment.spec.base.radius_m
+		grouped[key][t].n += 1
+	var series: Array = []
+	for key in grouped:
+		var times: Array = grouped[key].keys(); times.sort()
+		var off: Array = []; var on: Array = []
+		for t in times:
+			var entry: Dictionary = grouped[key][t]
+			var hour := fmod(float(t), 86400.0) / 3600.0
+			off.append({"x": hour, "y": entry.off / entry.n}); on.append({"x": hour, "y": entry.on / entry.n})
+		series.append({"name": key + " OFF", "color": COLORS[series.size() % COLORS.size()], "points": off})
+		series.append({"name": key + " ON", "color": COLORS[series.size() % COLORS.size()], "points": on})
+	var times: Array = reference.keys(); times.sort()
+	var shue: Array = []
+	for t in times: shue.append({"x": fmod(float(t), 86400.0) / 3600.0, "y": reference[t]})
+	if not shue.is_empty(): series.append({"name": "Shue 1998", "color": Color("d9dce7"), "points": shue})
+	storm_chart.set_data(series, [{"value": 6.6, "label": "정지궤도 6.6 Rp"}])
+	storm_detail.text = "각 시각의 정상 상태 평균 · Shue 1998 관측 입력 · 제외 %d칸(오류/수치/미수렴)" % excluded
 
 func _experiment_finished() -> void:
 	_experiment_updated()

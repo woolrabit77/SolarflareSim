@@ -23,6 +23,7 @@ static func defaults() -> Dictionary:
 		"start_at_arrival": true,
 		"compute_backend": "Auto",
 		"field_model": "vacuum", "measurement_kind": "gate", "reconnection_entry": "off",
+		"shadow_pressure_enabled": false, "pressure_probe_enabled": false, "pressure_probe_x_m": 0.0, "pressure_probe_halfheight_m": 0.0,
 		"planet_field_enabled": true, "satellite_enabled": true,
 		"planet": "Earth", "radius_m": 6.371e6, "mass_kg": 5.9722e24, "distance_au": 1.0,
 		"planet_b_t": 30e-6, "planet_angle_deg": 79.0, "planet_elevation_deg": 0.0,
@@ -49,6 +50,8 @@ static func migrate(c: Dictionary) -> Dictionary:
 	if not out.has("field_model"): out.field_model = "vacuum"
 	if not out.has("measurement_kind"): out.measurement_kind = "gate"
 	if not out.has("reconnection_entry"): out.reconnection_entry = "off"
+	for key in ["shadow_pressure_enabled", "pressure_probe_enabled", "pressure_probe_x_m", "pressure_probe_halfheight_m"]:
+		if not out.has(key): out[key] = defaults()[key]
 	# Old saved runs preserve their original locally initialized interpretation.
 	if not out.has("source_mode"):
 		out.source_mode = "Local boundary"
@@ -86,6 +89,8 @@ static func validate(c: Dictionary) -> String:
 	if c.get("measurement_kind", "gate") not in ["gate", "planet_exposure"]: return "알 수 없는 측정량"
 	if c.get("reconnection_entry", "off") not in ["off", "literature"]: return "알 수 없는 재결합 유입 설정"
 	if c.get("reconnection_entry", "off") == "literature" and (not c.planet_field_enabled or c.get("field_model", "vacuum") != "confined"): return "재결합 유입 근사는 행성 장 ON·가둔 모델에서 사용하세요."
+	if c.get("shadow_pressure_enabled", false) and (not c.planet_field_enabled or c.get("field_model", "vacuum") != "confined" or c.get("measurement_kind", "gate") != "planet_exposure"): return "그림자 압력 반복은 행성 장 ON·가둔 자기권 노출 측정에서 사용하세요."
+	if c.get("shadow_pressure_enabled", false) and c.storm_enabled: return "그림자 압력 반복은 정상 상태별로 실행하세요. 시간 변화 폭풍과 함께 쓸 수 없습니다."
 	if c.get("measurement_kind", "gate") == "planet_exposure" and (not c.planet_field_enabled or c.get("field_model", "vacuum") != "confined"): return "자기권 노출은 지구 장 ON·가둔 모델에서 사용하세요."
 	if c.get("compute_backend", "GDScript") not in ["Auto","CUDA GPU","Native CPU","GDScript"]: return "Unknown compute backend"
 	var base := defaults()
@@ -137,6 +142,9 @@ static func validate(c: Dictionary) -> String:
 	if c.measurement_halfheight_r > c.domain_halfheight_r:
 		return "Measurement height must fit inside the injection domain"
 	var actual_domain := domain(c)
+	if not c.shadow_pressure_enabled is bool or not c.pressure_probe_enabled is bool: return "Invalid shadow or pressure-probe switch"
+	if c.pressure_probe_enabled and (c.pressure_probe_x_m <= actual_domain.xmin or c.pressure_probe_x_m >= actual_domain.xmax or c.pressure_probe_halfheight_m <= 0.0 or c.pressure_probe_halfheight_m > actual_domain.height): return "압력 탐침은 계산 영역 안에 있어야 합니다."
+	if c.has("planet_effective_pressure_pa") and (not (c.planet_effective_pressure_pa is float or c.planet_effective_pressure_pa is int) or not is_finite(float(c.planet_effective_pressure_pa)) or c.planet_effective_pressure_pa <= 0.0): return "유효 압력은 양의 유한 값이어야 합니다."
 	if c.source_mode == "Solar launch" and c.distance_au * EM.AU + actual_domain.xmin <= EM.RSUN:
 		return "The local injection plane must lie between the solar surface and the planet"
 	if c.measurement_x_r * c.radius_m <= actual_domain.xmin or c.measurement_x_r >= c.domain_downstream_r:

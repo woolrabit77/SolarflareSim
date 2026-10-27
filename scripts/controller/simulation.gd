@@ -171,6 +171,7 @@ func restore(s: Dictionary, bump_revision: bool = true) -> void:
 		config = Config.migrate(s.config)
 		for engine in [off, on]:
 			engine.config = config.duplicate(true)
+			if engine == off: engine.config.erase("planet_effective_pressure_pa")
 			engine.configure_field()
 	if s.has("fixed_domain"):
 		off.fields.fixed_domain = s.fixed_domain.duplicate()
@@ -207,6 +208,7 @@ func apply_live_satellite(patch: Dictionary) -> String:
 	config = candidate
 	for engine in [off, on]:
 		engine.config = config.duplicate(true)
+		if engine == off: engine.config.erase("planet_effective_pressure_pa")
 		engine.configure_field()
 		engine.start_measurement(maxf(engine.time_s, Solar.first_arrival(config, domain.xmin)))
 	live_events.append({"time_s": on.time_s, "step_index": step_index, "patch": patch.duplicate(true), "measurement_epoch_s": on.measurement_epoch_s})

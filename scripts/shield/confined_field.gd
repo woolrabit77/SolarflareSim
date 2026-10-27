@@ -34,7 +34,8 @@ func _init(settings: Dictionary) -> void:
 				satellite_sources.append({"offset": EM.vec(source.x_m, source.y_m), "moment": EM.mul(EM.direction(source.angle_deg, source.elevation_deg), source.moment_am2), "radius": source.radius_m})
 	for storm in [false, true]:
 		var p := pressure(c, storm)
-		planet_r0.append(balance_radius(planet_sources, c.radius_m, p) if c.planet_field_enabled else 0.0)
+		var planet_pressure: float = c.get("planet_effective_pressure_pa", p)
+		planet_r0.append(balance_radius(planet_sources, c.radius_m, planet_pressure) if c.planet_field_enabled else 0.0)
 		satellite_r0.append(balance_radius(satellite_sources, c.sat_radius_m, p) if c.satellite_enabled and c.geometry != "Toroidal" else 0.0)
 	planet_r0.append(INF); satellite_r0.append(INF)
 	for index in range(3):

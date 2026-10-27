@@ -1,6 +1,7 @@
 extends RefCounted
 ## One isolated paired OFF/ON run. Executes on a worker thread only.
 const Simulation = preload("res://scripts/controller/simulation.gd")
+const ShadowPressure = preload("res://scripts/shield/shadow_pressure.gd")
 var config: Dictionary
 var timing: Dictionary
 var meta: Dictionary
@@ -8,7 +9,10 @@ var flag: RefCounted
 var result: Dictionary = {}
 
 func run() -> void:
-	result = run_reliable(config, timing, flag)
+	if config.get("shadow_pressure_enabled", false):
+		result = ShadowPressure.run(config, timing, flag, func(c, w, f): return run_reliable(c, w, f))
+	else:
+		result = run_reliable(config, timing, flag)
 	result.merge(meta)
 
 ## Re-run the same paired seed/window at dt/2, at most twice. The low-level
@@ -69,15 +73,28 @@ static func run_cell(c: Dictionary, timing: Dictionary, flag: RefCounted) -> Dic
 	var on_n: float = sim.on.measured_number
 	var off_row: Dictionary = sim.off.telemetry()
 	var on_row: Dictionary = sim.on.telemetry()
+	var use_flux: bool = c.get("shadow_pressure_enabled", false)
+	var off_particle_flux: float = off_row.particle_flux_m2_s
+	var on_particle_flux: float = on_row.particle_flux_m2_s
+	var off_energy_flux: float = off_row.energy_flux_w_m2
+	var on_energy_flux: float = on_row.energy_flux_w_m2
+	var off_r0: float = sim.off.fields.confinement.radii_at(sim.off.time_s)[0] if sim.off.fields.confinement != null else NAN
+	var on_r0: float = sim.on.fields.confinement.radii_at(sim.on.time_s)[0] if sim.on.fields.confinement != null else NAN
 	return {"off_number": off_n, "on_number": on_n, "off_energy_j": sim.off.measured_energy_j, "on_energy_j": sim.on.measured_energy_j,
 		"off_crossings": sim.off.measured_tracers, "on_crossings": sim.on.measured_tracers, "off_impacts": sim.off.impacts, "on_impacts": sim.on.impacts, "overflow_retired": sim.off.overflow_retired + sim.on.overflow_retired,
-		"eta_particle_pct": (1.0 - on_n / off_n) * 100.0 if off_n > 0.0 else NAN,
-		"eta_energy_pct": (1.0 - sim.on.measured_energy_j / sim.off.measured_energy_j) * 100.0 if sim.off.measured_energy_j > 0.0 else NAN,
+		"eta_particle_pct": (1.0 - on_particle_flux / off_particle_flux) * 100.0 if use_flux and off_particle_flux > 0.0 else ((1.0 - on_n / off_n) * 100.0 if not use_flux and off_n > 0.0 else NAN),
+		"eta_energy_pct": (1.0 - on_energy_flux / off_energy_flux) * 100.0 if use_flux and off_energy_flux > 0.0 else ((1.0 - sim.on.measured_energy_j / sim.off.measured_energy_j) * 100.0 if not use_flux and sim.off.measured_energy_j > 0.0 else NAN),
 		"measure_s": timing.measure_s, "warm_s": timing.warm_s, "domain_halfheight_r": c.domain_halfheight_r,
 		"particle_steps": particle_steps, "planet_field_enabled": c.planet_field_enabled,
-		"field_model": c.get("field_model", "vacuum"), "measurement_kind": c.get("measurement_kind", "gate"), "reconnection_entry": c.get("reconnection_entry", "off"),
+		"field_model": c.get("field_model", "vacuum"), "measurement_kind": c.get("measurement_kind", "gate"), "reconnection_entry": c.get("reconnection_entry", "off"), "shadow_pressure_enabled": c.get("shadow_pressure_enabled", false),
 		"off_number_sq": sim.off.measured_number_sq, "on_number_sq": sim.on.measured_number_sq,
 		"off_entry": sim.off.entry_summary(), "on_entry": sim.on.entry_summary(),
 		"off_particle_flux_m2_s": off_row.particle_flux_m2_s, "on_particle_flux_m2_s": on_row.particle_flux_m2_s,
+		"off_energy_flux_w_m2": off_energy_flux, "on_energy_flux_w_m2": on_energy_flux,
+		"off_probe_number_flux_m2_s": off_row.probe_number_flux_m2_s, "on_probe_number_flux_m2_s": on_row.probe_number_flux_m2_s,
+		"off_probe_momentum_flux_pa": off_row.probe_momentum_flux_pa, "on_probe_momentum_flux_pa": on_row.probe_momentum_flux_pa,
+		"off_probe_crossings": off_row.probe_crossings, "on_probe_crossings": on_row.probe_crossings,
+		"off_standoff_m": off_r0, "on_standoff_m": on_r0,
 		"measurement_area_m2": off_row.measurement_area_m2, "area_time_m2_s": sim.off.measured_area_time,
+		"on_area_time_m2_s": sim.on.measured_area_time,
 		"wall_s": float(Time.get_ticks_usec() - started) / 1e6, "backend": sim.on.accelerator.backend_label}

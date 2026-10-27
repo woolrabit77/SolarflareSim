@@ -17,9 +17,12 @@ const PLANET_IMAGES_QUIET: int = 94 # 17 x/y/z moments per phase
 const PLANET_IMAGES_STORM: int = 145
 const SATELLITE_IMAGES_QUIET: int = 196
 const SATELLITE_IMAGES_STORM: int = 247
-const CONSTANT_COUNT: int = 298
-## Particle slots 24..33 carry first-crossing state and events, shared with kernel_model.h.
-const PARTICLE_STRIDE: int = 34
+const PRESSURE_PROBE_ENABLED: int = 298
+const PRESSURE_PROBE_X: int = 299
+const PRESSURE_PROBE_HALFHEIGHT: int = 300
+const CONSTANT_COUNT: int = 301
+## Particle slots 24..37 carry diagnostic state and events, shared with kernel_model.h.
+const PARTICLE_STRIDE: int = 38
 ## CPU and CUDA execute the same Float64 subcycled Boris kernel.
 var kernel: RefCounted
 var constants:=PackedFloat64Array()
@@ -46,7 +49,10 @@ func configure(c: Dictionary,shield: bool) -> void:
 		for point in CurvedFit.table().image_positions: constants.append_array(PackedFloat64Array(point))
 		for values in [model.planet_images[0], model.planet_images[1], model.satellite_images[0], model.satellite_images[1]]: constants.append_array(values)
 	else:
-		constants.resize(CONSTANT_COUNT)
+		constants.resize(PRESSURE_PROBE_ENABLED)
+	constants.append(float(c.get("pressure_probe_enabled", false)))
+	constants.append(c.get("pressure_probe_x_m", 0.0))
+	constants.append(c.get("pressure_probe_halfheight_m", 0.0))
 	sources=PackedFloat64Array()
 	for source in c.custom_sources: sources.append_array(PackedFloat64Array([source.x_m,source.y_m,source.radius_m,source.moment_am2,source.angle_deg,source.elevation_deg]))
 
@@ -116,5 +122,5 @@ func advance(c: Dictionary,domain: Dictionary,particles: Array,time: float) -> A
 		var entry_event := {}
 		if bool(output[offset+29]):
 			entry_event = {"latitude_deg": output[offset+30], "day": bool(output[offset+31]), "weight": p.weight, "boundary_theta_deg": p.get("entry_boundary_theta_deg"), "boundary_bn_ratio": p.get("entry_boundary_bn_ratio"), "boundary_vz_fraction": p.get("entry_boundary_vz_fraction")}
-		results.append({"particle":p,"overflow":overflow,"alive":bool(output[offset+16]) and not overflow,"hit":bool(output[offset+17]),"number":output[offset+18],"energy":output[offset+19],"count":int(output[offset+20]),"deflection":output[offset+21],"gyro":output[offset+22],"entry_event":entry_event,"exposure_event":bool(output[offset+33])})
+		results.append({"particle":p,"overflow":overflow,"alive":bool(output[offset+16]) and not overflow,"hit":bool(output[offset+17]),"number":output[offset+18],"energy":output[offset+19],"count":int(output[offset+20]),"deflection":output[offset+21],"gyro":output[offset+22],"entry_event":entry_event,"exposure_event":bool(output[offset+33]),"probe_number":output[offset+35],"probe_momentum":output[offset+36],"probe_count":int(output[offset+37])})
 	return results

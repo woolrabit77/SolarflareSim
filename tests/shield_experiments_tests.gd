@@ -11,6 +11,8 @@ const Confined = preload("res://scripts/shield/confined_field.gd")
 const CurvedFit = preload("res://scripts/shield/curved_shield_fit.gd")
 const EntryAssessment = preload("res://scripts/shield/entry_assessment.gd")
 const Experiment = preload("res://scripts/shield/experiment.gd")
+const Shadow = preload("res://scripts/shield/shadow_pressure.gd")
+const Scaling = preload("res://scripts/shield/scaling.gd")
 var passed := 0
 var failed := 0
 
@@ -75,6 +77,17 @@ func same_trajectory(a: RefCounted, b: RefCounted) -> bool:
 			var second: float = b.particles[0][key][i]
 			if absf(first - second) > 1e-5 + absf(first) * 1e-11: return false
 	return true
+
+func pressure_fixture(backend: String) -> RefCounted:
+	var c := Config.defaults()
+	c.source_mode = "Local boundary"; c.compute_backend = backend
+	c.planet_field_enabled = false; c.satellite_enabled = false; c.imf_1au_t = 0.0
+	c.tracers = 0; c.dt_s = 1.0
+	c.pressure_probe_enabled = true; c.pressure_probe_x_m = -2.0 * c.radius_m; c.pressure_probe_halfheight_m = c.radius_m
+	var engine := ParticleEngine.new(c, false)
+	var velocity := EM.vec(1e6, 0, 0)
+	engine.particles.append({"id": 0, "born_time_s": 0.0, "p": EM.vec(-2.1 * c.radius_m), "v": velocity.duplicate(), "initial_v": velocity.duplicate(), "mass": EM.MP, "charge": 0.0, "weight": 3.0, "kind": "Protons", "measured": false})
+	return engine
 
 func run() -> void:
 	var scripted := fixture("GDScript")
@@ -163,5 +176,51 @@ func run() -> void:
 	open_cell.reconnection_entry = "literature"
 	var separated := Experiment.aggregate([cell, open_cell])
 	check(separated.size() == 2 and Experiment.minimum_moments(separated, 40.0).size() == 2, "aggregation and minimum thresholds keep reconnection settings separate")
+	for backend in ["GDScript", "Native CPU", "CUDA GPU"]:
+		var pressure := pressure_fixture(backend)
+		var ok: bool = pressure.step()
+		var expected_momentum: float = 3.0 * EM.MP * 1e6
+		check(ok and pressure.pressure_probe_crossings == 1 and pressure.pressure_probe_number == 3.0 and absf(pressure.pressure_probe_momentum / expected_momentum - 1.0) < 1e-12, "probe measures weighted number and x momentum on " + backend)
+		check(pressure.step() and pressure.pressure_probe_crossings == 1, "probe does not recount a particle that remains downstream on " + backend)
+		pressure.particles[0].v = EM.vec(-1e6, 0, 0)
+		var returned: bool = pressure.step() and pressure.step()
+		pressure.particles[0].v = EM.vec(1e6, 0, 0)
+		check(returned and pressure.step() and pressure.pressure_probe_crossings == 2 and pressure.pressure_probe_number == 6.0, "probe counts repeated forward crossings and ignores the reverse crossing on " + backend)
+	var shadow_config := Config.defaults()
+	shadow_config.source_mode = "Local boundary"; shadow_config.field_model = "confined"
+	shadow_config.measurement_kind = "planet_exposure"; shadow_config.shadow_pressure_enabled = true
+	shadow_config.sat_distance_m = 30.0 * shadow_config.radius_m; shadow_config.sat_moment_am2 = 0.0
+	shadow_config.domain_upstream_r = 40.0; shadow_config.domain_halfheight_r = 30.0
+	var wind := Scaling.upstream(shadow_config)
+	var no_shadow := {"off_probe_momentum_flux_pa": 2.0, "on_probe_momentum_flux_pa": 2.0, "off_probe_number_flux_m2_s": 4.0, "on_probe_number_flux_m2_s": 4.0}
+	var unchanged := Shadow.effective_pressure(shadow_config, no_shadow)
+	check(absf(unchanged.effective_pressure_pa / wind.total_pressure_pa - 1.0) < 1e-12, "identical probe fluxes reproduce upstream total pressure")
+	var changed := no_shadow.duplicate()
+	changed.on_probe_momentum_flux_pa = 1.0; changed.on_probe_number_flux_m2_s = 3.0
+	var reduced := Shadow.effective_pressure(shadow_config, changed)
+	var expected_pressure: float = 0.5 * wind.dynamic_pressure_pa + 0.75 * wind.thermal_pressure_pa + wind.magnetic_pressure_pa
+	check(absf(reduced.effective_pressure_pa / expected_pressure - 1.0) < 1e-12, "shadow pressure applies separate measured momentum and number ratios")
+	var attempts: Array = []
+	var simulated := func(settings, _timing, _flag):
+		attempts.append(settings.duplicate(true))
+		var effective: float = settings.get("planet_effective_pressure_pa", wind.total_pressure_pa)
+		var nose_value := Shadow.standoff(settings, effective)
+		return {"off_probe_momentum_flux_pa": 2.0, "on_probe_momentum_flux_pa": 2.0, "off_probe_number_flux_m2_s": 4.0, "on_probe_number_flux_m2_s": 4.0, "on_standoff_m": nose_value, "off_entry": {"shell_weight": 1.0}, "on_entry": {"shell_weight": 1.0}, "numerically_reliable": true, "wall_s": 0.0, "particle_steps": 0}
+	var feedback := Shadow.run(shadow_config, {}, null, simulated)
+	check(not feedback.has("error") and feedback.shadow_converged and attempts.size() == 2 and absf(feedback.on_standoff_m / feedback.off_standoff_m - 1.0) < 1e-12, "satellite-off pressure iteration converges with unchanged standoff")
+	check(feedback.entry_region_reductions.size() == 6 and is_nan(feedback.entry_region_reductions.low_day.eta_pct), "regional entry reductions preserve an undefined zero baseline")
+	var overlap := shadow_config.duplicate(true)
+	overlap.sat_distance_m = 2.0 * overlap.radius_m
+	check(Shadow.probe(overlap, feedback.off_standoff_m).get("overlap", false), "satellite within the planetary magnetopause is excluded")
+	var oscillations: Array = []
+	var unstable := func(settings, _timing, _flag):
+		oscillations.append(1)
+		var ratio := 0.5 if oscillations.size() % 2 == 1 else 1.0
+		var effective: float = settings.get("planet_effective_pressure_pa", wind.total_pressure_pa)
+		return {"off_probe_momentum_flux_pa": 2.0, "on_probe_momentum_flux_pa": 2.0 * ratio, "off_probe_number_flux_m2_s": 4.0, "on_probe_number_flux_m2_s": 4.0 * ratio, "on_standoff_m": Shadow.standoff(settings, effective), "off_entry": {"shell_weight": 1.0}, "on_entry": {"shell_weight": 1.0}, "numerically_reliable": true, "wall_s": 0.0, "particle_steps": 0}
+	var unstable_result := Shadow.run(shadow_config, {}, null, unstable)
+	check(not unstable_result.has("error") and not unstable_result.shadow_converged and oscillations.size() == 3, "three changing pressure iterations remain explicitly nonconverged")
+	var rejected := cell.duplicate(true); rejected["shadow_converged"] = false
+	check(not Experiment.aggregate([rejected])[0].eligible_minimum, "nonconverged shadow cells cannot enter quantitative minima")
 	print("VERIFICATION: %d passed, %d failed" % [passed, failed])
 	quit(0 if failed == 0 else 1)
