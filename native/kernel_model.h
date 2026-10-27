@@ -8,6 +8,7 @@
 #define F __device__ __forceinline__
 #endif
 #define SHIELD_CONSTANTS 60
+#define SHIELD_PARTICLE_STRIDE 34
 typedef struct {double x,y,z;} V;
 F V v3(double x,double y,double z){V v={x,y,z};return v;}
 F V add(V a,V b){return v3(a.x+b.x,a.y+b.y,a.z+b.z);}
@@ -84,6 +85,12 @@ F double exposure_crossing(const double*c,V a,V b,double t,double h){
  if(exposure_value(c,a,t)<=0||exposure_value(c,b,t+h)>0)return 2;
  double lo=0,hi=1;V delta=add(b,mul(a,-1));for(int i=0;i<32;i++){double mid=(lo+hi)*0.5;if(exposure_value(c,add(a,mul(delta,mid)),t+h*mid)>0)lo=mid;else hi=mid;}double f=(lo+hi)*0.5;return a.x+f*(b.x-a.x)<0?f:2;
 }
+F double boundary_value(const double*c,V p,double t){double r0=shield_radius(c,t,0,51);return r0>0&&isfinite(r0)?sqrt(p.x*p.x+p.y*p.y)-shield_boundary(c,p,r0,0):1e300;}
+F double boundary_crossing(const double*c,V a,V b,double t,double h){
+ if(boundary_value(c,a,t)<=0||boundary_value(c,b,t+h)>0)return 2;
+ double lo=0,hi=1;V delta=add(b,mul(a,-1));for(int i=0;i<32;i++){double mid=(lo+hi)*0.5;if(boundary_value(c,add(a,mul(delta,mid)),t+h*mid)>0)lo=mid;else hi=mid;}return (lo+hi)*0.5;
+}
+F V boundary_normal(const double*c,V p){double r=mx(sqrt(p.x*p.x+p.y*p.y),1e-30),co=-p.x/r,si=p.y/r,slope=c[57]*si/mx(1+co,1e-12);V n=v3(-co-slope*si,si-slope*co,0);return mul(n,1/mx(norm(n),1e-30));}
 F V magnetic(const double*c,const double*s,V p,double t){
  if(c[50])return confined_magnetic(c,s,p,t);
  V b,e;wind(c,t,p.x,&b,&e);
@@ -95,6 +102,7 @@ F void advance_one(const double*c,const double*s,double*p){
  V pos=v3(p[0],p[1],p[2]),vel=v3(p[3],p[4],p[5]),initial=v3(p[6],p[7],p[8]);
  double dt=c[42],remaining=dt,elapsed=0,qm=p[10]/p[9],angle=0,number=0,energy=0,deflection=0;
  int steps=0,count=0,hit=0,measured=(int)p[13],error=0;
+ p[29]=0;p[33]=0;
  int artificial=c[28]&&c[27]&&((c[25]==0||c[25]==2)?c[15]!=0:c[25]==1?c[19]!=0:0);
  if(c[28]&&c[27]&&c[25]==3)for(int i=0;i<(int)c[49];i++)artificial=artificial||s[i*6+3]!=0;
  while(remaining>dt*1e-12){
@@ -118,6 +126,16 @@ F void advance_one(const double*c,const double*s,double*p){
   double nearest=clampd(-(old.x*dx+old.y*dy)/mx(denom,1e-30),0,1);
   double minimum=sqrt(pow(old.x+nearest*dx,2)+pow(old.y+nearest*dy,2)),fraction=2;
   if(minimum<=c[0]){double qb=2*(old.x*dx+old.y*dy),qc=pow(norm(old),2)-c[0]*c[0];fraction=clampd((-qb-sqrt(mx(qb*qb-4*denom*qc,0)))/mx(2*denom,1e-30),0,1);}
+  if(c[50]&&c[26]){
+   if(!p[32]){double f=exposure_crossing(c,old,np,now,h);if(f<=fraction&&f<=1){p[32]=1;p[33]=1;}}
+   if(!p[25]){double f=boundary_crossing(c,old,np,now,h);if(f<=fraction&&f<=1){
+    V point=v3(old.x+f*dx,old.y+f*dy,0),normal=boundary_normal(c,point),inside=add(point,mul(normal,-1e-8*c[0])),field=magnetic(c,s,inside,now+f*h);
+    p[25]=1;p[26]=atan2(point.y,-point.x)*57.29577951308232;p[27]=fabs(dot(field,normal))/mx(norm(field),1e-30);p[28]=fabs(nv.z)/mx(norm(nv),1e-30);
+   }}
+   double shell=1.5*c[0];
+   if(!p[24]&&norm(old)>shell&&minimum<=shell){double qb=2*(old.x*dx+old.y*dy),qc=dot(old,old)-shell*shell,f=clampd((-qb-sqrt(mx(qb*qb-4*denom*qc,0)))/mx(2*denom,1e-30),0,1);
+    if(f<=fraction){V point=v3(old.x+f*dx,old.y+f*dy,0);p[24]=1;p[29]=1;p[30]=asin(clampd(dot(point,axis(c[2],c[3]))/mx(norm(point),1e-30),-1,1))*57.29577951308232;p[31]=point.x<0;}}
+  }
   double plane=c[45]*c[0];
   if(c[58]){if(!measured){double f=exposure_crossing(c,old,np,now,h);if(f<=fraction&&f<=1){measured=1;if(p[12]==0||c[47]){number+=p[11];energy+=p[11]*0.5*p[9]*dot(nv,nv);deflection=acos(clampd(dot(initial,nv)/mx(norm(initial)*norm(nv),1e-30),-1,1))*57.29577951308232;count++;}}}}
   else if(!measured&&old.x<plane&&np.x>=plane&&dx>0){double f=(plane-old.x)/dx,y=old.y+f*dy;if(f<=fraction&&fabs(y)<=c[46]*c[0]){measured=1;if(p[12]==0||c[47]){number+=p[11];energy+=p[11]*0.5*p[9]*dot(nv,nv);deflection=acos(clampd(dot(initial,nv)/mx(norm(initial)*norm(nv),1e-30),-1,1))*57.29577951308232;count++;}}}
@@ -129,5 +147,5 @@ F void advance_one(const double*c,const double*s,double*p){
  p[15]=error;p[16]=!hit&&!(pos.x<c[38]||pos.x>c[39]||fabs(pos.y)>c[40]);p[17]=hit;p[18]=number;p[19]=energy;p[20]=count;p[21]=deflection;p[22]=angle;p[23]=elapsed;
 }
 #ifdef __CUDACC__
-extern "C" __global__ void advance_particles(const double*c,const double*s,double*p,int n){int i=blockIdx.x*blockDim.x+threadIdx.x;if(i<n)advance_one(c,s,p+i*24);}
+extern "C" __global__ void advance_particles(const double*c,const double*s,double*p,int n){int i=blockIdx.x*blockDim.x+threadIdx.x;if(i<n)advance_one(c,s,p+i*SHIELD_PARTICLE_STRIDE);}
 #endif

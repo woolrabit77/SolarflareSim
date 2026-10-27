@@ -113,6 +113,7 @@ func _particles(engine: RefCounted) -> Array:
 func _publish() -> void:
 	if sim == null: return
 	frame = {"on": _particles(sim.on), "off": _particles(sim.off), "row": sim.current_row().duplicate(true),
+		"off_entry": sim.off.entry_summary(), "on_entry": sim.on.entry_summary(),
 		"impacts": sim.on.impact_points.duplicate(true), "time_s": sim.on.time_s, "elapsed_s": sim.on.time_s - origin_s,
 		"overflow_retired": sim.off.overflow_retired + sim.on.overflow_retired, "backend": sim.on.accelerator.backend_label,
 		"error": sim.last_error, "config": sim.config.duplicate(true)}

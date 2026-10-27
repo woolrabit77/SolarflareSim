@@ -12,6 +12,8 @@ const SHUE_ALPHA: int = 57
 const MEASUREMENT_KIND: int = 58
 const EXPOSURE_OFFSET: int = 59
 const CONSTANT_COUNT: int = 60
+## Particle slots 24..33 carry first-crossing state and events, shared with kernel_model.h.
+const PARTICLE_STRIDE: int = 34
 ## CPU and CUDA execute the same Float64 subcycled Boris kernel.
 var kernel: RefCounted
 var constants:=PackedFloat64Array()
@@ -47,10 +49,10 @@ func advance(c: Dictionary,domain: Dictionary,particles: Array,time: float) -> A
 	constants[41]=time
 	constants[48]=particles.size()
 	var packed:=PackedFloat64Array()
-	packed.resize(particles.size()*24)
+	packed.resize(particles.size()*PARTICLE_STRIDE)
 	for i in range(particles.size()):
 		var p: Dictionary=particles[i]
-		var offset: int=i*24
+		var offset: int=i*PARTICLE_STRIDE
 		var position: PackedFloat64Array=p.p
 		var velocity: PackedFloat64Array=p.v
 		var initial: PackedFloat64Array=p.initial_v
@@ -69,6 +71,12 @@ func advance(c: Dictionary,domain: Dictionary,particles: Array,time: float) -> A
 		packed[offset+12]=float(p.kind=="Electrons")
 		packed[offset+13]=float(p.measured)
 		packed[offset+14]=p.id
+		packed[offset+24]=float(p.get("entry_shell_seen", false))
+		packed[offset+25]=float(p.get("entry_boundary_seen", false))
+		packed[offset+26]=p.get("entry_boundary_theta_deg", 0.0)
+		packed[offset+27]=p.get("entry_boundary_bn_ratio", 0.0)
+		packed[offset+28]=p.get("entry_boundary_vz_fraction", 0.0)
+		packed[offset+32]=float(p.get("entry_exposure_seen", false))
 	# On this workload the measured native CPU outperforms FP64 CUDA on RTX 4060.
 	# Auto therefore chooses CPU; CUDA remains an explicit, verified option.
 	var mode: int=1 if c.compute_backend=="CUDA GPU" else 0
@@ -77,7 +85,7 @@ func advance(c: Dictionary,domain: Dictionary,particles: Array,time: float) -> A
 	if not output is PackedFloat64Array or output.size()!=packed.size(): return [{"error":"Native kernel rejected the batch; state was rolled back."}]
 	var results: Array=[]
 	for i in range(particles.size()):
-		var offset: int=i*24
+		var offset: int=i*PARTICLE_STRIDE
 		var error: int=int(output[offset+15])
 		var overflow: bool=error==1 and c.get("substep_overflow","error")=="retire"
 		if error!=0 and not overflow:
@@ -87,5 +95,15 @@ func advance(c: Dictionary,domain: Dictionary,particles: Array,time: float) -> A
 		p.p=PackedFloat64Array([output[offset],output[offset+1],output[offset+2]])
 		p.v=PackedFloat64Array([output[offset+3],output[offset+4],output[offset+5]])
 		p.measured=bool(output[offset+13])
-		results.append({"particle":p,"overflow":overflow,"alive":bool(output[offset+16]) and not overflow,"hit":bool(output[offset+17]),"number":output[offset+18],"energy":output[offset+19],"count":int(output[offset+20]),"deflection":output[offset+21],"gyro":output[offset+22]})
+		if bool(output[offset+24]): p["entry_shell_seen"] = true
+		if bool(output[offset+25]):
+			p["entry_boundary_seen"] = true
+			p["entry_boundary_theta_deg"] = output[offset+26]
+			p["entry_boundary_bn_ratio"] = output[offset+27]
+			p["entry_boundary_vz_fraction"] = output[offset+28]
+		if bool(output[offset+32]): p["entry_exposure_seen"] = true
+		var entry_event := {}
+		if bool(output[offset+29]):
+			entry_event = {"latitude_deg": output[offset+30], "day": bool(output[offset+31]), "weight": p.weight, "boundary_theta_deg": p.get("entry_boundary_theta_deg"), "boundary_bn_ratio": p.get("entry_boundary_bn_ratio"), "boundary_vz_fraction": p.get("entry_boundary_vz_fraction")}
+		results.append({"particle":p,"overflow":overflow,"alive":bool(output[offset+16]) and not overflow,"hit":bool(output[offset+17]),"number":output[offset+18],"energy":output[offset+19],"count":int(output[offset+20]),"deflection":output[offset+21],"gyro":output[offset+22],"entry_event":entry_event,"exposure_event":bool(output[offset+33])})
 	return results

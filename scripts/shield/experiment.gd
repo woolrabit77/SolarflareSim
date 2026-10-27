@@ -333,7 +333,7 @@ func export_results(target_pct: float) -> Dictionary:
 			var values := PackedStringArray()
 			for key in keys:
 				var v: Variant = row.get(key, "")
-				values.append("" if v is float and not is_finite(v) else str(v))
+				values.append("" if v is float and not is_finite(v) else JSON.stringify(IO.clean_json(v), "", true, true) if v is Dictionary or v is Array else str(v))
 			file.store_csv_line(values)
 		file.flush()
 		if file.get_error() != OK: return {"error": "CSV 쓰기 실패: " + base + suffix}

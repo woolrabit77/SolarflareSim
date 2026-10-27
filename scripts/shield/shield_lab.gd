@@ -484,6 +484,12 @@ func _published() -> void:
 	eta_label.modulate = Color("98a1ae") if reliability == "낮음" else Color.WHITE
 	var off: int = row.off_crossing_tracers; var on: int = row.crossing_tracers
 	live_detail.text = "95%% 계수 근사: %s\n에너지 95%% 계수 근사: %s\nOFF / ON 통과: %d / %d\n플럭스 OFF: %s m⁻²s⁻¹\n플럭스 ON: %s m⁻²s⁻¹\n동압: %s nPa\n보정 자기권계면: %s Rp\n충격파 코: %s Rp (Farris–Russell 근사)\n위성 거품: %s km\n수치 한도 퇴역: %d" % [_interval(particle, off, on), _interval(energy, off, on), off, on, _fmt(row.off_particle_flux_m2_s), _fmt(row.particle_flux_m2_s), _fmt(row.dynamic_pressure_pa * 1e9), _fmt(theory.get("planet_standoff_m", NAN) / config.radius_m), _fmt(theory.get("bow_shock_m", NAN) / config.radius_m), _fmt(theory.get("bubble_m", NAN) / 1000), frame.overflow_retired]
+	if config.field_model == "confined" and config.planet_field_enabled:
+		var a: Dictionary = frame.off_entry
+		var b: Dictionary = frame.on_entry
+		live_detail.text += "\n1.5 Rp 유입 비율 OFF / ON: %s / %s%%\n내부 통과 표본 OFF / ON: %d / %d" % [_fmt(a.ratio * 100.0), _fmt(b.ratio * 100.0), a.shell_tracers, b.shell_tracers]
+		for region in [["polar", "극"], ["mid", "중위도"], ["low", "저위도"]]:
+			live_detail.text += "\n%s 낮/밤 (OFF→ON): %d/%d → %d/%d" % [region[1], a.regions[region[0] + "_day"].count, a.regions[region[0] + "_night"].count, b.regions[region[0] + "_day"].count, b.regions[region[0] + "_night"].count]
 	if frame.overflow_retired > 0.05 * maxi(off + on, 1): live_detail.text += "\n주의: 수치 한도 퇴역이 측정 통과의 5% 초과"
 	if is_finite(particle) and frame.time_s != _last_sample:
 		_history.append({"x": row.measurement_elapsed_s, "y": particle})

@@ -3,6 +3,7 @@ extends RefCounted
 const EM = preload("res://scripts/physics/em.gd")
 const Fields = preload("res://scripts/physics/fields.gd")
 const Solar = preload("res://scripts/physics/solar_source.gd")
+const Confined = preload("res://scripts/shield/confined_field.gd")
 var config: Dictionary
 var fields: RefCounted
 var shield: bool
@@ -35,6 +36,10 @@ const LATITUDE_BINS: int=18
 var latitude_number:=PackedFloat64Array()
 var latitude_energy:=PackedFloat64Array()
 var latitude_samples:=PackedInt32Array()
+var entry_exposure_weight: float = 0.0
+var entry_exposure_tracers: int = 0
+var entry_shell_weight: float = 0.0
+var entry_events: Array = []
 
 func _init(c: Dictionary, enabled: bool) -> void:
 	config = c.duplicate(true)
@@ -84,6 +89,25 @@ func start_measurement(epoch: float) -> void:
 	impact_points = []
 	max_gyro_angle = 0.0
 	reset_latitude()
+	entry_exposure_weight = 0.0
+	entry_exposure_tracers = 0
+	entry_shell_weight = 0.0
+	entry_events = []
+
+func entry_summary() -> Dictionary:
+	var regions := {}
+	for band in ["polar", "mid", "low"]:
+		for side in ["day", "night"]: regions[band + "_" + side] = {"count": 0, "weight": 0.0}
+	for event in entry_events:
+		var latitude: float = absf(event.latitude_deg)
+		var band := "polar" if latitude >= 60.0 else ("mid" if latitude >= 45.0 else "low")
+		var key: String = band + ("_day" if event.day else "_night")
+		regions[key].count += 1
+		regions[key].weight += event.weight
+	return {"exposure_weight": entry_exposure_weight, "exposure_tracers": entry_exposure_tracers,
+		"shell_weight": entry_shell_weight, "shell_tracers": entry_events.size(),
+		"ratio": entry_shell_weight / entry_exposure_weight if entry_exposure_weight > 0.0 else NAN,
+		"regions": regions, "events": entry_events.duplicate(true)}
 
 func species_list() -> Array:
 	if config.species == "Both":
@@ -136,12 +160,14 @@ func advance_particle(input: Dictionary, dt: float) -> Dictionary:
 	var event_count := 0
 	var hit := false
 	var angle_max := 0.0
+	var entry_event: Dictionary = {}
+	var exposure_event := false
 	var dom: Dictionary = fields.domain()
 	var qm: float = p.charge / p.mass
 	while remaining > dt * 1e-12:
 		if substeps >= int(config.max_substeps):
 			if config.get("substep_overflow", "error") == "retire":
-				return {"particle": p, "alive": false, "hit": false, "overflow": true, "number": event_number, "energy": event_energy, "count": event_count, "deflection": event_deflection, "gyro": angle_max}
+				return {"particle": p, "alive": false, "hit": false, "overflow": true, "number": event_number, "energy": event_energy, "count": event_count, "deflection": event_deflection, "gyro": angle_max, "entry_event": entry_event, "exposure_event": exposure_event}
 			return {"error": "Substep budget exceeded (particle %d, %s). Reduce dt or field strength; state was rolled back." % [p.id, p.kind]}
 		var now := time_s + elapsed
 		var b: PackedFloat64Array = fields.magnetic(p.p, now, shield)
@@ -189,6 +215,32 @@ func advance_particle(input: Dictionary, dt: float) -> Dictionary:
 			var qb: float = 2.0 * (old_position[0] * dx + old_position[1] * dy)
 			var qc: float = pow(EM.length(old_position), 2.0) - config.radius_m * config.radius_m
 			hit_fraction = clampf((-qb - sqrt(maxf(qb * qb - 4.0 * denom * qc, 0.0))) / maxf(2.0 * denom, 1e-30), 0.0, 1.0)
+		if config.get("field_model", "vacuum") == "confined" and config.planet_field_enabled:
+			if not p.get("entry_exposure_seen", false):
+				var exposure_f: float = fields.confinement.crossing_fraction(old_position, new_position, now, h)
+				if exposure_f <= hit_fraction and exposure_f <= 1.0:
+					p["entry_exposure_seen"] = true
+					exposure_event = true
+			if not p.get("entry_boundary_seen", false):
+				var boundary_f: float = fields.confinement.boundary_crossing_fraction(old_position, new_position, now, h)
+				if boundary_f <= hit_fraction and boundary_f <= 1.0:
+					var cross := EM.vec(old_position[0] + boundary_f * dx, old_position[1] + boundary_f * dy)
+					var normal := Confined.boundary_normal(cross)
+					var inside := EM.add(cross, EM.mul(normal, -1e-8 * config.radius_m))
+					var field: PackedFloat64Array = fields.magnetic(inside, now + boundary_f * h, shield)
+					p["entry_boundary_seen"] = true
+					p["entry_boundary_theta_deg"] = rad_to_deg(atan2(cross[1], -cross[0]))
+					p["entry_boundary_bn_ratio"] = absf(EM.dot(field, normal)) / maxf(EM.length(field), 1e-30)
+					p["entry_boundary_vz_fraction"] = absf(new_velocity[2]) / maxf(EM.length(new_velocity), 1e-30)
+			if not p.get("entry_shell_seen", false) and EM.length(old_position) > 1.5 * config.radius_m and minimum_r <= 1.5 * config.radius_m:
+				var qb: float = 2.0 * (old_position[0] * dx + old_position[1] * dy)
+				var qc: float = pow(EM.length(old_position), 2.0) - pow(1.5 * config.radius_m, 2.0)
+				var shell_f := clampf((-qb - sqrt(maxf(qb * qb - 4.0 * denom * qc, 0.0))) / maxf(2.0 * denom, 1e-30), 0.0, 1.0)
+				if shell_f <= hit_fraction:
+					var crossing := EM.vec(old_position[0] + shell_f * dx, old_position[1] + shell_f * dy)
+					var axis := EM.direction(config.planet_angle_deg, config.planet_elevation_deg)
+					p["entry_shell_seen"] = true
+					entry_event = {"latitude_deg": rad_to_deg(asin(clampf(EM.dot(crossing, axis) / maxf(EM.length(crossing), 1e-30), -1.0, 1.0))), "day": crossing[0] < 0.0, "weight": p.weight, "boundary_theta_deg": p.get("entry_boundary_theta_deg"), "boundary_bn_ratio": p.get("entry_boundary_bn_ratio"), "boundary_vz_fraction": p.get("entry_boundary_vz_fraction")}
 		var plane: float = config.measurement_x_r * config.radius_m
 		if not p.measured and config.get("measurement_kind", "gate") == "planet_exposure":
 			var fraction: float = fields.confinement.crossing_fraction(old_position, new_position, now, h)
@@ -222,7 +274,7 @@ func advance_particle(input: Dictionary, dt: float) -> Dictionary:
 		if new_position[0] < dom.xmin or new_position[0] > dom.xmax or absf(new_position[1]) > dom.height:
 			break
 	var outside: bool = p.p[0] < dom.xmin or p.p[0] > dom.xmax or absf(p.p[1]) > dom.height
-	return {"particle": p, "alive": not hit and not outside, "hit": hit, "number": event_number, "energy": event_energy, "count": event_count, "deflection": event_deflection, "gyro": angle_max}
+	return {"particle": p, "alive": not hit and not outside, "hit": hit, "number": event_number, "energy": event_energy, "count": event_count, "deflection": event_deflection, "gyro": angle_max, "entry_event": entry_event, "exposure_event": exposure_event}
 
 func residence_limit_s() -> float:
 	# Numerical residence cutoff, not a physical loss mechanism or an Earth impact.
@@ -288,6 +340,16 @@ func step() -> bool:
 	latitude_energy=latitude_energy.duplicate()
 	latitude_samples=latitude_samples.duplicate()
 	for result in results:
+		var event_particle: Dictionary = result.particle
+		if event_particle.kind == "Protons" or config.species == "Electrons":
+			if result.get("exposure_event", false):
+				entry_exposure_weight += event_particle.weight
+				entry_exposure_tracers += 1
+			var event: Dictionary = result.get("entry_event", {})
+			if not event.is_empty():
+				entry_shell_weight += event_particle.weight
+				entry_events = entry_events.duplicate()
+				entry_events.append(event)
 		if result.alive:
 			particles.append(result.particle)
 		if result.get("overflow", false):
@@ -332,7 +394,7 @@ func telemetry() -> Dictionary:
 	var arrival := Solar.first_arrival(config, fields.domain().xmin)
 	var measurement_time := maxf(time_s - measurement_epoch_s, 0.0)
 	var normalization: float = measured_area_time if config.get("measurement_kind", "gate") == "planet_exposure" else area * measurement_time
-	return {"time_s": time_s, "measurement_elapsed_s": measurement_time, "solar_arrival_s": arrival, "dt_s": config.dt_s, "active_tracers": particles.size(), "crossing_tracers": measured_tracers, "number_crossed": measured_number, "energy_crossed_j": measured_energy_j, "measurement_kind": config.get("measurement_kind", "gate"), "field_model": config.get("field_model", "vacuum"), "measurement_area_m2": area, "measurement_number_sq": measured_number_sq, "measurement_energy_sq": measured_energy_sq, "particle_flux_m2_s": measured_number / normalization if normalization > 0 else NAN, "energy_flux_w_m2": measured_energy_j / normalization if normalization > 0 else NAN, "deflection_deg": deflection_sum_deg / measured_tracers if measured_tracers > 0 else NAN, "impacts": impacts, "overflow_retired": overflow_retired, "density_m3": w.density, "speed_m_s": w.speed, "temperature_k": w.temperature, "dynamic_pressure_pa": w.dynamic_pressure, "thermal_pressure_pa": w.thermal_pressure, "magnetopause_m": estimate.magnetopause_m, "bow_shock_m": estimate.bow_shock_m, "max_gyro_angle_rad": max_gyro_angle}
+	return {"time_s": time_s, "measurement_elapsed_s": measurement_time, "solar_arrival_s": arrival, "dt_s": config.dt_s, "active_tracers": particles.size(), "crossing_tracers": measured_tracers, "number_crossed": measured_number, "energy_crossed_j": measured_energy_j, "measurement_kind": config.get("measurement_kind", "gate"), "field_model": config.get("field_model", "vacuum"), "measurement_area_m2": area, "measurement_number_sq": measured_number_sq, "measurement_energy_sq": measured_energy_sq, "particle_flux_m2_s": measured_number / normalization if normalization > 0 else NAN, "energy_flux_w_m2": measured_energy_j / normalization if normalization > 0 else NAN, "deflection_deg": deflection_sum_deg / measured_tracers if measured_tracers > 0 else NAN, "impacts": impacts, "overflow_retired": overflow_retired, "density_m3": w.density, "speed_m_s": w.speed, "temperature_k": w.temperature, "dynamic_pressure_pa": w.dynamic_pressure, "thermal_pressure_pa": w.thermal_pressure, "magnetopause_m": estimate.magnetopause_m, "bow_shock_m": estimate.bow_shock_m, "max_gyro_angle_rad": max_gyro_angle, "entry_ratio": entry_shell_weight / entry_exposure_weight if entry_exposure_weight > 0.0 else NAN, "entry_shell_weight": entry_shell_weight, "entry_shell_tracers": entry_events.size(), "entry_exposure_weight": entry_exposure_weight, "entry_exposure_tracers": entry_exposure_tracers}
 
 func snapshot() -> Dictionary:
 	var ps: Array = []
@@ -342,12 +404,12 @@ func snapshot() -> Dictionary:
 		item.v = Array(p.v)
 		item.initial_v = Array(p.initial_v)
 		ps.append(item)
-	return {"compute_backend_actual": accelerator.backend_label, "time_s": time_s, "measurement_epoch_s": measurement_epoch_s, "measured_number_sq": measured_number_sq, "measured_energy_sq": measured_energy_sq, "measured_area_time": measured_area_time, "rng_state": str(rng.state), "emission_remainder": emission_remainder, "next_id": next_id, "number": measured_number, "energy_j": measured_energy_j, "crossings": measured_tracers, "deflection_sum": deflection_sum_deg, "impacts": impacts, "impact_points": impact_points.duplicate(true), "max_gyro": max_gyro_angle, "injected": injected_tracers, "expired_tracers":expired_tracers, "overflow_retired":overflow_retired, "latitude_number": Array(latitude_number), "latitude_energy": Array(latitude_energy), "latitude_samples": Array(latitude_samples), "particles": ps}
+	return {"compute_backend_actual": accelerator.backend_label, "time_s": time_s, "measurement_epoch_s": measurement_epoch_s, "measured_number_sq": measured_number_sq, "measured_energy_sq": measured_energy_sq, "measured_area_time": measured_area_time, "rng_state": str(rng.state), "emission_remainder": emission_remainder, "next_id": next_id, "number": measured_number, "energy_j": measured_energy_j, "crossings": measured_tracers, "deflection_sum": deflection_sum_deg, "impacts": impacts, "impact_points": impact_points.duplicate(true), "max_gyro": max_gyro_angle, "injected": injected_tracers, "expired_tracers":expired_tracers, "overflow_retired":overflow_retired, "latitude_number": Array(latitude_number), "latitude_energy": Array(latitude_energy), "latitude_samples": Array(latitude_samples), "entry_exposure_weight": entry_exposure_weight, "entry_exposure_tracers": entry_exposure_tracers, "entry_shell_weight": entry_shell_weight, "entry_events": entry_events.duplicate(true), "particles": ps}
 
 func checkpoint() -> Dictionary:
 	# Step commits replace arrays; previous Float64 particle arrays can be shared
 	# until both branches succeed, avoiding serialization on every numerical tick.
-	return {"accelerator_backend": accelerator.backend_label, "particles": particles, "impact_points": impact_points, "time_s": time_s, "measurement_epoch_s": measurement_epoch_s, "measured_number_sq": measured_number_sq, "measured_energy_sq": measured_energy_sq, "measured_area_time": measured_area_time, "rng_state": rng.state, "emission_remainder": emission_remainder, "next_id": next_id, "measured_number": measured_number, "measured_energy_j": measured_energy_j, "measured_tracers": measured_tracers, "deflection_sum_deg": deflection_sum_deg, "impacts": impacts, "max_gyro_angle": max_gyro_angle, "injected_tracers": injected_tracers, "expired_tracers":expired_tracers, "overflow_retired": overflow_retired, "latitude_number": latitude_number, "latitude_energy": latitude_energy, "latitude_samples": latitude_samples}
+	return {"accelerator_backend": accelerator.backend_label, "particles": particles, "impact_points": impact_points, "time_s": time_s, "measurement_epoch_s": measurement_epoch_s, "measured_number_sq": measured_number_sq, "measured_energy_sq": measured_energy_sq, "measured_area_time": measured_area_time, "rng_state": rng.state, "emission_remainder": emission_remainder, "next_id": next_id, "measured_number": measured_number, "measured_energy_j": measured_energy_j, "measured_tracers": measured_tracers, "deflection_sum_deg": deflection_sum_deg, "impacts": impacts, "max_gyro_angle": max_gyro_angle, "injected_tracers": injected_tracers, "expired_tracers":expired_tracers, "overflow_retired": overflow_retired, "latitude_number": latitude_number, "latitude_energy": latitude_energy, "latitude_samples": latitude_samples, "entry_exposure_weight": entry_exposure_weight, "entry_exposure_tracers": entry_exposure_tracers, "entry_shell_weight": entry_shell_weight, "entry_events": entry_events}
 
 func restore_checkpoint(state: Dictionary) -> void:
 	for key in state:
@@ -376,6 +438,10 @@ func restore(s: Dictionary) -> void:
 	injected_tracers = int(s.injected)
 	expired_tracers = int(s.get("expired_tracers",0))
 	overflow_retired = int(s.get("overflow_retired",0))
+	entry_exposure_weight = float(s.get("entry_exposure_weight", 0.0))
+	entry_exposure_tracers = int(s.get("entry_exposure_tracers", 0))
+	entry_shell_weight = float(s.get("entry_shell_weight", 0.0))
+	entry_events = s.get("entry_events", []).duplicate(true)
 	reset_latitude()
 	if s.has("latitude_number"):
 		latitude_number=PackedFloat64Array(s.latitude_number)

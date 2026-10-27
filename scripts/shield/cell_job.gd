@@ -77,6 +77,7 @@ static func run_cell(c: Dictionary, timing: Dictionary, flag: RefCounted) -> Dic
 		"particle_steps": particle_steps, "planet_field_enabled": c.planet_field_enabled,
 		"field_model": c.get("field_model", "vacuum"), "measurement_kind": c.get("measurement_kind", "gate"),
 		"off_number_sq": sim.off.measured_number_sq, "on_number_sq": sim.on.measured_number_sq,
+		"off_entry": sim.off.entry_summary(), "on_entry": sim.on.entry_summary(),
 		"off_particle_flux_m2_s": off_row.particle_flux_m2_s, "on_particle_flux_m2_s": on_row.particle_flux_m2_s,
 		"measurement_area_m2": off_row.measurement_area_m2, "area_time_m2_s": sim.off.measured_area_time,
 		"wall_s": float(Time.get_ticks_usec() - started) / 1e6, "backend": sim.on.accelerator.backend_label}

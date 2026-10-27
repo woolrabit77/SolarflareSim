@@ -186,3 +186,27 @@ func crossing_fraction(a: PackedFloat64Array, b: PackedFloat64Array, t: float, h
 		else: hi = mid
 	var fraction := (lo + hi) * 0.5
 	return fraction if a[0] + fraction * (b[0] - a[0]) < 0 else 2.0
+
+## First inward crossing of the actual planet boundary, on either flank.
+func boundary_crossing_fraction(a: PackedFloat64Array, b: PackedFloat64Array, t: float, h: float) -> float:
+	var ra: float = planet_r0[phase(t, 0, planet_r0)]
+	var rb: float = planet_r0[phase(t + h, 0, planet_r0)]
+	if ra <= 0 or rb <= 0 or not is_finite(ra) or not is_finite(rb): return 2.0
+	if contains(a, ra) or not contains(b, rb): return 2.0
+	var lo := 0.0; var hi := 1.0
+	var delta := EM.add(b, EM.mul(a, -1.0))
+	for i in range(32):
+		var mid := (lo + hi) * 0.5
+		var radius: float = planet_r0[phase(t + h * mid, 0, planet_r0)]
+		if contains(EM.add(a, EM.mul(delta, mid)), radius): hi = mid
+		else: lo = mid
+	return (lo + hi) * 0.5
+
+## Normal of the 2D Shue curve in the z=0 meridian plane.
+static func boundary_normal(p: PackedFloat64Array) -> PackedFloat64Array:
+	var r := sqrt(p[0] * p[0] + p[1] * p[1])
+	var cosine := -p[0] / maxf(r, 1e-30)
+	var sine := p[1] / maxf(r, 1e-30)
+	var slope := ALPHA * sine / maxf(1.0 + cosine, 1e-12)
+	var normal := EM.vec(-cosine - slope * sine, sine - slope * cosine)
+	return EM.mul(normal, 1.0 / maxf(EM.length(normal), 1e-30))

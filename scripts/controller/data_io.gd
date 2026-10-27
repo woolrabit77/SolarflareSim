@@ -65,9 +65,7 @@ static func metadata(c: Dictionary, frozen_domain: Dictionary = {}) -> Dictionar
 static func export_run(sim: RefCounted, prefix: String = "run") -> Dictionary:
 	var base := directory().path_join(prefix + "-" + stamp())
 	var rows: Array = sim.history.filter(func(row): return row.time_s <= sim.on.time_s and int(row.get("segment",0))<=sim.live_events.size()).duplicate(true)
-	var current: Dictionary = sim.on.telemetry()
-	current.merge({"off_particle_flux_m2_s": sim.off.telemetry().particle_flux_m2_s, "off_energy_flux_w_m2": sim.off.telemetry().energy_flux_w_m2, "off_crossing_tracers": sim.off.measured_tracers})
-	current.merge(sim.reductions())
+	var current: Dictionary = sim.current_row()
 	current["measurement_start_s"] = sim.on.measurement_epoch_s
 	current["segment"] = sim.live_events.size()
 	if rows.is_empty() or absf(rows.back().time_s - current.time_s) > 1e-10:
@@ -93,8 +91,22 @@ static func export_run(sim: RefCounted, prefix: String = "run") -> Dictionary:
 	info.measurement.window_start_s = sim.on.measurement_epoch_s
 	info["samples"] = rows.size()
 	info["final_state"] = sim.snapshot()
+	info["magnetosphere_entry"] = {"definition": "first inward crossing of the 1.5 Rp circle, divided by first inward crossings of the dayside exposure curve in the same measurement window; weighted counts", "latitude": "asin(position unit vector dot planetary dipole axis)", "day": "x < 0; Sun is at negative x", "scope": "2D spatial meridian, 3 velocity components; no global mass-entry efficiency", "off": sim.off.entry_summary(), "on": sim.on.entry_summary()}
 	var error := write_json(base + ".json", info)
-	return {"error": error} if not error.is_empty() else {"csv": base + ".csv", "json": base + ".json"}
+	if not error.is_empty(): return {"error": error}
+	var entry_file := FileAccess.open(base + "-entry.csv", FileAccess.WRITE)
+	if entry_file == null: return {"error": "Cannot open entry CSV output"}
+	entry_file.store_csv_line(PackedStringArray(["branch", "latitude_deg", "day", "weight", "boundary_theta_deg", "boundary_bn_ratio", "boundary_vz_fraction"]))
+	for branch in [["OFF", sim.off], ["ON", sim.on]]:
+		for event in branch[1].entry_events:
+			var values := PackedStringArray([branch[0]])
+			for key in ["latitude_deg", "day", "weight", "boundary_theta_deg", "boundary_bn_ratio", "boundary_vz_fraction"]:
+				var value: Variant = event.get(key)
+				values.append("" if value == null else str(value))
+			entry_file.store_csv_line(values)
+	entry_file.flush()
+	if entry_file.get_error() != OK: return {"error": "Entry CSV write failed"}
+	return {"csv": base + ".csv", "json": base + ".json", "entry_csv": base + "-entry.csv"}
 
 static func save_config(path: String, c: Dictionary) -> String:
 	return write_json(path, {"schema": "solar-wind-config/1", "config": c})

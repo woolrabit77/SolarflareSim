@@ -156,6 +156,8 @@ func current_row() -> Dictionary:
 	row["off_particle_flux_m2_s"] = baseline.particle_flux_m2_s
 	row["off_energy_flux_w_m2"] = baseline.energy_flux_w_m2
 	row["off_crossing_tracers"] = baseline.crossing_tracers
+	for key in ["entry_ratio", "entry_shell_weight", "entry_shell_tracers", "entry_exposure_weight", "entry_exposure_tracers"]:
+		row["off_" + key] = baseline[key]
 	row.merge(reductions())
 	row["measurement_start_s"] = on.measurement_epoch_s
 	row["segment"] = live_events.size()
