@@ -31,11 +31,15 @@ def main() -> None:
     tests = read("shield-fidelity-regression-20261026/results.json")
     release = read("shield-fidelity-release.json")
     plan = read("shield-reference/plan.json")
-    stopped = saved["complete"] or saved["cancelled"]
-    state = "전체 격자 종료" if saved["complete"] else "실행 종료 · 부분 결과" if stopped else "계산 진행 중 · 중간 결과"
+    interrupted = analysis.get("run_status", {}).get("status") == "interrupted"
+    stopped = saved["complete"] or saved["cancelled"] or interrupted
+    state = "중단 확인 · 부분 결과로 종료 정리" if interrupted else "전체 격자 종료" if saved["complete"] else "실행 종료 · 부분 결과" if stopped else "계산 진행 중 · 중간 결과"
     reliable = sum(bool(row.get("numerically_reliable")) and not row.get("error") for row in rows)
     bad = sum(not row.get("numerically_reliable", True) or bool(row.get("error")) for row in rows)
     comparison = [row for row in rows if row.get("comparison")]
+    grid_rows = [row for row in rows if not row.get("comparison")]
+    grid_groups = sorted({(row["geometry"], row["distance_m"], row["level"]) for row in grid_rows})
+    grid_scope = "; ".join(f"{geometry}·{distance/saved['spec']['base']['radius_m']:.2f} Rp·{level}" for geometry, distance, level in grid_groups) or "없음"
     passed_files = sum(bool(test["passed"]) and not test.get("expected_skip", False) for test in tests)
     skipped_files = sum(bool(test.get("expected_skip", False)) for test in tests)
     failed_files = sum(not test["passed"] for test in tests)
@@ -83,14 +87,16 @@ def main() -> None:
         "", "10²⁰ A·m² 가둔 모델의 수치 유효 평균은82.52325%, Student t 95% 구간80.46–84.59%다. 다른 다섯 조건의25개 seed는 퇴역 비율이5%를 넘어 정량 평균·최소 모멘트에서 제외됐다. 이 표의 참고100%를 차폐 성능의 확정값으로 쓰지 않는다. 여섯 조건 모두 유체 영역이며 시험 입자 해석 신뢰도는 낮음이다.", "",
         f"지시서의 이론 필요 모멘트1.45×10²¹은 반폭1 Rp에서 {value(theory['legacy']['required_moment'])} A·m²로 재현된다. 요청된 반폭2 Rp에서는 {value(theory['requested']['required_moment'])} A·m²다. 보호 폭의 차이이며 모델 개선 효과가 아니다. 작은 모멘트의 가둔η가 여전히 약83%여서 과대평가 해소는 확인되지 않았다.", "",
         "## 5. 기준 실행 범위와 시간", "",
-        f"실제 누적 벽시계 {saved['elapsed_s']/3600:.6f}시간 ({saved['elapsed_s']:.3f}초). 완료 {len(rows)}/{int(saved['total'])}칸, 미완료 {int(analysis['unfinished_cells'])}칸이다. 완료 칸 중 수치 퇴역 기준 통과 {reliable}칸, 제외 {bad}칸. 원래 전체 격자의 종료 여부와 6시간 한도의 부분 실행 종료 여부를 구분한다.", "",
+        f"{'마지막 저장본의 검증된 누적 벽시계' if interrupted else '실제 누적 벽시계'} {saved['elapsed_s']/3600:.6f}시간 ({saved['elapsed_s']:.3f}초). 완료 {len(rows)}/{int(saved['total'])}칸, 미완료 {int(analysis['unfinished_cells'])}칸이다. 완료 칸 중 수치 퇴역 기준 통과 {reliable}칸, 제외 {bad}칸. 원래 전체 격자의 종료 여부와 한도 내 부분 실행을 구분한다.", "",
+        *(["실행 세션 소실과 Godot 프로세스0개를 확인했다. 마지막 저장 후 실제 종료 시각·원인은 미확인이며, 6시간 정상 종료를 확인한 것으로 쓰지 않는다. 원래 절대 기한이 지난 뒤여서 추가 입자 계산은 하지 않았다. 원본 체크포인트를 고치지 않고 별도 run-status.json에 SHA256과 중단 관측을 보존했다.", ""] if interrupted else []),
+        f"완료 입자 칸은 필수 비교{len(comparison)}칸과 격자{len(grid_rows)}칸이다. 수집된 격자 조건은 {grid_scope}이다. 그 밖의 미실행·미완료 입자η와 최소 모멘트는 미확인이다. 해석 이론점만으로 이를 채우지 않는다.", "",
         "| 허용 축소 단계 | 예상 칸 수 | 예상 시간 |", "|---|---:|---:|",
     ]
     labels = ["전체 8모멘트", "L1 극심함 제외", "L1 강함 추가 제외", "다중극자 L1 추가 제외", "모멘트 8→6점"]
     for stage in plan["estimates"]:
         lines.append(f"| {labels[int(stage['stage'])]} | {int(stage['estimate']['cells'])} | {stage['estimate']['wall_s']/3600:.3f}시간 |")
     lines += [
-        "", "모든 허용 축소 뒤에도 예상45.337시간이라 정량 표본을 약화하거나 추가 조건을 버리지 않고 실제6시간 한도로 부분 결과를 보존했다. 별도 세 모멘트 비교30칸을 더해 선택1710+비교30=1740칸이다. 초기 상한이 있던7개 칸은 별도 보존하고 현재 집계에 섞지 않았다. 최초 실행·계획 수정·재시작 간격까지 한도에 포함했다.", "",
+        "", "모든 허용 축소 뒤에도 예상45.337시간이라 정량 표본을 약화하거나 추가 조건을 버리지 않고 6시간 실행 한도를 설정해 부분 결과를 보존했다. 별도 세 모멘트 비교30칸을 더해 선택1710+비교30=1740칸이다. 초기 상한이 있던7개 칸은 별도 보존하고 현재 집계에 섞지 않았다. 최초 실행·계획 수정·재시작 간격까지 한도에 포함하도록 구현했다.", "",
         "seed5·OFF 기대 통과400·tracers300, dt0.5→0.25→0.125 s의 최대2회 재실행이다. 수치 신뢰 부족 및 불완전 seed 점을 최소값에서 제외했다. 최소 모멘트는 CI하한 기준·평균 로그 보간·평면 그림자 이론을 별도로 기록했다. 선택된114개 및 원래 축 전체192개 해석점은 입자 계산을 대신하지 않는다. 토로이드는 모든 조건에서 외부장 없음이다.", "",
         "[최소 모멘트·조건별 적용 영역·제외 칸 표](SHIELD_REFERENCE_RUN.md), 원자료 `validation/shield-reference/`.", "",
         "## 6. 파일별 검사와 전달", "",

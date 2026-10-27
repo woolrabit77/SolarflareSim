@@ -1,32 +1,33 @@
-# Fidelity ongoing work
+# Fidelity delivery ready
 
 Workspace: C:\Users\woolr\Desktop\자연재해 시뮬개발
 
-User explicitly requested persistent work and execution of docs/agents/CODEX_SHIELD_FIDELITY_PROMPT.md. The goal is active. Implementation, literature checks, regression, native build and executable startup are done. The bounded reference calculation is still running. Do not mark the goal complete until final reference artifacts and the requested seven-part Korean report are done.
+User explicitly requested persistent work and execution of docs/agents/CODEX_SHIELD_FIDELITY_PROMPT.md. Implementation, literature checks, regression, native build, executable startup, final saved evidence and the Korean seven-part report are ready. The reference process is gone; the interrupted partial run is finalized without changing its original checkpoint. The inner-gate criterion remains failed. Normal six-hour termination, actual stop time and stop cause are unverified. Do not restart this expired run.
 
-## Background run
+## Archived reference run
 
-- Unified exec session: 65121 (PowerShell .scratch/shield-fidelity/run_reference.ps1). Read compact checkpoint and wrapper logs before polling the session.
-- A thread heartbeat named 자기 방패 기준 실행 마무리 is active every 10 minutes; automation id is `automation`. Disable it through automation_update when final reporting is complete.
+- Unified exec session65121 returned Unknown process id; monitor cell198 was missing after a polling timeout. Get-Process confirmed0 Godot processes on2026-10-26 23:48UTC. Original runner logs have no DONE/EXIT record. Exact stop time/cause are unverified.
+- Last preserved checkpoint:95 unique cells, elapsed14994.664998531342s (4.165185h), last write2026-10-26 14:45:38UTC. Numerically reliable45, excluded50, unfinished1645. Mandatory comparison30 plus Dipole12RpQuiet grid65. Raw complete=false/cancelled=false preserved exactly; run-status.json separately binds the interruption observation to CP SHA2560779bb78426f67d44f985524a43104190d67cf9582997844c84cdc2b1ea5edd7.
+- Heartbeat 자기 방패 기준 실행 마무리, idautomation, was updated through automation_update to PAUSED after final artifacts were ready. No further scheduled work is needed.
 - First actual start approximately 2026-10-26 10:35:42.844 UTC.
-- Absolute six-hour cutoff: 2026-10-26 16:35:42.844 UTC = 2026-10-27 01:35:42.844 KST. The runner itself enforces it, including planning/restart gaps.
+- Original absolute six-hour cutoff:2026-10-26 16:35:42.844UTC =2026-10-27 01:35:42.844KST. The code enforces it including planning/restart gaps, but this interrupted process has no observed normal cutoff. The deadline was already past when resumed, so no new particle cells were launched.
 - plan.json/checkpoint.json under docs/validation/shield-reference; checkpoint replacement preserves .bak. Completed rows only; running cells discarded safely at cancellation.
 - Initial capped-window 7 completed cells are archived in initial-capped-window, never mixed with current results. Removing the old maximum measurement-time cap ensured requested expected OFF400 is retained even in large boxes. The old vacuum baseline measurement window stays exactly 3100.0884s (new focused assertion passed).
-- Final estimate: full 2880 cells 110.325h; allowed four reductions ->1710 grid cells 45.337h. Plus 30 mandatory three-moment comparison cells =1740 total. Run is a six-hour partial reference because all permitted cuts remain too expensive. Do not reduce statistics or invent extra cuts.
+- Final estimate: full2880cells110.325h; allowed four reductions ->1710gridcells45.337h. Plus30mandatory comparisoncells =1740total. All permitted cuts remain too expensive. Preserve interrupted partial scope; do not reduce statistics or invent extra cuts.
 - Quantitative protocol: seeds5, OFF target400, tracers300, sat radius200km, gate halfheight2Rp, NativeCPU. Models vacuum/confined gate planetOFF; confined exposure planetON. Grid moments6 log18..25, distances12/30/100Rp/L1, levelsQuiet/Severe/Extreme, geomDipole/Multipole. Exclude L1Extreme, L1Severe, MultipoleL1.
 - First 30 cells are Dipole12RpQuiet moments1e20/3e21/3e22, models vacuum/confined,5seeds. Exclude numerically unreliable cells from minima; display raw η only as explicitly labelled reference when needed.
 - Mandatory comparison is complete: all30cells, confined1e20 five numerically reliable seeds meanη82.5232487509% (Student t95%80.46–84.59), vacuum1e20 reference-only mean77.0877494390%; remaining four model/moment groups reference-only100%. All25excluded seeds still fail retirement after retries. Do not tune model to expectations or describe numerical-quality acceptance as physical validation.
 - The prompt's1.45e21 analytical reference reproduces at protectedhalfwidth1Rp (1.44810941525e21). Actual requestedhalfwidth2Rp gives3.27372700916e21, stored independently in analysis.comparison_theory. This is a measurementwidth difference, not model improvement. Updated postprocessor and Korean renderer explain it; core fingerprints are unchanged.
 
-## Finish steps after background ends
+## Delivered evidence
 
-1. Confirm wrapper log REFERENCE EXIT and final checkpoint cancelled/complete, elapsed and results. No need to rerun the calculation.
-2. Wrapper automatically runs scripts/shield/reference_report.gd then .scratch/shield-fidelity/render_reference.py. If needed rerun postprocessing only, using check.ps1 -Script scripts/shield/reference_report.gd then bundled Python render_reference.py. Postprocessor refuses changed core-code fingerprints. After the wrapper completes, also run bundled Python .scratch/shield-fidelity/render_completion.py to regenerate docs/SHIELD_FIDELITY_RESULT.md with the final snapshot (the wrapper does not call this new renderer). Both renderers and the seven-part report were independently reviewed by Standards/Spec; no new findings. The current RESULT is an explicitly labelled 50-cell interim rendering, not the final report; do not deliver it as completed before regeneration.
-3. Review docs/SHIELD_REFERENCE_RUN.md for final counts, model comparison, CI/mean/theory minima, excluded cells and actual time. Raw JSON/CSV are under docs/validation/shield-reference. Keep missing conditions explicitly unverified.
-4. Refresh docs in build/docs and README/GLOSSARY if changed. Executable already built at build/SolarWindLab.exe; lab and --classic headless startup exit0. Rebuild only if executable code changes, not for updated docs/data.
-5. Mark local issue5/6 complete with actual partial scope and known failure, commit final reference evidence/doc updates. Do not commit unrelated new user changes.
-6. Report in Korean seven numbered categories required by prompt: A4 values/Bn, exposureflux, B1/B2, paired three moments vs1.45e21theory, reference scope/time, per-file tests, limits/unverified. Link durable reports and executable using absolute paths.
-7. Mark active goal complete only then. Disable/delete the follow-up heartbeat once done so it does not keep running. User authorized persistent work; no further permission needed.
+1. docs/validation/shield-reference contains the unmodified CP/.bak,95-row CSV/JSON, minimum50/90, theory114/192, run-status.json and original execution logs. Core14fingerprints match.
+2. reference_report.gd, render_reference.py and render_completion.py completed successfully from the final95-cell snapshot. Independent Standards/Spec reviewers found0additional issues in interruption preservation/reporting. There is no normal6htermination claim.
+3. docs/SHIELD_FIDELITY_RESULT.md is the requested seven-part final report; SHIELD_REFERENCE_RUN.md is the full minimum/reference table; SHIELD_FIDELITY_AUDIT.md maps every requirement to evidence; shield-fidelity-final-audit.json confirms data/log/hash consistency. It preserves the failed physical test and incomplete conditions.
+4. build/docs and build README/GLOSSARY were refreshed. The existing EXE and DLL hashes match release evidence. Package inventory now covers270files and records the interrupted reference/42pass·2skip·1fail scope. No extra scientific tests or EXE rebuild were needed for documentation updates.
+5. Local issues1–6 are closed; issue5 explicitly says interrupted partial delivery. The final evidence is ready for the final scoped commit. Do not stage unrelated user work.
+6. Final user response must retain the seven requested Korean categories and link the report/EXE. Memory citation requirement below still applies.
+7. After the final scoped commit and clean worktree check, complete the active goal through update_goal. All required files and the requested honest failure/unverified reporting are ready. Do not describe the remaining1645particle cells as computed.
 
 ## Verified results; do not rerun successful validation
 

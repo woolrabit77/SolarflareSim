@@ -13,6 +13,7 @@ saved = read('checkpoint.json') or read('checkpoint.json.bak')
 analysis = read('analysis.json')
 saved = analysis.get('source_checkpoint', saved)
 spec = plan['spec']; radius = spec['base']['radius_m']
+interrupted = analysis.get('run_status', {}).get('status') == 'interrupted'
 def fmt(value):
     return '미확인' if value is None else f'{value:.4g}'
 def duration(value): return f'{value/3600:.3f}시간 ({value:.1f}초)'
@@ -20,8 +21,9 @@ def group_key(row):
     return tuple(row.get(k) for k in ['geometry', 'distance_m', 'level', 'measurement_kind', 'field_model', 'target_pct'])
 lines = ['# 자기 방패 기준 실행', '',
          '이 표는 지정 장 시험 입자의 조건별 결과다. 자연 현상의 차폐 성능이나 실현성 판정으로 쓰지 않는다.', '',
-         f"상태: {'전체 칸 종료' if saved.get('complete') else ('6시간 상한 또는 중단에 따른 부분 결과' if saved.get('cancelled') else '계산 진행 중')}.",
-         f"실제 누적 벽시계 {duration(saved.get('elapsed_s', 0))}, 완료 {len(saved.get('results', []))}/{int(saved.get('total', 1740))}칸, 미완료 {int(saved.get('total', 1740))-len(saved.get('results', []))}칸. 기록 갱신 {dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')}.", '',
+         f"상태: {'중단 확인 · 부분 결과로 종료 정리' if interrupted else '전체 칸 종료' if saved.get('complete') else '6시간 상한 또는 중단에 따른 부분 결과' if saved.get('cancelled') else '계산 진행 중'}.",
+         f"{'마지막 저장본의 검증된 누적 벽시계' if interrupted else '실제 누적 벽시계'} {duration(saved.get('elapsed_s', 0))}, 완료 {len(saved.get('results', []))}/{int(saved.get('total', 1740))}칸, 미완료 {int(saved.get('total', 1740))-len(saved.get('results', []))}칸. 기록 갱신 {dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')}.", '',
+         *(['실행 세션이 없어지고 Godot 프로세스 0개임을 확인했다. 마지막 저장 시각 이후의 실제 종료 시각과 원인은 미확인이다. 원래 6시간 기한은 이미 지났으므로 입자 계산을 재시작하지 않았다. 원본 체크포인트의 complete=false·cancelled=false는 그대로 보존하며, 별도 run-status.json을 체크포인트 SHA256에 묶어 중단 관측을 기록했다. 6시간 정상 종료를 확인했다고 보고하지 않는다.', ''] if interrupted else []),
          '## 범위와 실행 예산', '',
          '거리 12·30·100 Rp·L1(1.5×10⁹ m), 조용함·강함·극심함, 쌍극자·다중극자, 진공/가둔 위성 단독 측정면과 지구 장 ON·가둔 노출면을 계획했다. 토로이드는 외부장 없음으로 계산하지 않는다.', '',
          '| 축소 단계 | 칸 수 | 예상 벽시계 |', '|---|---:|---:|']
@@ -84,7 +86,7 @@ if not bad: lines.append('| 현재 완료 칸에 해당 없음 | | | | | | | |')
 lines += ['', '## 한계와 재시작', '',
           '위치는 2D, 속도는 3성분이다. 평면 영상 전류를 곡면에 적용하여 법선 장이 크게 남는다. 운동론 전기장·자가 일관 전류·재결합·충격파·자기초 감속이 없다. 유체 영역은 가둔 우선, 비자화 산란은 진공을 한쪽 경계로, 전이는 두 값의 범위로만 해석한다. [OMNI·달·에너지·내부 게이트 검증](SHIELD_FIDELITY_VALIDATION.md)의 미달 결과를 함께 읽는다.', '',
           '원자료는 `validation/shield-reference/`의 칸별 CSV·집계 CSV·최소 모멘트 CSV·JSON과 `checkpoint.json`이다. 체크포인트는 임시 파일 저장 뒤 이전 정상본 `.bak`을 보존하고 교체한다. 같은 코드 SHA256과 유효 설정·측정 창 fingerprint가 맞는 완료 칸만 복구한다. 코드가 바뀌면 이전 부분 결과를 별도 폴더에 보존한 뒤 새 실행을 시작해야 한다. 재시작에도 이전 누적 실행 시간을 6시간 상한에서 차감한다.', '',
-          '실행: `.scratch/shield-fidelity/run_reference.ps1`. 진행 중 중단되면 마지막 정상 체크포인트에서 복구한다. 원자료의 raw CI는 자르지 않으며 화면에만 0–100%를 적용한다. [전체 테스트 기록](SHIELD_FIDELITY_TESTS.md).']
+          '실행: `.scratch/shield-fidelity/run_reference.ps1`. 중단된 경우 원래 절대 기한이 남아 있을 때만 마지막 정상 체크포인트에서 복구한다. 기한이 지난 실행은 결과를 보존하고 종료 상태만 정리한다. 원자료의 raw CI는 자르지 않으며 화면에만 0–100%를 적용한다. [전체 테스트 기록](SHIELD_FIDELITY_TESTS.md).']
 (root / 'docs/SHIELD_REFERENCE_RUN.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
 for key, name in [('theory_grid', 'theory-selected.csv'), ('theory_full_grid', 'theory-original.csv')]:
     flat = [{'geometry': r['geometry'], 'distance_m': r['distance_m'], 'level': r['level'], 'moment_am2': r['moment'], 'theory_gate_required_moment_am2': r['theory_gate_required_moment'], 'bubble_m': r['bubble_m'], 'regime': r['regime']['id'], 'particle_reliability': r['regime']['particle'], 'theory_reliability': r['regime']['theory'], 'ion_inertial_m': r['regime']['ion_inertial_m'], 'boundary_gyroradius_m': r['regime']['boundary_gyroradius_m'], 'total_pressure_pa': r['wind']['total_pressure_pa']} for r in analysis.get(key, [])]

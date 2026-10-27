@@ -9,6 +9,11 @@ func run() -> void:
 	var saved := Reference.read_checkpoint()
 	if saved.is_empty() or saved.has("error"): printerr("No readable reference checkpoint"); quit(1); return
 	if saved.get("code_fingerprints", {}) != Reference.code_fingerprints(): printerr("Reference analysis requires the recorded code revision; preserve checkpoint before analysing modified physics."); quit(1); return
+	var run_status: Dictionary = {}
+	if FileAccess.file_exists(Reference.OUTPUT + "run-status.json"):
+		run_status = IO.read_json(Reference.OUTPUT + "run-status.json")
+		if run_status.has("error") or run_status.get("checkpoint_sha256", "") != FileAccess.get_sha256(Reference.OUTPUT + "checkpoint.json"):
+			printerr("Final status does not match the preserved checkpoint"); quit(1); return
 	var rows: Array = saved.results
 	for row in rows: Reference.restore_numbers(row)
 	var aggregate := Experiment.aggregate(rows)
@@ -47,8 +52,8 @@ func run() -> void:
 		"legacy_halfwidth_r": 1.0,
 		"legacy": Scaling.summary(comparison_c, comparison_c.radius_m),
 	}
-	var snapshot := {"spec": saved.spec, "results": rows, "elapsed_s": saved.elapsed_s, "complete": saved.complete, "cancelled": saved.cancelled, "total": saved.total}
-	var error := IO.write_json(Reference.OUTPUT + "analysis.json", {"elapsed_s": saved.elapsed_s, "complete": saved.complete, "cancelled": saved.cancelled, "cells": rows.size(), "total": saved.total, "unfinished_cells": maxi(int(saved.total) - rows.size(), 0), "summary": aggregate, "minimum": minimum, "theory_grid": theory, "theory_full_grid": full_theory, "theory_full_moments": full_spec.moments, "comparison_theory": comparison_theory, "source_checkpoint": snapshot})
+	var snapshot := {"spec": saved.spec, "results": rows, "elapsed_s": saved.elapsed_s, "complete": saved.complete, "cancelled": saved.cancelled, "total": saved.total, "run_status": run_status}
+	var error := IO.write_json(Reference.OUTPUT + "analysis.json", {"elapsed_s": saved.elapsed_s, "complete": saved.complete, "cancelled": saved.cancelled, "cells": rows.size(), "total": saved.total, "unfinished_cells": maxi(int(saved.total) - rows.size(), 0), "summary": aggregate, "minimum": minimum, "theory_grid": theory, "theory_full_grid": full_theory, "theory_full_moments": full_spec.moments, "comparison_theory": comparison_theory, "run_status": run_status, "source_checkpoint": snapshot})
 	if not error.is_empty(): printerr(error); quit(1); return
 	print("REFERENCE ANALYSIS: ", rows.size(), " cells, ", aggregate.size(), " groups, ", theory.size(), " selected / ", full_theory.size(), " original analytical points")
 	quit()

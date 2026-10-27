@@ -1,0 +1,23 @@
+{
+  "status": "interrupted",
+  "finalized_utc": "2026-10-26T23:50:02.486119+00:00",
+  "observed_godot_process_count": 0,
+  "unified_exec_session_id": 65121,
+  "unified_exec_observation": "write_stdin returned Unknown process id 65121",
+  "monitor_observation": "exec cell 198 not found after an observation timeout",
+  "checkpoint_sha256": "0779bb78426f67d44f985524a43104190d67cf9582997844c84cdc2b1ea5edd7",
+  "checkpoint_last_write_utc": "2026-10-26T14:45:38.574610+00:00",
+  "checkpoint_elapsed_s": 14994.664998531342,
+  "completed_cells": 95,
+  "total_cells": 1740,
+  "unfinished_cells": 1645,
+  "first_started_utc": "2026-10-26T10:35:42.844002+00:00",
+  "deadline_utc": "2026-10-26T16:35:42.844002+00:00",
+  "original_budget_expired": true,
+  "runner_done_observed": false,
+  "actual_stop_time_utc": null,
+  "stop_cause": "unverified",
+  "duration_scope": "elapsed_s is the last durable checkpoint value; actual final runtime and stop time are unverified",
+  "checkpoint_preserved": true,
+  "decision": "Preserve completed cells and finalize reports; do not restart after the original absolute six-hour deadline."
+}
