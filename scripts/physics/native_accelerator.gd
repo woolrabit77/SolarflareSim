@@ -24,11 +24,15 @@ const SATELLITE_ABSORBING: int = 301
 const CONSTANT_COUNT: int = 302
 ## Particle slots 24..38 carry diagnostic state and events, shared with kernel_model.h.
 const PARTICLE_STRIDE: int = 39
+const BATCH_HEADER: int = 16
+const BATCH_PARTICLE_STRIDE: int = PARTICLE_STRIDE + 2
+const BATCH_EVENT_STRIDE: int = BATCH_PARTICLE_STRIDE + 1
 ## CPU and CUDA execute the same Float64 subcycled Boris kernel.
 var kernel: RefCounted
 var constants:=PackedFloat64Array()
 var sources:=PackedFloat64Array()
 var backend_label: String="GDScript Float64"
+var multi_kernel_us: int = 0
 
 func _init() -> void:
 	if ClassDB.class_exists("SolarWindKernel"): kernel=ClassDB.instantiate("SolarWindKernel")
@@ -60,6 +64,78 @@ func configure(c: Dictionary,shield: bool) -> void:
 
 func enabled(c: Dictionary) -> bool:
 	return kernel!=null and c.get("compute_backend","GDScript")!="GDScript"
+
+static func pack_batch_particle(target: PackedFloat64Array, offset: int, p: Dictionary, default_birth: float) -> void:
+	var position: PackedFloat64Array = p.p; var velocity: PackedFloat64Array = p.v; var initial: PackedFloat64Array = p.initial_v
+	for i in range(3): target[offset + i] = position[i]; target[offset + 3 + i] = velocity[i]; target[offset + 6 + i] = initial[i]
+	target[offset + 9] = p.mass; target[offset + 10] = p.charge; target[offset + 11] = p.weight
+	target[offset + 12] = float(p.kind == "Electrons"); target[offset + 13] = float(p.measured); target[offset + 14] = p.id
+	target[offset + 24] = float(p.get("entry_shell_seen", false)); target[offset + 25] = float(p.get("entry_boundary_seen", false))
+	target[offset + 26] = p.get("entry_boundary_theta_deg", 0.0); target[offset + 27] = p.get("entry_boundary_bn_ratio", 0.0); target[offset + 28] = p.get("entry_boundary_vz_fraction", 0.0)
+	target[offset + 32] = float(p.get("entry_exposure_seen", false))
+	target[offset + PARTICLE_STRIDE] = p.get("born_time_s", default_birth)
+	target[offset + PARTICLE_STRIDE + 1] = p.get("source_y_m", NAN)
+
+static func unpack_batch_particle(source: PackedFloat64Array, offset: int) -> Dictionary:
+	var p := {"id": int(source[offset + 14]), "born_time_s": source[offset + PARTICLE_STRIDE],
+		"p": PackedFloat64Array([source[offset], source[offset + 1], source[offset + 2]]),
+		"v": PackedFloat64Array([source[offset + 3], source[offset + 4], source[offset + 5]]),
+		"initial_v": PackedFloat64Array([source[offset + 6], source[offset + 7], source[offset + 8]]),
+		"mass": source[offset + 9], "charge": source[offset + 10], "weight": source[offset + 11],
+		"kind": "Electrons" if source[offset + 12] != 0.0 else "Protons", "measured": bool(source[offset + 13])}
+	if is_finite(source[offset + PARTICLE_STRIDE + 1]): p["source_y_m"] = source[offset + PARTICLE_STRIDE + 1]
+	if bool(source[offset + 24]): p["entry_shell_seen"] = true
+	if bool(source[offset + 25]):
+		p["entry_boundary_seen"] = true; p["entry_boundary_theta_deg"] = source[offset + 26]
+		p["entry_boundary_bn_ratio"] = source[offset + 27]; p["entry_boundary_vz_fraction"] = source[offset + 28]
+	if bool(source[offset + 32]): p["entry_exposure_seen"] = true
+	return p
+
+func advance_many(c: Dictionary, domain: Dictionary, particles: Variant, injections: Array, attempts: Array, time: float) -> Dictionary:
+	if kernel == null or not kernel.has_method("advance_many"): return {"fallback": true}
+	var initial_count: int = int(particles.size() / BATCH_PARTICLE_STRIDE) if particles is PackedFloat64Array else particles.size()
+	if particles is PackedFloat64Array and particles.size() % BATCH_PARTICLE_STRIDE != 0: return {"error": "Invalid packed particle state."}
+	var steps := attempts.size(); var capacity := initial_count + injections.size()
+	if steps < 1 or steps > 64 or capacity > 20000: return {"fallback": true}
+	var event_capacity := maxi(128, 3 * capacity)
+	var state_start := BATCH_HEADER + steps
+	var inject_start := state_start + capacity * BATCH_PARTICLE_STRIDE
+	var event_start := inject_start + injections.size() * BATCH_EVENT_STRIDE
+	var buffer := PackedFloat64Array(); buffer.resize(state_start)
+	if particles is PackedFloat64Array: buffer.append_array(particles)
+	else:
+		buffer.resize(state_start + initial_count * BATCH_PARTICLE_STRIDE)
+		for i in range(initial_count): pack_batch_particle(buffer, state_start + i * BATCH_PARTICLE_STRIDE, particles[i], time)
+	buffer.resize(event_start + event_capacity * BATCH_EVENT_STRIDE)
+	buffer[0] = steps; buffer[1] = initial_count; buffer[2] = injections.size(); buffer[3] = capacity; buffer[4] = event_capacity
+	for i in range(steps): buffer[BATCH_HEADER + i] = attempts[i]
+	for i in range(injections.size()):
+		var at := inject_start + i * BATCH_EVENT_STRIDE
+		buffer[at] = injections[i].step
+		pack_batch_particle(buffer, at + 1, injections[i].particle, time)
+	constants[38] = domain.xmin; constants[39] = domain.xmax; constants[40] = domain.height; constants[41] = time
+	var kernel_start := Time.get_ticks_usec()
+	var output: Variant = kernel.call("advance_many", constants, sources, buffer)
+	if c.get("profile_multi", false): multi_kernel_us += Time.get_ticks_usec() - kernel_start
+	backend_label = kernel.call("backend")
+	if not output is PackedFloat64Array or output.size() != buffer.size(): return {"error": "Native multi-step kernel rejected the batch."}
+	var error := int(output[5])
+	if error == 101 or error == 103: return {"fallback": true}
+	if error != 0:
+		var messages := {2: "Numerical step underflow", 3: "Nonrelativistic validity limit/non-finite state", 102: "Population budget exceeded"}
+		return {"error": messages.get(error, "Native multi-step error " + str(error))}
+	var survivors: PackedFloat64Array = output.slice(state_start, state_start + int(output[7]) * BATCH_PARTICLE_STRIDE)
+	var events: Array = []
+	for i in range(int(output[6])):
+		var at := event_start + i * BATCH_EVENT_STRIDE
+		var offset := at + 1
+		var p := unpack_batch_particle(output, offset)
+		var entry := {}
+		if bool(output[offset + 29]):
+			entry = {"latitude_deg": output[offset + 30], "day": bool(output[offset + 31]), "weight": p.weight, "boundary_theta_deg": p.get("entry_boundary_theta_deg"), "boundary_bn_ratio": p.get("entry_boundary_bn_ratio"), "boundary_vz_fraction": p.get("entry_boundary_vz_fraction")}
+		var overflow := int(output[offset + 15]) == 1
+		events.append({"time_s": output[at], "particle": p, "overflow": overflow, "alive": bool(output[offset + 16]) and not overflow, "hit": bool(output[offset + 17]), "satellite_hit": bool(output[offset + 38]), "elapsed": output[offset + 23], "number": output[offset + 18], "energy": output[offset + 19], "count": int(output[offset + 20]), "deflection": output[offset + 21], "gyro": output[offset + 22], "entry_event": entry, "exposure_event": bool(output[offset + 33]), "probe_number": output[offset + 35], "probe_momentum": output[offset + 36], "probe_count": int(output[offset + 37])})
+	return {"packed_particles": survivors, "events": events, "expired": int(output[8]), "injected": int(output[9]), "particle_steps": int(output[10]), "max_gyro": output[11], "time_s": output[12]}
 
 func advance(c: Dictionary,domain: Dictionary,particles: Array,time: float) -> Array:
 	constants[38]=domain.xmin

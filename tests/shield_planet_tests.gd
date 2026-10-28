@@ -3,6 +3,8 @@ const Config = preload("res://scripts/model/config.gd")
 const Fields = preload("res://scripts/physics/fields.gd")
 const Experiment = preload("res://scripts/shield/experiment.gd")
 const Job = preload("res://scripts/shield/cell_job.gd")
+const Simulation = preload("res://scripts/controller/simulation.gd")
+const IO = preload("res://scripts/controller/data_io.gd")
 var passed := 0
 var failed := 0
 func _initialize() -> void: run.call_deferred()
@@ -29,6 +31,10 @@ func run() -> void:
 	check(not real.has("error") and real.off_crossings > 0 and real.off_surface_samples > 0, "real paired cell measures both disk and surface impacts")
 	check(absf(real.eta_disk_particle_pct) < 1e-9 and absf(real.eta_surface_energy_pct) < 1e-9, "zero satellite moment gives identical paired disk and surface metrics")
 	check(real.off_surface_latitudes.size() == 18 and real.on_surface_latitudes.size() == 18, "surface latitude energy distributions are retained in each cell")
+	var recording := Simulation.new(c)
+	recording.start_recording(); recording.step(); recording.recording = false
+	var recording_path := ProjectSettings.globalize_path("res://.scratch/shield-experiments/disk-recording.json")
+	check(IO.save_recording(recording_path, recording).is_empty() and not IO.load_recording(recording_path).has("error"), "disk measurement recordings can be saved and reopened")
 	var first := {"geometry": "Dipole", "distance_m": 1.0, "level": "Quiet", "moment": 1.0, "eta_disk_particle_pct": 20.0, "eta_surface_energy_pct": 80.0, "off_crossings": 100, "on_crossings": 80, "off_surface_samples": 100, "on_surface_samples": 20}
 	var second := first.duplicate(); second.moment = 10.0; second.eta_disk_particle_pct = 80.0; second.eta_surface_energy_pct = 20.0; second.on_crossings = 20; second.on_surface_samples = 80
 	var disk_min: float = Experiment.minimum_moments(Experiment.aggregate([first, second], "eta_disk_particle_pct"), 50.0)[0].min_moment_ci

@@ -7,6 +7,7 @@
 #include "gdextension_interface.h"
 #include "kernel_model.h"
 #include "kernel_source.h"
+#include "batch_kernel.h"
 
 /* CUDA Driver/NVRTC are loaded dynamically: rendering stays in Compatibility.
  * A single protected context is shared by isolated numerical workers. */
@@ -107,11 +108,24 @@ static void call_advance(void* ud,void* instance,const void*const*args,int64_t c
  variant_destroy(ret);from_type(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(ret,&pa);destructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&pa);
 cleanup:destructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&ca);destructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&sa);
 }
+static void call_advance_many(void*ud,void*instance,const void*const*args,int64_t count,void*ret,GDExtensionCallError*error){
+ error->error=GDEXTENSION_CALL_OK;
+ if(count!=3||variant_type(args[0])!=GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY||variant_type(args[1])!=GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY||variant_type(args[2])!=GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY||packed_size(args[0])!=SHIELD_CONSTANTS||packed_size(args[2])<BATCH_HEADER){variant_nil(ret);error->error=GDEXTENSION_CALL_ERROR_INVALID_ARGUMENT;return;}
+ Storage ca,sa,ba;to_type(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&ca,args[0]);to_type(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&sa,args[1]);to_type(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&ba,args[2]);
+ const double*c=index_const(&ca,0),*header=index_const(&ba,0);int steps=(int)header[0],n=(int)header[1],inject_n=(int)header[2],capacity=(int)header[3],event_capacity=(int)header[4],source_n=(int)c[49];
+ int64_t expected=(int64_t)BATCH_HEADER+steps+(int64_t)capacity*BATCH_PARTICLE_STRIDE+(int64_t)inject_n*BATCH_EVENT_STRIDE+(int64_t)event_capacity*BATCH_EVENT_STRIDE;
+ if(steps<1||steps>64||n<0||n>10000||inject_n<0||capacity<n||capacity>20000||event_capacity<1||event_capacity>1000000||source_n<0||source_n>32||packed_size(args[1])!=source_n*6||packed_size(args[2])!=expected){variant_nil(ret);error->error=GDEXTENSION_CALL_ERROR_INVALID_ARGUMENT;goto done;}
+ variant_copy(ret,args[2]);destructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&ba);to_type(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&ba,ret);
+ double *buffer=index_mut(&ba,0);const double*s=source_n?index_const(&sa,0):NULL;
+ EnterCriticalSection(&gpu_lock);advance_many(c,s,buffer);snprintf(((KernelInstance*)instance)->status,4096,"Native CPU Float64 multi-step");LeaveCriticalSection(&gpu_lock);
+ variant_destroy(ret);from_type(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(ret,&ba);
+done:destructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&ba);destructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&ca);destructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&sa);
+}
 static void call_backend(void*ud,void*instance,const void*const*args,int64_t count,void*ret,GDExtensionCallError*error){error->error=GDEXTENSION_CALL_OK;EnterCriticalSection(&gpu_lock);return_string(ret,((KernelInstance*)instance)->status);LeaveCriticalSection(&gpu_lock);}
 static void* create_instance(void* ud,GDExtensionBool notify){void* object=construct_object(&parent_name);KernelInstance* data=calloc(1,sizeof(KernelInstance));snprintf(data->status,4096,"Native Float64 ready");set_instance(object,&class_name,data);return object;}
 static void free_instance(void*ud,void*data){free(data);}
 static void bind_method(const char*name,GDExtensionClassMethodCall call,int count,GDExtensionVariantType result_type){Storage method_name,empty_name,empty_string;sn_new(&method_name,name);sn_new(&empty_name,"");string_new(&empty_string,"");GDExtensionPropertyInfo result={0};result.type=result_type;result.name=&empty_name;result.class_name=&empty_name;result.hint_string=&empty_string;GDExtensionPropertyInfo params[4]={0};GDExtensionClassMethodArgumentMetadata metadata[4]={0};for(int i=0;i<count;i++){params[i]=result;params[i].type=i==3?GDEXTENSION_VARIANT_TYPE_INT:GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY;}GDExtensionClassMethodInfo method={0};method.name=&method_name;method.call_func=call;method.method_flags=GDEXTENSION_METHOD_FLAGS_DEFAULT;method.has_return_value=1;method.return_value_info=&result;method.argument_count=count;method.arguments_info=params;method.arguments_metadata=metadata;register_method(library,&class_name,&method);destructor(GDEXTENSION_VARIANT_TYPE_STRING_NAME)(&method_name);destructor(GDEXTENSION_VARIANT_TYPE_STRING_NAME)(&empty_name);destructor(GDEXTENSION_VARIANT_TYPE_STRING)(&empty_string);}
-static void initialize(void*ud,GDExtensionInitializationLevel level){if(level!=GDEXTENSION_INITIALIZATION_SCENE)return;sn_new(&class_name,"SolarWindKernel");sn_new(&parent_name,"RefCounted");sn_new(&size_name,"size");GDExtensionClassCreationInfo4 info={0};info.is_exposed=1;info.create_instance_func=create_instance;info.free_instance_func=free_instance;register_class(library,&class_name,&parent_name,&info);bind_method("advance",call_advance,4,GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY);bind_method("backend",call_backend,0,GDEXTENSION_VARIANT_TYPE_STRING);}
+static void initialize(void*ud,GDExtensionInitializationLevel level){if(level!=GDEXTENSION_INITIALIZATION_SCENE)return;sn_new(&class_name,"SolarWindKernel");sn_new(&parent_name,"RefCounted");sn_new(&size_name,"size");GDExtensionClassCreationInfo4 info={0};info.is_exposed=1;info.create_instance_func=create_instance;info.free_instance_func=free_instance;register_class(library,&class_name,&parent_name,&info);bind_method("advance",call_advance,4,GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY);bind_method("advance_many",call_advance_many,3,GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY);bind_method("backend",call_backend,0,GDEXTENSION_VARIANT_TYPE_STRING);}
 static void deinitialize(void*ud,GDExtensionInitializationLevel level){if(level!=GDEXTENSION_INITIALIZATION_SCENE)return;unregister_class(library,&class_name);destructor(GDEXTENSION_VARIANT_TYPE_STRING_NAME)(&class_name);destructor(GDEXTENSION_VARIANT_TYPE_STRING_NAME)(&parent_name);destructor(GDEXTENSION_VARIANT_TYPE_STRING_NAME)(&size_name);if(context){cuCtxSetCurrent(context);if(dp)cuMemFree_v2(dp);if(dc)cuMemFree_v2(dc);if(ds)cuMemFree_v2(ds);if(module)cuModuleUnload(module);cuCtxDestroy_v2(context);}DeleteCriticalSection(&gpu_lock);}
 __declspec(dllexport) GDExtensionBool solar_wind_init(GDExtensionInterfaceGetProcAddress get,GDExtensionClassLibraryPtr lib,GDExtensionInitialization* init){
  library=lib;

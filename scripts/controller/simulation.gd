@@ -100,7 +100,7 @@ func next_source_event() -> float:
 	return Solar.next_inflow(config, on.time_s, on.fields.domain().xmin)
 
 func in_transit() -> bool:
-	return replay_index < 0 and Solar.enabled(config) and off.particles.is_empty() and on.particles.is_empty() and next_source_event() > on.time_s + 1e-8
+	return replay_index < 0 and Solar.enabled(config) and off.active_particle_count() == 0 and on.active_particle_count() == 0 and next_source_event() > on.time_s + 1e-8
 
 func advance_transit(target_time: float) -> bool:
 	if not in_transit() or not is_finite(target_time) or target_time < on.time_s:

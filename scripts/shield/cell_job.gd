@@ -63,6 +63,7 @@ static func run_cell(c: Dictionary, timing: Dictionary, flag: RefCounted) -> Dic
 	var stop: float = measure_start + timing.measure_s
 	var measuring := false
 	var particle_steps := 0
+	var use_multi: bool = c.get("batch_native_enabled", true) and not c.storm_enabled and c.compute_backend == "Native CPU"
 	while sim.on.time_s < stop - 1e-9:
 		if flag != null and flag.cancelled:
 			return {"error": "cancelled"}
@@ -73,6 +74,20 @@ static func run_cell(c: Dictionary, timing: Dictionary, flag: RefCounted) -> Dic
 		if sim.in_transit():
 			sim.advance_transit(minf(sim.next_source_event(), stop))
 		else:
+			if use_multi:
+				var boundary: float = stop if measuring else minf(stop, measure_start)
+				var epoch: float = sim.on.time_s; var steps := 0
+				while steps < 64 and epoch < boundary - 1e-9: steps += 1; epoch += c.dt_s
+				if steps > 0:
+					var before: Dictionary = sim.off.checkpoint()
+					var off_batch: Dictionary = sim.off.step_many(steps)
+					if off_batch.has("error"): return {"error": off_batch.error}
+					if off_batch.get("fallback", false): sim.off.flush_batch_particles(); sim.on.flush_batch_particles(); use_multi = false; continue
+					var on_batch: Dictionary = sim.on.step_many(steps)
+					if on_batch.has("error"): return {"error": on_batch.error}
+					if on_batch.get("fallback", false): sim.off.restore_checkpoint(before); sim.off.flush_batch_particles(); sim.on.flush_batch_particles(); use_multi = false; continue
+					particle_steps += int(off_batch.particle_steps) + int(on_batch.particle_steps)
+					continue
 			var population: int = sim.off.particles.size() + sim.on.particles.size()
 			var injected: int = sim.off.injected_tracers + sim.on.injected_tracers
 			var expired: int = sim.off.expired_tracers + sim.on.expired_tracers
@@ -82,6 +97,7 @@ static func run_cell(c: Dictionary, timing: Dictionary, flag: RefCounted) -> Dic
 			if not sim.off.step(): return {"error": sim.off.last_error}
 			if not sim.on.step(): return {"error": sim.on.last_error}
 			particle_steps += population + sim.off.injected_tracers + sim.on.injected_tracers - injected - (sim.off.expired_tracers + sim.on.expired_tracers - expired)
+	sim.off.flush_batch_particles(); sim.on.flush_batch_particles()
 	var off_n: float = sim.off.measured_number
 	var on_n: float = sim.on.measured_number
 	var off_row: Dictionary = sim.off.telemetry()
@@ -105,7 +121,7 @@ static func run_cell(c: Dictionary, timing: Dictionary, flag: RefCounted) -> Dic
 	if flag != null and flag.cancelled: return {"error": "cancelled"}
 	var raw_retired: int = sim.off.overflow_retired + sim.on.overflow_retired
 	var trapped: int = sim.on.satellite_boundary_unmeasured_overflows if validation.accepted else 0
-	return {"off_number": off_n, "on_number": on_n, "off_energy_j": sim.off.measured_energy_j, "on_energy_j": sim.on.measured_energy_j,
+	var result := {"off_number": off_n, "on_number": on_n, "off_energy_j": sim.off.measured_energy_j, "on_energy_j": sim.on.measured_energy_j,
 		"off_crossings": sim.off.measured_tracers, "on_crossings": sim.on.measured_tracers, "off_impacts": sim.off.impacts, "on_impacts": sim.on.impacts, "overflow_retired": raw_retired - trapped,
 		"off_satellite_impacts": sim.off.satellite_impacts, "on_satellite_impacts": sim.on.satellite_impacts,
 		"overflow_retired_raw": raw_retired, "satellite_boundary_overflows": sim.on.satellite_boundary_overflows, "satellite_trapped": trapped,
@@ -131,3 +147,5 @@ static func run_cell(c: Dictionary, timing: Dictionary, flag: RefCounted) -> Dic
 		"measurement_area_m2": off_row.measurement_area_m2, "area_time_m2_s": sim.off.measured_area_time,
 		"on_area_time_m2_s": sim.on.measured_area_time,
 		"wall_s": float(Time.get_ticks_usec() - started) / 1e6, "backend": sim.on.accelerator.backend_label}
+	if c.get("profile_multi", false): result["profile_kernel_s"] = float(sim.off.accelerator.multi_kernel_us + sim.on.accelerator.multi_kernel_us) / 1e6
+	return result

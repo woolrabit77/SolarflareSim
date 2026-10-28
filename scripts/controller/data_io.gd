@@ -54,12 +54,16 @@ static func metadata(c: Dictionary, frozen_domain: Dictionary = {}) -> Dictionar
 	var inlet: float = (Config.domain(c) if frozen_domain.is_empty() else frozen_domain).xmin
 	var out := {"schema": "solar-wind-lab/1", "app_version": VERSION, "godot": Engine.get_version_info().string, "model": "prescribed-field-2D3V-nonrelativistic", "units": "SI", "config": c, "solar_source": {"mode": c.get("source_mode","Local boundary"), "solar_radius_m": EM.RSUN, "inlet_x_m": inlet, "surface_to_inlet_m": Solar.flight_distance(c,inlet), "first_arrival_s": Solar.first_arrival(c,inlet), "quiet_arrival_s": Solar.quiet_arrival(c,inlet), "storm_arrival_s": Solar.storm_arrival(c,inlet), "transport": "radial constant terminal-speed bulk advection; local Maxwellian boundary resampling; no coronal acceleration/MHD", "visual_scale": "global distance axis compressed and object glyphs enlarged; local coordinates remain SI"}, "measurement": {"plane_x_m": c.measurement_x_r * c.radius_m, "half_height_m": c.measurement_halfheight_r * c.radius_m, "extrusion_depth_m": 1.0, "direction": "+x; first accepted crossing per tracer", "species": "ions" if c.species != "Electrons" else "electrons", "window_start_s": Solar.first_arrival(c,inlet), "flux": "sum(macroparticle weight) / area / measurement_elapsed_s", "energy_flux": "sum(weight * m * |v|^2 / 2) / area / measurement_elapsed_s", "comparison": "paired seed, identical source sampling; fields differ only by artificial source", "interpretation": "local finite-domain cumulative flux, not global protection"}, "limitations": ["No self-consistent MHD, charge/current feedback, reconnection, induced magnetospheres or atmosphere", "vz evolves but z position is fixed at zero", "Analytical boundaries do not exert forces", "Finite open transverse boundaries; oblique/thermal side inflow omitted", "Solar launch initializes the local domain empty; legacy Local boundary mode fills it uniformly", "Global transport carries bulk fronts, not individual Lorentz trajectories or solar-wind acceleration", "CME is a prescribed propagating slab; induced Faraday electric fields omitted"]}
 	out["field_model"] = c.get("field_model", "vacuum")
+	out.limitations[0] = "No self-consistent MHD, charge/current feedback, dynamic reconnection, induced magnetospheres or atmosphere"
 	out["reconnection_entry"] = c.get("reconnection_entry", "off")
 	if out.reconnection_entry == "literature":
 		out["reconnection_approximation"] = {"rate_proxy": 0.1, "clock_factor": "sin^2(clock/2); clock=atan2(IMF local z, IMF local y), +y north", "angular_window_deg": 30.0, "scope": "static fitted normal-field proxy; 30 degrees is a published subsolar analysis window, not a measured universal width; no self-consistent reconnection or validated mass transfer"}
 	out.measurement["kind"] = c.get("measurement_kind", "gate")
+	if c.get("measurement_kind", "gate") == "planet_disk":
+		out.measurement["interpretation"] = "planet disk particle flux at x=-1.05 Rp, half-height 1 Rp; 2D extrusion, not global protection"
 	if c.get("measurement_kind", "gate") == "planet_exposure":
 		out.measurement = {"kind": "planet_exposure", "curve": "r=r0*(2/(1+cos(theta)))^0.58+0.3*Rp; |theta|<pi/2", "offset_direction": "radial, not surface-normal", "extrusion_depth_m": 1.0, "direction": "first inward crossing per tracer", "species": "ions" if c.species != "Electrons" else "electrons", "normalization": "integral(curve_length_m * 1m dt) over measurement epoch", "flux": "sum(weight) / measured_area_time", "energy_flux": "sum(weight*m*|v|^2/2) / measured_area_time", "comparison": "paired seed, same planet boundary and incoming sample; satellite OFF/ON", "interpretation": "local dayside magnetosphere exposure; not global planetary protection"}
+		if c.get("shadow_pressure_enabled", false): out.measurement.comparison = "paired seed and incoming sample; OFF upstream boundary, ON quasi-static feedback boundary; each flux normalized by its own area-time"
 	if c.get("field_model", "vacuum") == "confined":
 		out.limitations.erase("Analytical boundaries do not exert forces")
 		out.limitations.append("Shue-shaped imposed boundary changes E/B; least-squares image currents fit only the z=0 meridian, retain residual normal B and do not model magnetosheath slowing")
@@ -268,7 +272,7 @@ static func load_recording(path: String) -> Dictionary:
 			if key == "field_model":
 				if value not in ["vacuum", "confined"]: return {"error": "Invalid recorded telemetry field model"}
 			elif key == "measurement_kind":
-				if value not in ["gate", "planet_exposure"]: return {"error": "Invalid recorded telemetry measurement kind"}
+				if value not in ["gate", "planet_disk", "planet_exposure"]: return {"error": "Invalid recorded telemetry measurement kind"}
 			elif not (value is float or value is int):
 				return {"error": "Recording telemetry must be numeric, null, or a recognized model/measurement label"}
 		error = validate_snapshot(frame.state)

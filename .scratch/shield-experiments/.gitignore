@@ -4,3 +4,6 @@ __pycache__/
 north-snapshot/
 strong-snapshot/
 ui-current.json
+multistep-benchmark-progress.json
+textserver_methods.gd
+disk-recording.json

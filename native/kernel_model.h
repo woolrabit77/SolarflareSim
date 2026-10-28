@@ -135,15 +135,22 @@ F void advance_one(const double*c,const double*s,double*p){
   if(!isfinite(norm(nv))||norm(nv)>0.1*299792458.0){error=3;break;}
   angle=mx(angle,fabs(qm)*norm(bm)*h);
   double dx=np.x-old.x,dy=np.y-old.y,denom=dx*dx+dy*dy;
-  double nearest=clampd(-(old.x*dx+old.y*dy)/mx(denom,1e-30),0,1);
-  double minimum=sqrt(pow(old.x+nearest*dx,2)+pow(old.y+nearest*dy,2)),fraction=2;
+  /* A segment entirely to one side of the largest relevant circle cannot
+   * hit it. Skip the square root only when that conclusion is exact. */
+  double check_radius=(c[50]&&c[26])?1.5*c[0]:c[0],minimum=1e300,fraction=2;
+  if(!((old.x>check_radius&&np.x>check_radius)||(old.x< -check_radius&&np.x< -check_radius)||(old.y>check_radius&&np.y>check_radius)||(old.y< -check_radius&&np.y< -check_radius))){
+   double nearest=clampd(-(old.x*dx+old.y*dy)/mx(denom,1e-30),0,1);
+   minimum=sqrt(pow(old.x+nearest*dx,2)+pow(old.y+nearest*dy,2));
+  }
   if(minimum<=c[0]){double qb=2*(old.x*dx+old.y*dy),qc=pow(norm(old),2)-c[0]*c[0];fraction=clampd((-qb-sqrt(mx(qb*qb-4*denom*qc,0)))/mx(2*denom,1e-30),0,1);}
   double planet_fraction=fraction,satellite_fraction=2;
   if(c[27]&&c[SHIELD_SATELLITE_ABSORBING]){
    V a=add(old,mul(satpos(c,now),-1)),b=add(np,mul(satpos(c,now+h),-1)),d=add(b,mul(a,-1));
-   double dd=d.x*d.x+d.y*d.y,nearest_fraction=clampd(-(a.x*d.x+a.y*d.y)/mx(dd,1e-30),0,1);
-   double closest=sqrt(pow(a.x+nearest_fraction*d.x,2)+pow(a.y+nearest_fraction*d.y,2));
-   if(closest<=c[18]){double qb=2*(a.x*d.x+a.y*d.y),qc=a.x*a.x+a.y*a.y-c[18]*c[18];satellite_fraction=clampd((-qb-sqrt(mx(qb*qb-4*dd*qc,0)))/mx(2*dd,1e-30),0,1);}
+   if(!((a.x>c[18]&&b.x>c[18])||(a.x< -c[18]&&b.x< -c[18])||(a.y>c[18]&&b.y>c[18])||(a.y< -c[18]&&b.y< -c[18]))){
+    double dd=d.x*d.x+d.y*d.y,nearest_fraction=clampd(-(a.x*d.x+a.y*d.y)/mx(dd,1e-30),0,1);
+    double closest=sqrt(pow(a.x+nearest_fraction*d.x,2)+pow(a.y+nearest_fraction*d.y,2));
+    if(closest<=c[18]){double qb=2*(a.x*d.x+a.y*d.y),qc=a.x*a.x+a.y*a.y-c[18]*c[18];satellite_fraction=clampd((-qb-sqrt(mx(qb*qb-4*dd*qc,0)))/mx(2*dd,1e-30),0,1);}
+   }
    fraction=mn(fraction,satellite_fraction);
   }
   if(c[SHIELD_PRESSURE_PROBE_ENABLED]&&old.x<c[SHIELD_PRESSURE_PROBE_X]&&np.x>=c[SHIELD_PRESSURE_PROBE_X]&&dx>0){
