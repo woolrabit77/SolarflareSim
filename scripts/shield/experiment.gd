@@ -8,6 +8,7 @@ const CellJob = preload("res://scripts/shield/cell_job.gd")
 const EM = preload("res://scripts/physics/em.gd")
 const Confined = preload("res://scripts/shield/confined_field.gd")
 const Omni = preload("res://scripts/shield/omni_storm.gd")
+const Checkpoint = preload("res://scripts/shield/checkpoint_store.gd")
 const LEVELS := ["Quiet", "Moderate", "Severe", "Extreme", "Storm2015"]
 const DT_S: float = 0.5
 const DEFAULT_SEEDS: int = 5
@@ -32,7 +33,15 @@ var flag := Flag.new()
 var started_ms: int = 0
 var last_error: String = ""
 var workers: int = clampi(OS.get_processor_count() - 2, 1, 8)
-var measured_us_per_step: float = 30.0
+var measured_us_per_step: float = calibrated_cost()
+var checkpoint_base: String = ""
+var checkpoint_path: String = ""
+var checkpoint_sequence: int = 0
+var checkpoint_every: int = 5
+var checkpoint_hashes: Dictionary = {}
+var checkpoint_error: String = ""
+var elapsed_before_s: float = 0.0
+var heartbeat_ms: int = 0
 
 static func cell_config(base: Dictionary, geometry: String, distance_m: float, level: String, moment: float, seed: int, gate_halfheight_r: float, tracers: int, as_experiment: bool = true) -> Dictionary:
 	var c := base.duplicate(true)
@@ -87,8 +96,7 @@ static func cell_config(base: Dictionary, geometry: String, distance_m: float, l
 	var spread_r: float = length_x * w.thermal_speed_m_s / w.speed_m_s / r
 	c.domain_halfheight_r = clampf(gate_halfheight_r + maxf(3.0 * spread_r, 2.0) + bubble_r, gate_halfheight_r + 2.0, 1000.0)
 	if c.get("measurement_kind", "gate") == "planet_exposure":
-		var model := Confined.new(c)
-		var mp: float = model.planet_r0[0]
+		var mp: float = Confined.quiet_planet_radius(c)
 		if is_finite(mp) and mp > 0:
 			c.domain_upstream_r = maxf(c.domain_upstream_r, mp / r + 4.3)
 			length_x = (c.domain_upstream_r + c.domain_downstream_r) * r
@@ -105,9 +113,12 @@ static func timing_for(c: Dictionary, target_crossings: int) -> Dictionary:
 	var warm: float = 1.2 * (c.measurement_x_r * c.radius_m - dom.xmin) / u
 	var rate: float = float(c.tracers) * u / length_x * c.measurement_halfheight_r * c.radius_m / dom.height
 	if c.get("measurement_kind", "gate") == "planet_exposure":
-		var model := Confined.new(c)
-		var geometry: Dictionary = model.exposure(1e12)
-		rate = float(c.tracers) * u / length_x * geometry.projected_width_m / (2.0 * dom.height)
+		var r0: float = Confined.quiet_planet_radius(c)
+		var width: float = 2.0 * (r0 * pow(2.0, Confined.ALPHA) + 0.3 * c.radius_m) if r0 > 0.0 and is_finite(r0) else NAN
+		if c.storm_enabled:
+			var model := Confined.new(c)
+			width = model.exposure(1e12).projected_width_m
+		rate = float(c.tracers) * u / length_x * width / (2.0 * dom.height)
 	# A large box must not silently cap the requested statistical sample.
 	var measure: float = maxf(float(target_crossings) / maxf(rate, 1e-12), 0.5 * length_x / u)
 	return {"warm_s": warm, "measure_s": measure, "expected_off_crossings": rate * measure, "steps": ceili((warm + measure) / c.dt_s), "particle_steps": 2.0 * float(c.tracers) * ceilf((warm + measure) / c.dt_s)}
@@ -130,16 +141,19 @@ func build_cells(s: Dictionary) -> Array:
 					if event_times.is_empty(): event_times = [null]
 					for condition in conditions:
 						for event_time in event_times:
+							var base: Dictionary = s.base.duplicate(true); base.merge(condition, true)
+							if event_time != null: base["omni_selected_utc_s"] = event_time
+							var template := cell_config(base, geometry, distance, level, moment, int(s.base.seed), s.gate_halfheight_r, s.get("tracers", DEFAULT_TRACERS))
+							var error: String = template.get("omni_error", Config.validate(template))
+							var event_row := Omni.select_times(Omni.valid_rows(), [template.get("omni_utc_s", 0)])
+							var shue: float = Omni.shue_1998_rp(event_row.rows[0]) if level == "Storm2015" and not event_row.has("error") else NAN
+							var timing := timing_for(template, s.get("target_crossings", DEFAULT_CROSSINGS))
 							for k in range(int(s.get("seeds", DEFAULT_SEEDS))):
 								var seed: int = (int(s.base.seed) + 7919 * k) % 2147483648
-								var base: Dictionary = s.base.duplicate(true); base.merge(condition, true)
-								if event_time != null: base["omni_selected_utc_s"] = event_time
-								var c := cell_config(base, geometry, distance, level, moment, seed, s.gate_halfheight_r, s.get("tracers", DEFAULT_TRACERS))
-								var error: String = c.get("omni_error", Config.validate(c))
-								var event_row := Omni.select_times(Omni.valid_rows(), [c.get("omni_utc_s", 0)])
-								var shue: float = Omni.shue_1998_rp(event_row.rows[0]) if level == "Storm2015" and not event_row.has("error") else NAN
-								cells.append({"config": c, "timing": timing_for(c, s.get("target_crossings", DEFAULT_CROSSINGS)), "error": error,
+								var c := template.duplicate(true); c.seed = seed
+								cells.append({"config": c, "timing": timing.duplicate(), "error": error,
 									"meta": {"geometry": geometry, "distance_m": distance, "level": level, "moment": moment, "seed": seed, "seed_index": k, "expected_seeds": s.get("seeds", DEFAULT_SEEDS), "planet": c.planet, "planet_radius_m": c.radius_m, "distance_au": c.distance_au, "field_model": c.field_model, "measurement_kind": c.measurement_kind, "reconnection_entry": c.get("reconnection_entry", "off"), "shadow_pressure_enabled": c.get("shadow_pressure_enabled", false), "omni_utc_s": c.get("omni_utc_s", 0.0) if level == "Storm2015" else 0.0, "shue_rp": shue, "planet_field_enabled": c.planet_field_enabled, "preview": is_preview(s), "sample_label": "미리보기 · 정량 사용 불가" if is_preview(s) else "정량 설정"}})
+	for i in range(cells.size()): cells[i].meta["cell_index"] = i
 	return cells
 
 static func excluded(s: Dictionary, geometry: String, distance: float, level: String) -> bool:
@@ -150,7 +164,16 @@ static func excluded(s: Dictionary, geometry: String, distance: float, level: St
 static func is_preview(s: Dictionary) -> bool:
 	return s.get("preview", false) or s.get("seeds", DEFAULT_SEEDS) < DEFAULT_SEEDS or s.get("target_crossings", DEFAULT_CROSSINGS) < DEFAULT_CROSSINGS or s.get("tracers", DEFAULT_TRACERS) < DEFAULT_TRACERS
 
-func estimate(s: Dictionary, microseconds_per_particle_step: float = 30.0) -> Dictionary:
+static func calibrated_cost() -> float:
+	var data := IO.read_json("res://assets/research/shield-performance-calibration.json")
+	if data.has("error") or data.get("processor", "") != OS.get_processor_name() or data.get("godot", "") != Engine.get_version_info().string: return 30.0
+	var native_path := OS.get_executable_path().get_base_dir().path_join("solar_wind.dll") if OS.has_feature("template") else "res://native/bin/solar_wind.dll"
+	if not FileAccess.file_exists(native_path) or data.get("native_sha256", "") != FileAccess.get_sha256(native_path): return 30.0
+	var cost: float = data.get("microseconds_per_actual_particle_step", 30.0)
+	return cost if is_finite(cost) and cost > 0.0 else 30.0
+
+func estimate(s: Dictionary, microseconds_per_particle_step: float = -1.0) -> Dictionary:
+	if microseconds_per_particle_step <= 0.0: microseconds_per_particle_step = calibrated_cost()
 	var cells := build_cells(s)
 	var work := 0.0
 	var invalid := 0
@@ -160,7 +183,7 @@ func estimate(s: Dictionary, microseconds_per_particle_step: float = 30.0) -> Di
 	var serial: float = work * microseconds_per_particle_step / 1e6
 	# Native kernel calls are guarded by a process-wide lock; worker count does
 	# not multiply kernel throughput. Retry costs are additional and uncertain.
-	return {"cells": cells.size(), "invalid": invalid, "serial_s": serial, "wall_s": serial, "assumption": "serialized native calls; up to 3 shadow iterations; numerical retries and trapped-particle validation not included", "first_error": cells.filter(func(cell): return not cell.error.is_empty()).map(func(cell): return cell.error).front() if invalid > 0 else ""}
+	return {"cells": cells.size(), "invalid": invalid, "serial_s": serial, "wall_s": serial, "microseconds_per_particle_step": microseconds_per_particle_step, "assumption": "one measured standard cell on matching machine/build, otherwise 30 us; serialized native calls; up to 3 shadow iterations; numerical retries and trapped-particle validation not included", "first_error": cells.filter(func(cell): return not cell.error.is_empty()).map(func(cell): return cell.error).front() if invalid > 0 else ""}
 
 func start(s: Dictionary) -> String:
 	if active: return "이미 실험이 진행 중입니다."
@@ -177,9 +200,64 @@ func start(s: Dictionary) -> String:
 	flag = Flag.new()
 	last_error = ""
 	started_ms = Time.get_ticks_msec()
-	measured_us_per_step = 30.0
+	elapsed_before_s = 0.0
+	measured_us_per_step = calibrated_cost()
+	checkpoint_base = spec.get("checkpoint_base", "")
+	if checkpoint_base.is_empty(): checkpoint_base = Checkpoint.new_base()
+	checkpoint_sequence = 0; checkpoint_every = maxi(1, int(spec.get("checkpoint_every", 5)))
+	checkpoint_hashes = Checkpoint.fingerprints(); checkpoint_error = ""; checkpoint_path = ""
+	heartbeat_ms = started_ms
+	if not _save_checkpoint("running"): return checkpoint_error
+	_log_checkpoint("start: %d cells" % total)
+	if not checkpoint_error.is_empty(): return checkpoint_error
 	active = true
 	return ""
+
+func resume(path: String = "") -> String:
+	if active: return "이미 실험이 진행 중입니다."
+	var source := Checkpoint.latest() if path.is_empty() else path
+	if source.is_empty(): return "이어서 계산할 체크포인트가 없습니다."
+	var hashes := Checkpoint.fingerprints()
+	var saved := Checkpoint.read(source, hashes)
+	if saved.has("error"): return saved.error
+	var cells := build_cells(saved.spec)
+	if cells.size() != saved.total: return "체크포인트와 현재 실험 칸 수가 다릅니다."
+	var complete := {}
+	for row in saved.results:
+		if not row is Dictionary or not row.has("cell_index"): return "완료 칸의 인덱스가 없습니다."
+		var index := int(row.cell_index)
+		if index < 0 or index >= cells.size() or complete.has(index): return "완료 칸 인덱스가 중복되거나 범위를 벗어났습니다."
+		if int(row.seed) != int(cells[index].meta.seed) or group_id(row) != group_id(cells[index].meta): return "완료 칸 조건이 저장된 계획과 다릅니다."
+		complete[index] = true
+	spec = saved.spec.duplicate(true); results = saved.results.duplicate(true)
+	queue = cells.filter(func(cell): return not complete.has(int(cell.meta.cell_index)))
+	running.clear(); total = cells.size(); flag = Flag.new(); last_error = ""
+	started_ms = Time.get_ticks_msec(); elapsed_before_s = saved.elapsed_s; heartbeat_ms = started_ms
+	measured_us_per_step = calibrated_cost()
+	checkpoint_base = saved.checkpoint_base; checkpoint_sequence = saved.sequence + 1; checkpoint_path = source
+	checkpoint_every = maxi(1, int(spec.get("checkpoint_every", 5))); checkpoint_hashes = hashes; checkpoint_error = ""
+	if not _save_checkpoint("running" if not queue.is_empty() else "complete"): return checkpoint_error
+	_log_checkpoint("resume: %d/%d cells" % [results.size(), total])
+	if not checkpoint_error.is_empty(): return checkpoint_error
+	active = not queue.is_empty()
+	progressed.emit()
+	if not active: call_deferred("_emit_finished")
+	return ""
+
+func _emit_finished() -> void:
+	finished.emit()
+
+func _save_checkpoint(status: String) -> bool:
+	var saved := Checkpoint.write(checkpoint_base, checkpoint_sequence, spec, results, total, elapsed_s(), status, checkpoint_hashes)
+	if saved.has("error"):
+		checkpoint_error = saved.error; last_error = saved.error
+		return false
+	checkpoint_path = saved.path; checkpoint_sequence = saved.sequence + 1
+	return true
+
+func _log_checkpoint(message: String) -> void:
+	var error := Checkpoint.log_line(checkpoint_base, message)
+	if not error.is_empty(): checkpoint_error = error; last_error = error
 
 func cancel() -> void:
 	flag.cancelled = true
@@ -197,7 +275,13 @@ func _process(_delta: float) -> void:
 				var sample: float = row.wall_s * 1e6 / row.particle_steps
 				measured_us_per_step = sample if results.size() == 1 else lerpf(measured_us_per_step, sample, 0.3)
 			if row.has("error") and last_error.is_empty(): last_error = row.error
+			if results.size() % checkpoint_every == 0 and not _save_checkpoint("running"): flag.cancelled = true
 			progressed.emit()
+	if Time.get_ticks_msec() - heartbeat_ms >= 60000:
+		heartbeat_ms = Time.get_ticks_msec()
+		_log_checkpoint("heartbeat: %d/%d cells; %d queued; %d running" % [results.size(), total, queue.size(), running.size()])
+		if not checkpoint_error.is_empty(): flag.cancelled = true
+		if not _save_checkpoint("running"): flag.cancelled = true
 	while not flag.cancelled and running.size() < workers and not queue.is_empty():
 		var cell: Dictionary = queue.pop_front()
 		var job := CellJob.new()
@@ -206,6 +290,9 @@ func _process(_delta: float) -> void:
 	if running.is_empty() and (queue.is_empty() or flag.cancelled):
 		active = false
 		queue.clear()
+		var status := "cancelled" if flag.cancelled else "complete"
+		if not _save_checkpoint(status): status = "checkpoint error"
+		_log_checkpoint("%s: %d/%d cells" % [status, results.size(), total])
 		finished.emit()
 
 func _exit_tree() -> void:
@@ -213,7 +300,7 @@ func _exit_tree() -> void:
 	for item in running: WorkerThreadPool.wait_for_task_completion(item.task)
 
 func elapsed_s() -> float:
-	return float(Time.get_ticks_msec() - started_ms) / 1000.0
+	return elapsed_before_s + float(Time.get_ticks_msec() - started_ms) / 1000.0
 
 func eta_remaining_s() -> float:
 	var work := 0.0
@@ -328,7 +415,9 @@ func export_results(target_pct: float) -> Dictionary:
 	var mins := minimum_moments(agg, target_pct)
 	for row in mins:
 		row["metric_key"] = metric
-		var c := cell_config(spec.base, row.geometry, row.distance_m, row.level, 1e16, spec.base.seed, spec.gate_halfheight_r, spec.tracers)
+		var theory_base: Dictionary = spec.base.duplicate(true)
+		if row.get("omni_utc_s", 0) > 0: theory_base["omni_selected_utc_s"] = row.omni_utc_s
+		var c := cell_config(theory_base, row.geometry, row.distance_m, row.level, 1e16, spec.base.seed, spec.gate_halfheight_r, spec.tracers)
 		row["theory_required_moment"] = Scaling.summary(c, c.measurement_halfheight_r * c.radius_m).required_moment
 		row["overflow_warning"] = false
 		for cell in results:

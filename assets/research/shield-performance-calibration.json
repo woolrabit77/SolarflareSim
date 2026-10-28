@@ -1,0 +1,10 @@
+{
+  "processor": "12th Gen Intel(R) Core(TM) i5-12450H",
+  "godot": "4.7.2-stable (official)",
+  "native_sha256": "2a6a03ec9a7f1529aca33711c7f3f03e3dacac9e44d9c7f6e1dd96bfb68fc8ca",
+  "wall_s": 4.840968,
+  "actual_particle_steps": 2961116,
+  "microseconds_per_actual_particle_step": 1.63484578111766,
+  "scope": "One paired 12 Rp quiet confined 1e20 A m2 cell, 300 tracers and target 400 crossings; does not include numerical retries or trapped validation. Timing varies with field strength and machine load.",
+  "source": "docs/validation/shield-experiments/multistep-benchmark.json"
+}

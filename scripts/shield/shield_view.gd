@@ -3,6 +3,7 @@ const EM = preload("res://scripts/physics/em.gd")
 const Fields = preload("res://scripts/physics/fields.gd")
 const Geometry = preload("res://scripts/view/field_geometry.gd")
 const Format = preload("res://scripts/shield/format.gd")
+const Lang = preload("res://scripts/ui/language.gd")
 signal observation_changed(point: Vector2)
 var config: Dictionary = {}
 var summary: Dictionary = {}
@@ -216,7 +217,7 @@ func _draw() -> void:
 	if layers.grid: _draw_grid()
 	if layers.axis:
 		_world_line(Vector2(-2000, 0), Vector2(2000, 0), Color(0.95, 0.58, 0.22, 0.5))
-		_text(Vector2(16, 24), "← 태양 방향     태양–지구 축  +x →", Color("e4b06e"))
+		_text(Vector2(16, 24), "← 태양 방향     태양–행성 축  +x →", Color("e4b06e"))
 	if layers.lines:
 		for i in range(0, _vertices.size() - 1, 2):
 			_world_line(Vector2(_vertices[i].x, _vertices[i].y), Vector2(_vertices[i + 1].x, _vertices[i + 1].y), Color(0.32, 0.67, 0.8, 0.33))
@@ -237,16 +238,18 @@ func _draw() -> void:
 			var a: float = -2.2 + 4.4 * i / 64.0
 			var b: float = -2.2 + 4.4 * (i + 0.6) / 64.0
 			_world_line(Vector2(-cos(a), sin(a)) * mp * pow(2.0 / (1 + cos(a)), alpha), Vector2(-cos(b), sin(b)) * mp * pow(2.0 / (1 + cos(b)), alpha), Color("8f82b5"))
+		if not config.planet_field_enabled: _text(world_to_screen(Vector2(-mp, 0)) + Vector2(7, 18), "가상 경계 · 행성장 ON 가정", Color("b1a4d3"))
 	if layers.gate:
 		if config.get("measurement_kind", "gate") == "planet_exposure" and is_finite(mp):
 			for i in range(64):
 				var a: float = -PI / 2 + PI * i / 64; var b: float = -PI / 2 + PI * (i + 0.65) / 64
 				_world_line(Vector2(-cos(a), sin(a)) * (mp * pow(2 / (1 + cos(a)), 0.58) + 0.3), Vector2(-cos(b), sin(b)) * (mp * pow(2 / (1 + cos(b)), 0.58) + 0.3), GOLD)
-			_text(world_to_screen(Vector2(-mp - 0.3, 0)) + Vector2(7, -8), "지구 자기권 노출면 +0.3 Rp", GOLD)
+			_text(world_to_screen(Vector2(-mp - 0.3, 0)) + Vector2(7, -8), "행성 자기권 노출면 +0.3 Rp", GOLD)
 		else:
 			var gate: float = config.measurement_x_r
 			_world_line(Vector2(gate, -config.measurement_halfheight_r), Vector2(gate, config.measurement_halfheight_r), GOLD, true)
-			_text(world_to_screen(Vector2(gate, config.measurement_halfheight_r)) + Vector2(7, -8), "측정면  x=%.1f Rp" % gate, GOLD)
+			var label := "원반 측정면  x=%.2f Rp" % gate if config.get("measurement_kind", "gate") == "planet_disk" else "측정면  x=%.1f Rp" % gate
+			_text(world_to_screen(Vector2(gate, config.measurement_halfheight_r)) + Vector2(7, -8), label, GOLD)
 	if layers.off:
 		for p in frame.get("off", []): draw_circle(world_to_screen(p.p), 1.8, Color(0.72, 0.77, 0.84, 0.33))
 	if layers.tails:
@@ -267,7 +270,7 @@ func _draw() -> void:
 		shadow_points.append(planet + Vector2(p.x, -p.y) * planet_size)
 	draw_colored_polygon(shadow_points, Color(0.02, 0.07, 0.14, 0.65))
 	draw_arc(planet, planet_size + 1, 0, TAU, 64, Color("6eacd2"), 1, true)
-	_text(planet + Vector2(planet_size + 6, 18), "지구", Color("9fc0da"))
+	_text(planet + Vector2(planet_size + 6, 18), Lang.text(config.get("planet", "Earth")), Color("9fc0da"))
 	var sat := world_to_screen(satellite)
 	var glyph := PackedVector2Array([sat + Vector2(0, -7), sat + Vector2(7, 0), sat + Vector2(0, 7), sat + Vector2(-7, 0)])
 	draw_colored_polygon(glyph, GOLD)

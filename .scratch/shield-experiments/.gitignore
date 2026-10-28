@@ -7,3 +7,10 @@ ui-current.json
 multistep-benchmark-progress.json
 textserver_methods.gd
 disk-recording.json
+checkpoint-tests/
+graph-export-test.png
+graph-export-test.csv
+graph-export-test-bundle*
+font-atlas.png
+comparison-test.json
+ui-bundle-test*

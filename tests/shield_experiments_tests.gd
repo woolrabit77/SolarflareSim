@@ -141,6 +141,7 @@ func run() -> void:
 	var fields := Fields.new(c)
 	var model := Confined.new(c)
 	var r0: float = model.planet_r0[0]
+	check(Confined.quiet_planet_radius(c) == r0, "planning computes the same planet boundary without fitting the field")
 	var nose := EM.vec(-r0)
 	var source := fields.planet_field(nose)
 	var total := EM.add(source, Confined.image_sum(model.planet_sources, nose, EM.vec(), r0))

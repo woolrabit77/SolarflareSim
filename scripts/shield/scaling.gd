@@ -153,8 +153,8 @@ static func summary(c: Dictionary, protected_half_width_m: float) -> Dictionary:
 	return {"wind": w, "balance_field_t": balance_field(p), "boundary_field_t": balance_field(p) * COMPRESSION,
 		"distance_m": distance, "bubble_m": bubble, "shadow": shadow(c, w, bubble, distance),
 		"required_radius_m": need_r, "required_moment": need_m, "earth_moment_ratio": need_m / EARTH_MOMENT_AM2 if c.geometry != "Toroidal" else INF,
-		"planet_standoff_m": planet_mp, "bow_shock_m": bow_shock(c, w, planet_mp), "inside_planet_magnetosphere": is_finite(planet_mp) and distance < planet_mp,
-		"regime": regime(c, w, bubble, p, distance, planet_mp)}
+		"planet_standoff_m": planet_mp, "bow_shock_m": bow_shock(c, w, planet_mp), "inside_planet_magnetosphere": c.planet_field_enabled and is_finite(planet_mp) and distance < planet_mp,
+		"regime": regime(c, w, bubble, p, distance, planet_mp if c.planet_field_enabled else NAN)}
 
 ## Required moment versus sunward distance for one wind condition (log-spaced).
 static func requirement_curve(c: Dictionary, protected_half_width_m: float, d_min: float, d_max: float, count: int = 40) -> PackedVector2Array:

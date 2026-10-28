@@ -55,6 +55,14 @@ static func pressure(config: Dictionary, storm: bool = false) -> float:
 	var b := EM.vec(b1[0] / (d * d), b1[1] / d, b1[2] / d)
 	return n * config.ion_mass_kg * u * u + n * EM.KB * (ti + te * config.ion_charge_c / EM.QE) + EM.magnetic_pressure(EM.length(b))
 
+## Compute the same quiet planet nose without fitting the image field. Planning
+## only needs the boundary geometry, not the expensive reconnection projector.
+static func quiet_planet_radius(config: Dictionary) -> float:
+	if not config.planet_field_enabled: return 0.0
+	var moment: float = config.planet_b_t * pow(config.radius_m, 3.0) * 4.0 * PI / EM.MU0
+	var sources := [{"offset": EM.vec(), "moment": EM.mul(EM.direction(config.planet_angle_deg, config.planet_elevation_deg), moment), "radius": config.radius_m}]
+	return balance_radius(sources, config.radius_m, config.get("planet_effective_pressure_pa", pressure(config, false)))
+
 static func source_sum(sources: Array, p: PackedFloat64Array) -> PackedFloat64Array:
 	var b := EM.vec()
 	for source in sources: b = EM.add(b, EM.dipole(EM.add(p, EM.mul(source.offset, -1)), source.moment, source.radius))

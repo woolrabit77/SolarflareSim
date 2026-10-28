@@ -120,6 +120,10 @@ func _draw() -> void:
 			var p := Vector2(item.x, item.y)
 			if not _valid(p): connected = false; continue
 			var q := _screen(p)
+			if s.get("bars", false) and _valid(Vector2(p.x, 0.0)):
+				var baseline := _screen(Vector2(p.x, 0.0))
+				var offset: float = s.get("bar_offset", 0.0)
+				draw_rect(Rect2(q.x + offset - 3.0, minf(q.y, baseline.y), 6.0, absf(q.y - baseline.y)), color)
 			if connected and s.get("line", true): draw_line(previous, q, color, 1.6, true)
 			if s.get("dots", true): draw_circle(q, 2.8, color, true, -1, true)
 			if item.has_all(["lo", "hi"]) and _valid(Vector2(p.x, item.lo)) and _valid(Vector2(p.x, item.hi)):

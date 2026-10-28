@@ -13,11 +13,18 @@ func run() -> void:
 	root.add_child(lab)
 	await process_frame
 	check(not lab.config.planet_field_enabled and lab.config.sat_distance_m == 12.0 * lab.config.radius_m, "opens at 12 Rp in satellite-only conditions")
-	lab.select_preset(1)
-	check(lab.config.sat_distance_m == 42164000.0 and lab.config.placement == "Fixed axis", "GEO is fixed at the noon distance")
-	lab.select_preset(2)
-	check(lab.config.sat_distance_m == 1.5e9, "L1 preset selects 1.5e9 m")
 	lab.select_preset(0)
+	check(lab.config.planet_field_enabled and lab.config.field_model == "confined" and lab.config.reconnection_entry == "literature" and lab.config.shadow_pressure_enabled and lab.config.measurement_kind == "planet_exposure" and lab.level_checks.Storm2015.button_pressed, "experiment 1 preset selects the storm, Earth field, reconnection and pressure feedback")
+	check(lab.experiment1_panel.visible and not lab.experiment2_panel.visible, "experiment 1 shows its Earth boundary and entry panel")
+	check(lab.distance_list.text == "15, 30, 100" and int(lab.experiment_inputs.moment_count.value) == 6 and not lab.both_models.button_pressed, "experiment 1 sets its distance and moment axes")
+	lab.select_preset(1)
+	check(not lab.config.planet_field_enabled and lab.config.measurement_kind == "planet_disk" and lab.both_models.button_pressed and lab.distance_list.text == "12, 30, 100", "experiment 2 preset selects an unmagnetized planet, disk metric and both models")
+	check(lab.experiment2_panel.visible and not lab.experiment1_panel.visible, "experiment 2 shows its surface latitude panel")
+	lab.select_preset(3)
+	check(lab.config.sat_distance_m == 42164000.0 and lab.config.placement == "Fixed axis", "GEO is fixed at the noon distance")
+	lab.select_preset(4)
+	check(lab.config.sat_distance_m == 1.5e9, "L1 preset selects 1.5e9 m")
+	lab.select_preset(2)
 	check(lab.config.sat_distance_m == 12.0 * lab.config.radius_m, "nearby preset returns to 12 Rp")
 	var before: float = lab.theory.bubble_m
 	lab.set_parameter("sat_moment_am2", 1e18, true)
@@ -53,6 +60,31 @@ func run() -> void:
 	for suffix in ["-cells.csv", "-summary.csv", "-minimum.csv", "-disk-summary.csv", "-surface-summary.csv", ".json"]:
 		files_ok = files_ok and FileAccess.file_exists(experiment.get("base", "") + suffix)
 	check(files_ok, "experiment writes both metric summaries, selected minimum and JSON")
+	var comparison_fixture := IO.read_json(experiment.get("base", "") + ".json")
+	comparison_fixture.shield_experiment.disk_summary = [{"geometry": "Dipole", "planet": "Earth", "planet_radius_m": lab.config.radius_m, "distance_m": 2 * lab.config.radius_m, "level": "Quiet", "moment": 1e12, "field_model": "vacuum", "measurement_kind": "planet_disk", "mean_pct": 50.0, "display_ci_low_pct": 40.0, "display_ci_high_pct": 60.0, "preview": true}]
+	comparison_fixture.shield_experiment.surface_summary = []
+	var comparison_path := "res://.scratch/shield-experiments/comparison-test.json"
+	IO.write_json(comparison_path, comparison_fixture)
+	lab.load_comparisons([comparison_path])
+	check(not lab.comparison_curves.is_empty() and lab.comparison_curves[0].name.contains("미리보기"), "saved experiment JSON overlays its labeled preview curve")
+	var checkpoint_path: String = lab.experiment.checkpoint_path
+	check(FileAccess.file_exists(checkpoint_path) and lab.resume_experiment(checkpoint_path).is_empty() and lab.experiment.results.size() == 2, "UI resumes a saved checkpoint and restores completed results")
+	var bundle_base := ProjectSettings.globalize_path("res://.scratch/shield-experiments/ui-bundle-test")
+	lab.experiment.spec["export_base"] = bundle_base
+	lab.export_experiment()
+	check(FileAccess.file_exists(bundle_base + ".html") and FileAccess.file_exists(bundle_base + "-experiment.png") and FileAccess.file_exists(bundle_base + "-experiment.csv"), "UI exports an offline result bundle with graph images and data")
+	var surface_evidence := IO.read_json("res://docs/validation/shield-experiments/planet-zero-field.json")
+	var surface_row: Dictionary = surface_evidence.result
+	var surface_config: Dictionary = surface_evidence.config
+	surface_row.merge({"geometry": "Dipole", "distance_m": surface_config.sat_distance_m, "level": "Quiet", "moment": surface_config.sat_moment_am2, "planet": surface_config.planet, "planet_radius_m": surface_config.radius_m, "preview": true}, true)
+	var old_results: Array = lab.experiment.results
+	lab.experiment.results = [surface_row]; lab._update_surface_latitudes(surface_row)
+	check(not lab.surface_latitude_chart.series.is_empty() and lab.surface_latitude_chart.series[0].name.contains("미리보기") and lab.surface_latitude_detail.text.contains("정량 사용 불가"), "surface graph labels preview values as non-quantitative")
+	lab.experiment.results = old_results
+	var switched := single.duplicate(true); switched.metric_key = "eta_surface_energy_pct"
+	check(lab.start_experiment(switched).is_empty() and lab.comparison_curves.is_empty() and lab.experiment_chart.series.is_empty(), "starting with a different metric clears mismatched comparison curves and old results")
+	lab.experiment.cancel()
+	while lab.experiment.active: await process_frame
 	lab.settings_path.text = "res://.scratch/shield-lab/ui-settings.json"
 	lab.save_settings()
 	lab.set_parameter("sat_moment_am2", 1e19, true)

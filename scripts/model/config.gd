@@ -95,6 +95,7 @@ static func validate(c: Dictionary) -> String:
 	if c.get("shadow_pressure_enabled", false) and (not c.planet_field_enabled or c.get("field_model", "vacuum") != "confined" or c.get("measurement_kind", "gate") != "planet_exposure"): return "그림자 압력 반복은 행성 장 ON·가둔 자기권 노출 측정에서 사용하세요."
 	if c.get("shadow_pressure_enabled", false) and c.storm_enabled: return "그림자 압력 반복은 정상 상태별로 실행하세요. 시간 변화 폭풍과 함께 쓸 수 없습니다."
 	if c.get("measurement_kind", "gate") == "planet_exposure" and (not c.planet_field_enabled or c.get("field_model", "vacuum") != "confined"): return "자기권 노출은 지구 장 ON·가둔 모델에서 사용하세요."
+	if c.get("measurement_kind", "gate") == "planet_exposure" and c.planet_b_t <= 0.0: return "자기권 노출을 측정하려면 행성 고유 자기장이 필요합니다."
 	if c.get("compute_backend", "GDScript") not in ["Auto","CUDA GPU","Native CPU","GDScript"]: return "Unknown compute backend"
 	var base := defaults()
 	for key in base:

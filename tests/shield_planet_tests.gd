@@ -5,6 +5,7 @@ const Experiment = preload("res://scripts/shield/experiment.gd")
 const Job = preload("res://scripts/shield/cell_job.gd")
 const Simulation = preload("res://scripts/controller/simulation.gd")
 const IO = preload("res://scripts/controller/data_io.gd")
+const Scaling = preload("res://scripts/shield/scaling.gd")
 var passed := 0
 var failed := 0
 func _initialize() -> void: run.call_deferred()
@@ -13,6 +14,8 @@ func check(ok: bool, label: String) -> void:
 	else: failed += 1; printerr("FAIL: " + label)
 func run() -> void:
 	var earth := Config.defaults(); earth.planet_field_enabled = false
+	var off_theory := Scaling.summary(earth, earth.radius_m)
+	check(is_finite(off_theory.planet_standoff_m) and not off_theory.inside_planet_magnetosphere and off_theory.regime.notes.all(func(note): return not note.contains("직접 노출되지 않습니다")), "hypothetical Earth field does not imply an active magnetosphere when the field is off")
 	var mars := Config.planet(earth, "Mars")
 	var venus := Config.planet(earth, "Venus")
 	check(mars.radius_m == 3.3895e6 and mars.distance_au == 1.5237 and venus.radius_m == 6.0518e6 and venus.distance_au == 0.7233, "planet choices use existing radii and heliocentric distances")
