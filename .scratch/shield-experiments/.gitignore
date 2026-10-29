@@ -7,6 +7,7 @@ reference-snapshot/
 reference-smoke-*/
 regression-snapshot/
 release-snapshot/
+collect-test-*/
 ui-current.json
 multistep-benchmark-progress.json
 textserver_methods.gd
