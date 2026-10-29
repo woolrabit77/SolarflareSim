@@ -3,6 +3,10 @@ test-env/
 __pycache__/
 north-snapshot/
 strong-snapshot/
+reference-snapshot/
+reference-smoke-*/
+regression-snapshot/
+release-snapshot/
 ui-current.json
 multistep-benchmark-progress.json
 textserver_methods.gd

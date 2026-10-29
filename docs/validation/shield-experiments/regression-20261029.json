@@ -1,0 +1,377 @@
+{
+  "scope": "All tests/*.gd, except the two display-only capture scripts. Isolated copy; actual MHD source outputs copied read-only from the prior run and all writes stay in this copy.",
+  "timeouts": 0,
+  "skipped": 2,
+  "failed": 1,
+  "tests": [
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 3.2605291,
+      "name": "approximate_flow_regression.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 2.7318904,
+      "name": "continuous_regressions.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 3.1149244,
+      "name": "continuous_view_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 4.0012594,
+      "name": "coupled_integration_tests.gd"
+    },
+    {
+      "exit_code": null,
+      "status": "headless-render-skip",
+      "diagnostics": [],
+      "seconds": 0,
+      "name": "coupled_render_capture.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 0.5831278,
+      "name": "coupled_review_regression.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 2.8915204,
+      "name": "event_failure_state.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 0.6097096,
+      "name": "event_mhd_contract.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 0.5102473,
+      "name": "event_native_format.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 0.6175527,
+      "name": "event_observer_match.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 0.5061888,
+      "name": "event_position_precision.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 2.8770763,
+      "name": "event_review_regressions.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 1.8925516,
+      "name": "flow_detail_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 5.2828182,
+      "name": "flow_regression_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 1.8694816,
+      "name": "flow_view_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 0.5907006,
+      "name": "matched_event_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 3.1027524,
+      "name": "matched_orbit_tests.gd"
+    },
+    {
+      "exit_code": null,
+      "status": "headless-render-skip",
+      "diagnostics": [],
+      "seconds": 0,
+      "name": "mhd_completed_capture.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 16.9009493,
+      "name": "mhd_completed_output.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 0.5799069,
+      "name": "mhd_progress_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 2.0221038,
+      "name": "mhd_publish_regression.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 20.311404,
+      "name": "native_acceleration_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 1.0176809,
+      "name": "native_smoke.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 0.6899486,
+      "name": "observational_comparison.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 2.5785444,
+      "name": "particle_display_changes.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 7.9655889,
+      "name": "particle_gate_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 7.0251632,
+      "name": "particle_line_pause.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 14.4705852,
+      "name": "particle_line_playback.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 1.2899212,
+      "name": "particle_retirement_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 9.5867131,
+      "name": "popup_keyboard_regression.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 3.4347486,
+      "name": "popup_playback_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 2.4910038,
+      "name": "precision_regression_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 2.4232201,
+      "name": "precision_ui_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 3.8615664,
+      "name": "research_regressions.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 4.1046758,
+      "name": "research_replay_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 2.2708372,
+      "name": "run_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 1.3622669,
+      "name": "shield_checkpoint_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 1.785503,
+      "name": "shield_experiments_tests.gd"
+    },
+    {
+      "exit_code": 1,
+      "status": "failed",
+      "diagnostics": [
+        "FAIL: curved field nose/source ratio 1.8..2.2 for the y-axis dipole (actual 2.229404)"
+      ],
+      "seconds": 19.4642218,
+      "name": "shield_fidelity_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 1.1105873,
+      "name": "shield_graph_export_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 15.1759297,
+      "name": "shield_lab_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 4.8792962,
+      "name": "shield_lab_ui_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 13.447173,
+      "name": "shield_multistep_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 0.8480755,
+      "name": "shield_omni_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 1.1596644,
+      "name": "shield_planet_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 1.549725,
+      "name": "shield_sampling_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 0.988363,
+      "name": "shield_satellite_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 2.820487,
+      "name": "solar_source_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 4.0595681,
+      "name": "unified_color_cache_regressions.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 2.5492731,
+      "name": "unified_review_regressions.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 2.5545698,
+      "name": "unified_visualization_tests.gd"
+    },
+    {
+      "exit_code": 0,
+      "status": "passed",
+      "diagnostics": [],
+      "seconds": 2.922248,
+      "name": "worker_lifecycle_tests.gd"
+    }
+  ],
+  "passed": 49,
+  "status": "complete",
+  "completed_at": "2026-10-29T12:28:46.3431222+09:00"
+}

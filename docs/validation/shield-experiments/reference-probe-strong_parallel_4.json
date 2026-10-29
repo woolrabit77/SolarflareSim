@@ -1,0 +1,1145 @@
+{
+	"config": {
+		"collect_trapped_candidates": true,
+		"compute_backend": "Native CPU",
+		"custom_sources": [],
+		"density_1au_m3": 3000000.0,
+		"distance_au": 1.0,
+		"domain_downstream_r": 4.0,
+		"domain_halfheight_r": 23.09483380214871,
+		"domain_upstream_r": 29.130939013390584,
+		"dt_s": 0.5,
+		"electron_temperature_1au_k": 150000.0,
+		"experiment_mode": true,
+		"field_model": "confined",
+		"geometry": "Dipole",
+		"gyro_limit_rad": 0.3,
+		"imf_1au_t": 3e-09,
+		"imf_angle_deg": 45.0,
+		"imf_elevation_deg": 0.0,
+		"ion_charge_c": 1.6021766340000001e-19,
+		"ion_mass_kg": 1.67262192369e-27,
+		"mass_kg": 5.9722e+24,
+		"max_substeps": 65536,
+		"measurement_halfheight_r": 1.0,
+		"measurement_kind": "planet_disk",
+		"measurement_x_r": -1.05,
+		"orbit_phase_deg": 180.0,
+		"placement": "Fixed axis",
+		"planet": "Earth",
+		"planet_angle_deg": 79.0,
+		"planet_b_t": 3e-05,
+		"planet_elevation_deg": 0.0,
+		"planet_field_enabled": false,
+		"pressure_probe_enabled": false,
+		"pressure_probe_halfheight_m": 0.0,
+		"pressure_probe_x_m": 0.0,
+		"radius_m": 6371000.0,
+		"reconnection_entry": "off",
+		"sat_ampere_turns": 100000000.0,
+		"sat_angle_deg": 90.0,
+		"sat_distance_m": 76452000.0,
+		"sat_elevation_deg": 0.0,
+		"sat_moment_am2": 9.999999999999999e+22,
+		"sat_radius_m": 100000.0,
+		"sat_y_m": 0.0,
+		"satellite_absorbing": true,
+		"satellite_enabled": true,
+		"seed": 20261015,
+		"shadow_pressure_enabled": false,
+		"shield_on": true,
+		"source_mode": "Solar launch",
+		"species": "Protons",
+		"speed_m_s": 300000.0,
+		"start_at_arrival": true,
+		"storm_b_factor": 3.0,
+		"storm_density_factor": 4.0,
+		"storm_duration_s": 80.0,
+		"storm_enabled": false,
+		"storm_imf_angle_deg": 135.0,
+		"storm_speed_m_s": 900000.0,
+		"storm_start_s": 20.0,
+		"storm_temperature_factor": 3.0,
+		"substep_overflow": "retire",
+		"temperature_1au_k": 70000.0,
+		"tracers": 300,
+		"validate_trapped_candidates": true,
+		"wind_angle_deg": 0.0
+	},
+	"purpose": "Observed duration of a full-size reference cell including numerical retries; independent process, no physical tuning.",
+	"result": {
+		"area_time_m2_s": 0.0,
+		"attempts": [
+			{
+				"crossings": 401,
+				"dt_s": 0.5,
+				"raw_retired": 11,
+				"retired": 11,
+				"retirement_ratio": 0.02743142144638404,
+				"satellite_boundary_overflows": 11,
+				"satellite_trapped": 0,
+				"trapped_validation": {
+					"accepted": false,
+					"completed": 0,
+					"reach_fraction": 0.0,
+					"reached": 0,
+					"samples": 11,
+					"status": "표본 부족"
+				},
+				"trapped_validation_samples": [
+					{
+						"particle": {
+							"born_time_s": 498542.92495848564,
+							"charge": 1.6021766340000001e-19,
+							"id": 1202,
+							"initial_v": [
+								293855.7685546875,
+								42929.671875,
+								-34274.61328125
+							],
+							"kind": "Protons",
+							"mass": 1.67262192369e-27,
+							"measured": false,
+							"p": [
+								-76678069.82210712,
+								2697442.5760462168,
+								0.0
+							],
+							"source_y_m": 65098128.0,
+							"v": [
+								-1907892.212840708,
+								-3530668.718325551,
+								2961930.85418017
+							],
+							"weight": 6.084245898396143e+20
+						},
+						"time_s": 499483.7841249702
+					},
+					{
+						"particle": {
+							"born_time_s": 499366.42495848564,
+							"charge": 1.6021766340000001e-19,
+							"id": 1553,
+							"initial_v": [
+								325498.408203125,
+								-27257.140625,
+								4832.5478515625
+							],
+							"kind": "Protons",
+							"mass": 1.67262192369e-27,
+							"measured": false,
+							"p": [
+								-76793034.44552106,
+								3242903.0223950245,
+								0.0
+							],
+							"source_y_m": 68188688.0,
+							"v": [
+								-1116871.4247999436,
+								-1062885.9453023444,
+								-35243.8703854559
+							],
+							"weight": 6.739402683108382e+20
+						},
+						"time_s": 499648.8474607975
+					},
+					{
+						"particle": {
+							"born_time_s": 506115.92495848564,
+							"charge": 1.6021766340000001e-19,
+							"id": 4431,
+							"initial_v": [
+								319525.0,
+								22118.869140625,
+								3725.897705078125
+							],
+							"kind": "Protons",
+							"mass": 1.67262192369e-27,
+							"measured": false,
+							"p": [
+								-76739735.1169541,
+								3027701.576781681,
+								0.0
+							],
+							"source_y_m": 77681136.0,
+							"v": [
+								-1952496.8270539213,
+								-1361661.7515500572,
+								-2956971.151319648
+							],
+							"weight": 6.615724034436404e+20
+						},
+						"time_s": 507345.79047990096
+					},
+					{
+						"particle": {
+							"born_time_s": 509887.42495848564,
+							"charge": 1.6021766340000001e-19,
+							"id": 6039,
+							"initial_v": [
+								296018.00341796875,
+								-7898.9423828125,
+								10001.9794921875
+							],
+							"kind": "Protons",
+							"mass": 1.67262192369e-27,
+							"measured": false,
+							"p": [
+								-76754087.84692977,
+								3085880.17184712,
+								0.0
+							],
+							"source_y_m": 69425200.0,
+							"v": [
+								1365106.260011796,
+								-1200117.322649553,
+								617890.0193839325
+							],
+							"weight": 6.129014693179355e+20
+						},
+						"time_s": 510185.8180409198
+					},
+					{
+						"particle": {
+							"born_time_s": 511683.92495848564,
+							"charge": 1.6021766340000001e-19,
+							"id": 6805,
+							"initial_v": [
+								302899.6804199219,
+								-6604.53466796875,
+								-12738.3291015625
+							],
+							"kind": "Protons",
+							"mass": 1.67262192369e-27,
+							"measured": false,
+							"p": [
+								-76793658.2969652,
+								3296961.927046035,
+								0.0
+							],
+							"source_y_m": 68528800.0,
+							"v": [
+								782176.6694886009,
+								-640566.2377972315,
+								-1535049.652970246
+							],
+							"weight": 6.2714989305287e+20
+						},
+						"time_s": 511971.36371647654
+					},
+					{
+						"particle": {
+							"born_time_s": 512574.92495848564,
+							"charge": 1.6021766340000001e-19,
+							"id": 7185,
+							"initial_v": [
+								274265.91015625,
+								12342.1494140625,
+								2355.04638671875
+							],
+							"kind": "Protons",
+							"mass": 1.67262192369e-27,
+							"measured": false,
+							"p": [
+								-76664410.5252244,
+								2517080.7830729177,
+								0.0
+							],
+							"source_y_m": 70379664.0,
+							"v": [
+								-1006229.7881769388,
+								-2731860.358655103,
+								-507224.9771205197
+							],
+							"weight": 5.6786403994907404e+20
+						},
+						"time_s": 513235.15128732513
+					},
+					{
+						"particle": {
+							"born_time_s": 512823.42495848564,
+							"charge": 1.6021766340000001e-19,
+							"id": 7291,
+							"initial_v": [
+								295530.63623046875,
+								12662.1953125,
+								26374.89453125
+							],
+							"kind": "Protons",
+							"mass": 1.67262192369e-27,
+							"measured": false,
+							"p": [
+								-76774790.94930553,
+								3366035.154955632,
+								0.0
+							],
+							"source_y_m": 65765664.0,
+							"v": [
+								3654783.874228264,
+								478390.7022876578,
+								1649162.540206704
+							],
+							"weight": 6.118923818237053e+20
+						},
+						"time_s": 513340.36662422924
+					},
+					{
+						"particle": {
+							"born_time_s": 513072.42495848564,
+							"charge": 1.6021766340000001e-19,
+							"id": 7397,
+							"initial_v": [
+								315821.4091796875,
+								-15915.03515625,
+								42515.796875
+							],
+							"kind": "Protons",
+							"mass": 1.67262192369e-27,
+							"measured": false,
+							"p": [
+								-76721741.22182234,
+								2894870.2882780596,
+								0.0
+							],
+							"source_y_m": 80888896.0,
+							"v": [
+								1772507.4249926866,
+								-1481201.9763798,
+								-71114.23912722385
+							],
+							"weight": 6.53904166277954e+20
+						},
+						"time_s": 513924.2571513766
+					},
+					{
+						"particle": {
+							"born_time_s": 513459.42495848564,
+							"charge": 1.6021766340000001e-19,
+							"id": 7562,
+							"initial_v": [
+								286184.84765625,
+								-26816.65234375,
+								3463.695068359375
+							],
+							"kind": "Protons",
+							"mass": 1.67262192369e-27,
+							"measured": false,
+							"p": [
+								-76746039.27378099,
+								3011018.244357611,
+								0.0
+							],
+							"source_y_m": 76869168.0,
+							"v": [
+								-162674.4876004761,
+								-2031576.183136256,
+								-113415.78466312226
+							],
+							"weight": 5.925420467665985e+20
+						},
+						"time_s": 514102.8281762468
+					},
+					{
+						"particle": {
+							"born_time_s": 513374.92495848564,
+							"charge": 1.6021766340000001e-19,
+							"id": 7526,
+							"initial_v": [
+								305957.6015625,
+								-33481.44921875,
+								53040.89453125
+							],
+							"kind": "Protons",
+							"mass": 1.67262192369e-27,
+							"measured": false,
+							"p": [
+								-76788913.1553728,
+								3317004.1640023966,
+								0.0
+							],
+							"source_y_m": 78195728.0,
+							"v": [
+								-263586.3912243395,
+								-1069911.8097966278,
+								-944342.4586257325
+							],
+							"weight": 6.334812794540484e+20
+						},
+						"time_s": 514385.39323441027
+					},
+					{
+						"particle": {
+							"born_time_s": 514193.42495848564,
+							"charge": 1.6021766340000001e-19,
+							"id": 7875,
+							"initial_v": [
+								261083.4140625,
+								-462.49969482421875,
+								17294.25390625
+							],
+							"kind": "Protons",
+							"mass": 1.67262192369e-27,
+							"measured": false,
+							"p": [
+								-76779236.70887004,
+								3162185.066774922,
+								0.0
+							],
+							"source_y_m": 71867296.0,
+							"v": [
+								509595.99553756794,
+								-1388532.7541684597,
+								313034.36296057806
+							],
+							"weight": 5.405698513124146e+20
+						},
+						"time_s": 514487.8572738324
+					}
+				]
+			}
+		],
+		"backend": "Native CPU Float64 multi-step",
+		"domain_halfheight_r": 23.09483380214871,
+		"eta_disk_particle_pct": 100.0,
+		"eta_energy_pct": 100.0,
+		"eta_particle_pct": 100.0,
+		"eta_surface_energy_pct": 100.0,
+		"field_model": "confined",
+		"final_dt_s": 0.5,
+		"measure_s": 21665.747293569584,
+		"measurement_area_m2": 12742000.0,
+		"measurement_kind": "planet_disk",
+		"numerical_status": "정상",
+		"numerically_reliable": true,
+		"off_crossings": 401,
+		"off_energy_flux_w_m2": 7.081343903561516e-05,
+		"off_energy_j": 19548885.515175622,
+		"off_entry": {
+			"events": [],
+			"exposure_tracers": 0,
+			"exposure_weight": 0.0,
+			"ratio": null,
+			"regions": {
+				"low_day": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"low_night": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"mid_day": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"mid_night": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"polar_day": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"polar_night": {
+					"count": 0,
+					"weight": 0.0
+				}
+			},
+			"shell_tracers": 0,
+			"shell_weight": 0.0
+		},
+		"off_impacts": 400,
+		"off_number": 2.5000085954245134e+23,
+		"off_number_sq": 1.5691436512247988e+44,
+		"off_particle_flux_m2_s": 905597437374.0007,
+		"off_probe_crossings": 0,
+		"off_probe_momentum_flux_pa": null,
+		"off_probe_number_flux_m2_s": null,
+		"off_satellite_impacts": 3,
+		"off_standoff_m": 0.0,
+		"off_surface_energy_flux_w_m2": 2.2561067842237917e-05,
+		"off_surface_energy_j": 19566621.36913718,
+		"off_surface_latitudes": [
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": -85.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 6.0058289073629385e-06,
+				"energy_j": 289372.0896642848,
+				"latitude_deg": -75.0,
+				"number": 3.8800038534433913e+21,
+				"particle_flux_m2_s": 80528289133.63582,
+				"samples": 6
+			},
+			{
+				"energy_flux_w_m2": 2.103422055253821e-05,
+				"energy_j": 1013468.157290549,
+				"latitude_deg": -65.0,
+				"number": 1.311478298687332e+22,
+				"particle_flux_m2_s": 272193295724.32117,
+				"samples": 21
+			},
+			{
+				"energy_flux_w_m2": 1.4485827712798869e-05,
+				"energy_j": 697954.3207816695,
+				"latitude_deg": -55.0,
+				"number": 9.336750024052703e+21,
+				"particle_flux_m2_s": 193781381128.81824,
+				"samples": 15
+			},
+			{
+				"energy_flux_w_m2": 2.0079522797874187e-05,
+				"energy_j": 967469.0306876849,
+				"latitude_deg": -45.0,
+				"number": 1.2627484608390148e+22,
+				"particle_flux_m2_s": 262079567439.74246,
+				"samples": 21
+			},
+			{
+				"energy_flux_w_m2": 2.977966310577653e-05,
+				"energy_j": 1434839.965529541,
+				"latitude_deg": -35.0,
+				"number": 1.8423568597025794e+22,
+				"particle_flux_m2_s": 382375511699.04065,
+				"samples": 29
+			},
+			{
+				"energy_flux_w_m2": 4.714991303025909e-05,
+				"energy_j": 2271771.15290921,
+				"latitude_deg": -25.0,
+				"number": 2.876901312227887e+22,
+				"particle_flux_m2_s": 597092037613.3684,
+				"samples": 46
+			},
+			{
+				"energy_flux_w_m2": 2.6198613744711753e-05,
+				"energy_j": 1262298.2976289033,
+				"latitude_deg": -15.0,
+				"number": 1.644083398061963e+22,
+				"particle_flux_m2_s": 341224463273.27045,
+				"samples": 27
+			},
+			{
+				"energy_flux_w_m2": 3.606557001656102e-05,
+				"energy_j": 1737706.7381708473,
+				"latitude_deg": -5.0,
+				"number": 2.208684401256893e+22,
+				"particle_flux_m2_s": 458405668622.0025,
+				"samples": 35
+			},
+			{
+				"energy_flux_w_m2": 4.371908089335111e-05,
+				"energy_j": 2106467.232325105,
+				"latitude_deg": 5.0,
+				"number": 2.6310108568691736e+22,
+				"particle_flux_m2_s": 546058228286.72327,
+				"samples": 42
+			},
+			{
+				"energy_flux_w_m2": 3.437841095067116e-05,
+				"energy_j": 1656416.253206473,
+				"latitude_deg": 15.0,
+				"number": 2.022656000724299e+22,
+				"particle_flux_m2_s": 419796045046.8564,
+				"samples": 32
+			},
+			{
+				"energy_flux_w_m2": 1.989239758752342e-05,
+				"energy_j": 958452.9874431486,
+				"latitude_deg": 25.0,
+				"number": 1.1760224166013544e+22,
+				"particle_flux_m2_s": 244079843136.40497,
+				"samples": 19
+			},
+			{
+				"energy_flux_w_m2": 3.115372486784866e-05,
+				"energy_j": 1501044.8357567196,
+				"latitude_deg": 35.0,
+				"number": 1.974479272897788e+22,
+				"particle_flux_m2_s": 409797113049.7072,
+				"samples": 32
+			},
+			{
+				"energy_flux_w_m2": 2.3832017675853275e-05,
+				"energy_j": 1148271.2648246079,
+				"latitude_deg": 45.0,
+				"number": 1.4569573798391698e+22,
+				"particle_flux_m2_s": 302387032515.3142,
+				"samples": 23
+			},
+			{
+				"energy_flux_w_m2": 2.4318665304582805e-05,
+				"energy_j": 1171718.8593911114,
+				"latitude_deg": 55.0,
+				"number": 1.4913015318328115e+22,
+				"particle_flux_m2_s": 309515055853.07214,
+				"samples": 24
+			},
+			{
+				"energy_flux_w_m2": 1.5144789821516215e-05,
+				"energy_j": 729704.3498534848,
+				"latitude_deg": 65.0,
+				"number": 9.744353905990152e+21,
+				"particle_flux_m2_s": 202241074597.29797,
+				"samples": 16
+			},
+			{
+				"energy_flux_w_m2": 8.150952186892815e-06,
+				"energy_j": 392728.14851305744,
+				"latitude_deg": 75.0,
+				"number": 4.847166247176302e+21,
+				"particle_flux_m2_s": 100601447775.62619,
+				"samples": 8
+			},
+			{
+				"energy_flux_w_m2": 4.7100220041604005e-06,
+				"energy_j": 226937.68516078265,
+				"latitude_deg": 85.0,
+				"number": 2.6044722610033137e+21,
+				"particle_flux_m2_s": 54055022416.659836,
+				"samples": 4
+			}
+		],
+		"off_surface_samples": 400,
+		"on_area_time_m2_s": 0.0,
+		"on_crossings": 0,
+		"on_energy_flux_w_m2": 0.0,
+		"on_energy_j": 0.0,
+		"on_entry": {
+			"events": [],
+			"exposure_tracers": 0,
+			"exposure_weight": 0.0,
+			"ratio": null,
+			"regions": {
+				"low_day": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"low_night": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"mid_day": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"mid_night": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"polar_day": {
+					"count": 0,
+					"weight": 0.0
+				},
+				"polar_night": {
+					"count": 0,
+					"weight": 0.0
+				}
+			},
+			"shell_tracers": 0,
+			"shell_weight": 0.0
+		},
+		"on_impacts": 0,
+		"on_number": 0.0,
+		"on_number_sq": 0.0,
+		"on_particle_flux_m2_s": 0.0,
+		"on_probe_crossings": 0,
+		"on_probe_momentum_flux_pa": null,
+		"on_probe_number_flux_m2_s": null,
+		"on_satellite_impacts": 0,
+		"on_standoff_m": 0.0,
+		"on_surface_energy_flux_w_m2": 0.0,
+		"on_surface_energy_j": 0.0,
+		"on_surface_latitudes": [
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": -85.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": -75.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": -65.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": -55.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": -45.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": -35.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": -25.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": -15.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": -5.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": 5.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": 15.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": 25.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": 35.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": 45.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": 55.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": 65.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": 75.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			},
+			{
+				"energy_flux_w_m2": 0.0,
+				"energy_j": 0.0,
+				"latitude_deg": 85.0,
+				"number": 0.0,
+				"particle_flux_m2_s": 0.0,
+				"samples": 0
+			}
+		],
+		"on_surface_samples": 0,
+		"overflow_retired": 11,
+		"overflow_retired_raw": 11,
+		"particle_steps": 22409891,
+		"planet_field_enabled": false,
+		"reconnection_entry": "off",
+		"retirement_ratio": 0.02743142144638404,
+		"retry_count": 0,
+		"satellite_boundary_overflows": 11,
+		"satellite_trapped": 0,
+		"shadow_pressure_enabled": false,
+		"trapped_validation": {
+			"accepted": false,
+			"completed": 0,
+			"reach_fraction": 0.0,
+			"reached": 0,
+			"samples": 11,
+			"status": "표본 부족"
+		},
+		"trapped_validation_samples": [
+			{
+				"particle": {
+					"born_time_s": 498542.92495848564,
+					"charge": 1.6021766340000001e-19,
+					"id": 1202,
+					"initial_v": [
+						293855.7685546875,
+						42929.671875,
+						-34274.61328125
+					],
+					"kind": "Protons",
+					"mass": 1.67262192369e-27,
+					"measured": false,
+					"p": [
+						-76678069.82210712,
+						2697442.5760462168,
+						0.0
+					],
+					"source_y_m": 65098128.0,
+					"v": [
+						-1907892.212840708,
+						-3530668.718325551,
+						2961930.85418017
+					],
+					"weight": 6.084245898396143e+20
+				},
+				"time_s": 499483.7841249702
+			},
+			{
+				"particle": {
+					"born_time_s": 499366.42495848564,
+					"charge": 1.6021766340000001e-19,
+					"id": 1553,
+					"initial_v": [
+						325498.408203125,
+						-27257.140625,
+						4832.5478515625
+					],
+					"kind": "Protons",
+					"mass": 1.67262192369e-27,
+					"measured": false,
+					"p": [
+						-76793034.44552106,
+						3242903.0223950245,
+						0.0
+					],
+					"source_y_m": 68188688.0,
+					"v": [
+						-1116871.4247999436,
+						-1062885.9453023444,
+						-35243.8703854559
+					],
+					"weight": 6.739402683108382e+20
+				},
+				"time_s": 499648.8474607975
+			},
+			{
+				"particle": {
+					"born_time_s": 506115.92495848564,
+					"charge": 1.6021766340000001e-19,
+					"id": 4431,
+					"initial_v": [
+						319525.0,
+						22118.869140625,
+						3725.897705078125
+					],
+					"kind": "Protons",
+					"mass": 1.67262192369e-27,
+					"measured": false,
+					"p": [
+						-76739735.1169541,
+						3027701.576781681,
+						0.0
+					],
+					"source_y_m": 77681136.0,
+					"v": [
+						-1952496.8270539213,
+						-1361661.7515500572,
+						-2956971.151319648
+					],
+					"weight": 6.615724034436404e+20
+				},
+				"time_s": 507345.79047990096
+			},
+			{
+				"particle": {
+					"born_time_s": 509887.42495848564,
+					"charge": 1.6021766340000001e-19,
+					"id": 6039,
+					"initial_v": [
+						296018.00341796875,
+						-7898.9423828125,
+						10001.9794921875
+					],
+					"kind": "Protons",
+					"mass": 1.67262192369e-27,
+					"measured": false,
+					"p": [
+						-76754087.84692977,
+						3085880.17184712,
+						0.0
+					],
+					"source_y_m": 69425200.0,
+					"v": [
+						1365106.260011796,
+						-1200117.322649553,
+						617890.0193839325
+					],
+					"weight": 6.129014693179355e+20
+				},
+				"time_s": 510185.8180409198
+			},
+			{
+				"particle": {
+					"born_time_s": 511683.92495848564,
+					"charge": 1.6021766340000001e-19,
+					"id": 6805,
+					"initial_v": [
+						302899.6804199219,
+						-6604.53466796875,
+						-12738.3291015625
+					],
+					"kind": "Protons",
+					"mass": 1.67262192369e-27,
+					"measured": false,
+					"p": [
+						-76793658.2969652,
+						3296961.927046035,
+						0.0
+					],
+					"source_y_m": 68528800.0,
+					"v": [
+						782176.6694886009,
+						-640566.2377972315,
+						-1535049.652970246
+					],
+					"weight": 6.2714989305287e+20
+				},
+				"time_s": 511971.36371647654
+			},
+			{
+				"particle": {
+					"born_time_s": 512574.92495848564,
+					"charge": 1.6021766340000001e-19,
+					"id": 7185,
+					"initial_v": [
+						274265.91015625,
+						12342.1494140625,
+						2355.04638671875
+					],
+					"kind": "Protons",
+					"mass": 1.67262192369e-27,
+					"measured": false,
+					"p": [
+						-76664410.5252244,
+						2517080.7830729177,
+						0.0
+					],
+					"source_y_m": 70379664.0,
+					"v": [
+						-1006229.7881769388,
+						-2731860.358655103,
+						-507224.9771205197
+					],
+					"weight": 5.6786403994907404e+20
+				},
+				"time_s": 513235.15128732513
+			},
+			{
+				"particle": {
+					"born_time_s": 512823.42495848564,
+					"charge": 1.6021766340000001e-19,
+					"id": 7291,
+					"initial_v": [
+						295530.63623046875,
+						12662.1953125,
+						26374.89453125
+					],
+					"kind": "Protons",
+					"mass": 1.67262192369e-27,
+					"measured": false,
+					"p": [
+						-76774790.94930553,
+						3366035.154955632,
+						0.0
+					],
+					"source_y_m": 65765664.0,
+					"v": [
+						3654783.874228264,
+						478390.7022876578,
+						1649162.540206704
+					],
+					"weight": 6.118923818237053e+20
+				},
+				"time_s": 513340.36662422924
+			},
+			{
+				"particle": {
+					"born_time_s": 513072.42495848564,
+					"charge": 1.6021766340000001e-19,
+					"id": 7397,
+					"initial_v": [
+						315821.4091796875,
+						-15915.03515625,
+						42515.796875
+					],
+					"kind": "Protons",
+					"mass": 1.67262192369e-27,
+					"measured": false,
+					"p": [
+						-76721741.22182234,
+						2894870.2882780596,
+						0.0
+					],
+					"source_y_m": 80888896.0,
+					"v": [
+						1772507.4249926866,
+						-1481201.9763798,
+						-71114.23912722385
+					],
+					"weight": 6.53904166277954e+20
+				},
+				"time_s": 513924.2571513766
+			},
+			{
+				"particle": {
+					"born_time_s": 513459.42495848564,
+					"charge": 1.6021766340000001e-19,
+					"id": 7562,
+					"initial_v": [
+						286184.84765625,
+						-26816.65234375,
+						3463.695068359375
+					],
+					"kind": "Protons",
+					"mass": 1.67262192369e-27,
+					"measured": false,
+					"p": [
+						-76746039.27378099,
+						3011018.244357611,
+						0.0
+					],
+					"source_y_m": 76869168.0,
+					"v": [
+						-162674.4876004761,
+						-2031576.183136256,
+						-113415.78466312226
+					],
+					"weight": 5.925420467665985e+20
+				},
+				"time_s": 514102.8281762468
+			},
+			{
+				"particle": {
+					"born_time_s": 513374.92495848564,
+					"charge": 1.6021766340000001e-19,
+					"id": 7526,
+					"initial_v": [
+						305957.6015625,
+						-33481.44921875,
+						53040.89453125
+					],
+					"kind": "Protons",
+					"mass": 1.67262192369e-27,
+					"measured": false,
+					"p": [
+						-76788913.1553728,
+						3317004.1640023966,
+						0.0
+					],
+					"source_y_m": 78195728.0,
+					"v": [
+						-263586.3912243395,
+						-1069911.8097966278,
+						-944342.4586257325
+					],
+					"weight": 6.334812794540484e+20
+				},
+				"time_s": 514385.39323441027
+			},
+			{
+				"particle": {
+					"born_time_s": 514193.42495848564,
+					"charge": 1.6021766340000001e-19,
+					"id": 7875,
+					"initial_v": [
+						261083.4140625,
+						-462.49969482421875,
+						17294.25390625
+					],
+					"kind": "Protons",
+					"mass": 1.67262192369e-27,
+					"measured": false,
+					"p": [
+						-76779236.70887004,
+						3162185.066774922,
+						0.0
+					],
+					"source_y_m": 71867296.0,
+					"v": [
+						509595.99553756794,
+						-1388532.7541684597,
+						313034.36296057806
+					],
+					"weight": 5.405698513124146e+20
+				},
+				"time_s": 514487.8572738324
+			}
+		],
+		"wall_s": 106.107442,
+		"warm_s": 715.6146498172455
+	},
+	"tag": "strong_parallel_4",
+	"timing": {
+		"expected_off_crossings": 399.99999999999994,
+		"measure_s": 21665.747293569584,
+		"particle_steps": 26857800.0,
+		"steps": 44763,
+		"warm_s": 715.6146498172455
+	},
+	"wall_s": 106.107959
+}
