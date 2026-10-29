@@ -47,6 +47,8 @@ var regime_values: Label
 var regime_detail: Label
 var eta_label: Label
 var live_detail: Label
+var entry_events_tree: Tree
+var entry_events_signature: int = 0
 var probe_label: Label
 var theory_detail: Label
 var estimate_label: Label
@@ -61,6 +63,8 @@ var experiment_kind: int = 0
 var comparison_dialog: FileDialog
 var comparison_paths: Array = []
 var comparison_curves: Array = []
+var comparison_omitted: int = 0
+var experiment_chart_warning: Label
 var storm_chart: Control
 var storm_detail: Label
 var experiment1_panel: VBoxContainer
@@ -340,6 +344,10 @@ func _build_results(parent: VBoxContainer) -> void:
 	var live := _scroll(tabs, "실시간")
 	eta_label = _label(live, "η  N/A", 24)
 	live_detail = _label(live, "기준 통과를 기다립니다.", 12)
+	_label(live, "내부 유입 입자별 최초 경계 통과", 12)
+	entry_events_tree = Tree.new(); entry_events_tree.columns = 5; entry_events_tree.hide_root = true; entry_events_tree.column_titles_visible = true; entry_events_tree.custom_minimum_size.y = 140; live.add_child(entry_events_tree)
+	var event_titles := ["분기", "경계각 °", "|Bn|/|B|", "자기위도 °", "낮/밤"]
+	for i in range(event_titles.size()): entry_events_tree.set_column_title(i, event_titles[i]); entry_events_tree.set_column_custom_minimum_width(i, 70)
 	live_chart = Chart.new(); live_chart.x_title = "측정 시각 · s"; live_chart.y_title = "입자 감소율 η · %"; live.add_child(live_chart)
 	_graph_controls(live, live_chart, "live")
 	probe_label = _label(live, "화면을 클릭하여 관측점을 선택하세요.", 12)
@@ -410,7 +418,7 @@ func _build_experiment(parent: VBoxContainer) -> void:
 	var compare_controls := HBoxContainer.new(); parent.add_child(compare_controls)
 	_button(compare_controls, "실험 JSON 비교", func(): comparison_dialog.popup_centered_ratio(0.7))
 	_button(compare_controls, "비교 지우기", func():
-		comparison_paths.clear(); comparison_curves.clear()
+		comparison_paths.clear(); comparison_curves.clear(); comparison_omitted = 0
 		if not experiment.spec.is_empty(): _experiment_updated()
 		else: experiment_chart.set_data([]))
 	comparison_dialog = FileDialog.new(); comparison_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES; comparison_dialog.access = FileDialog.ACCESS_FILESYSTEM
@@ -420,6 +428,7 @@ func _build_experiment(parent: VBoxContainer) -> void:
 	progress_bar = ProgressBar.new(); progress_bar.custom_minimum_size.y = 16; parent.add_child(progress_bar)
 	progress_label = _label(parent, "실험 대기 중", 12)
 	experiment_chart = Chart.new(); experiment_chart.log_x = true; experiment_chart.x_title = "자기 모멘트 · A·m²"; experiment_chart.y_title = "입자 감소율 η · % (95% 구간)"; parent.add_child(experiment_chart)
+	experiment_chart_warning = _label(parent, "", 11)
 	_graph_controls(parent, experiment_chart, "experiment")
 	experiment1_panel = VBoxContainer.new(); parent.add_child(experiment1_panel)
 	_label(experiment1_panel, "실험 1 · 지구 경계와 유입", 15)
@@ -658,7 +667,7 @@ static func _level_label(level: String) -> String:
 static func _interval(eta: float, off: int, on: int) -> String:
 	if not is_finite(eta) or off == 0: return "N/A"
 	var interval := Experiment.counting_interval(eta, off, on)
-	return "[%.1f, %.1f]%%" % [clampf(interval.low_pct, 0, 100), clampf(interval.high_pct, 0, 100)]
+	return "[%.1f, %.1f]%%" % [interval.low_pct, interval.high_pct]
 
 func _published() -> void:
 	if view == null or runner.frame.is_empty(): return
@@ -674,13 +683,16 @@ func _published() -> void:
 	eta_label.text += "\n시험 입자 신뢰도: " + reliability + (" · 참고값" if reliability == "낮음" else "")
 	eta_label.modulate = Color("98a1ae") if reliability == "낮음" else Color.WHITE
 	var off: int = row.off_crossing_tracers; var on: int = row.crossing_tracers
-	live_detail.text = "95%% 계수 근사: %s\n에너지 95%% 계수 근사: %s\nOFF / ON 통과: %d / %d\n플럭스 OFF: %s m⁻²s⁻¹\n플럭스 ON: %s m⁻²s⁻¹\n동압: %s nPa\n보정 자기권계면: %s Rp\n충격파 코: %s Rp (Farris–Russell 근사)\n위성 거품: %s km\n수치 한도 퇴역: %d" % [_interval(particle, off, on), _interval(energy, off, on), off, on, _fmt(row.off_particle_flux_m2_s), _fmt(row.particle_flux_m2_s), _fmt(row.dynamic_pressure_pa * 1e9), _fmt(theory.get("planet_standoff_m", NAN) / config.radius_m), _fmt(theory.get("bow_shock_m", NAN) / config.radius_m), _fmt(theory.get("bubble_m", NAN) / 1000), frame.overflow_retired]
+	var boundary_label := "보정 자기권계면" if config.planet_field_enabled else "가상 자기권계면 · 행성장 ON 가정"
+	var shock_label := "충격파 코" if config.planet_field_enabled else "가상 충격파 코 · 행성장 ON 가정"
+	live_detail.text = "95%% 계수 근사: %s\n에너지 95%% 계수 근사: %s\nOFF / ON 통과: %d / %d\n플럭스 OFF: %s m⁻²s⁻¹\n플럭스 ON: %s m⁻²s⁻¹\n동압: %s nPa\n%s: %s Rp\n%s: %s Rp (Farris–Russell 근사)\n위성 거품: %s km\n수치 한도 퇴역: %d" % [_interval(particle, off, on), _interval(energy, off, on), off, on, _fmt(row.off_particle_flux_m2_s), _fmt(row.particle_flux_m2_s), _fmt(row.dynamic_pressure_pa * 1e9), boundary_label, _fmt(theory.get("planet_standoff_m", NAN) / config.radius_m), shock_label, _fmt(theory.get("bow_shock_m", NAN) / config.radius_m), _fmt(theory.get("bubble_m", NAN) / 1000), frame.overflow_retired]
 	if config.field_model == "confined" and config.planet_field_enabled:
 		var a: Dictionary = frame.off_entry
 		var b: Dictionary = frame.on_entry
 		live_detail.text += "\n1.5 Rp 유입 비율 OFF / ON: %s / %s%%\n내부 통과 표본 OFF / ON: %d / %d" % [_fmt(a.ratio * 100.0), _fmt(b.ratio * 100.0), a.shell_tracers, b.shell_tracers]
 		for region in [["polar", "극"], ["mid", "중위도"], ["low", "저위도"]]:
 			live_detail.text += "\n%s 낮/밤 (OFF→ON): %d/%d → %d/%d" % [region[1], a.regions[region[0] + "_day"].count, a.regions[region[0] + "_night"].count, b.regions[region[0] + "_day"].count, b.regions[region[0] + "_night"].count]
+	_update_entry_events(frame.off_entry.get("events", []), frame.on_entry.get("events", []))
 	if frame.overflow_retired > 0.05 * maxi(off + on, 1): live_detail.text += "\n주의: 수치 한도 퇴역이 측정 통과의 5% 초과"
 	if is_finite(particle) and frame.time_s != _last_sample:
 		_history.append({"x": row.measurement_elapsed_s, "y": particle})
@@ -688,6 +700,17 @@ func _published() -> void:
 		live_chart.set_data([{"name": "입자 η", "color": COLORS[0], "points": _history}], [{"value": 0, "label": "0%"}])
 		_last_sample = frame.time_s
 	_update_probe()
+
+func _update_entry_events(off: Array, on: Array) -> void:
+	var signature := hash([off, on])
+	if signature == entry_events_signature: return
+	entry_events_signature = signature
+	entry_events_tree.clear(); var root := entry_events_tree.create_item()
+	for branch in [["OFF", off], ["ON", on]]:
+		for event in branch[1]:
+			var item := entry_events_tree.create_item(root)
+			var values := [branch[0], _fmt(event.get("boundary_theta_deg", NAN)), _fmt(event.get("boundary_bn_ratio", NAN)), _fmt(event.get("latitude_deg", NAN)), "낮" if event.get("day", false) else "밤"]
+			for i in range(values.size()): item.set_text(i, values[i]); item.set_tooltip_text(i, values[i])
 
 func _update_probe() -> void:
 	if probe_label == null or view == null: return
@@ -798,16 +821,19 @@ func _experiment_updated() -> void:
 	var metric: String = experiment.spec.get("metric_key", "eta_particle_pct")
 	var aggregate: Array = Experiment.aggregate(experiment.results, metric)
 	experiment_chart.y_title = "표면 에너지 감소율 η · % (95% 구간)" if metric == "eta_surface_energy_pct" else "입자 감소율 η · % (95% 구간)"
-	result_sample_label.text = "미리보기 · 정량 사용 불가" if Experiment.is_preview(experiment.spec) else "정량 설정 결과 · 물리 적용 범위와 수치 신뢰를 확인하세요."
-	var groups := {}
+	result_sample_label.text = Experiment.sample_label(experiment.spec) + " · 물리 적용 범위와 수치 신뢰를 확인하세요."
+	var groups := {}; var omitted := 0
 	for row in aggregate:
+		if not _plot_usable(row): omitted += 1; continue
 		var time_label_text := " " + Time.get_time_string_from_unix_time(int(row.omni_utc_s)).substr(0, 5) if row.get("omni_utc_s", 0) > 0 else ""
-		var name := "%s %s %.1fRp %s%s · %s · %s" % [row.planet, Lang.text(row.geometry), row.distance_m / row.planet_radius_m, _level_label(row.level), time_label_text, "진공" if row.field_model == "vacuum" else "가둔", "노출" if row.measurement_kind == "planet_exposure" else ("원반" if row.measurement_kind == "planet_disk" else "측정면")]
+		var sample_note := " · 미리보기" if row.get("preview", false) else (" · seed 4개" if str(row.get("sample_label", "")).contains("seed 4개") else "")
+		var name := "%s %s %.1fRp %s%s · %s · %s%s" % [row.planet, Lang.text(row.geometry), row.distance_m / row.planet_radius_m, _level_label(row.level), time_label_text, "진공" if row.field_model == "vacuum" else "가둔", "노출" if row.measurement_kind == "planet_exposure" else ("원반" if row.measurement_kind == "planet_disk" else "측정면"), sample_note]
 		if not groups.has(name): groups[name] = []
 		groups[name].append({"x": row.moment, "y": row.mean_pct, "lo": row.display_ci_low_pct, "hi": row.display_ci_high_pct})
 	var curves: Array = []
 	for name in groups: curves.append({"name": name, "color": COLORS[curves.size() % COLORS.size()], "points": groups[name]})
 	curves.append_array(comparison_curves)
+	experiment_chart_warning.text = "%d점 제외 · 수치/미수렴/표본 부족 또는 값 없음 (비교 파일 %d점 포함)" % [omitted + comparison_omitted, comparison_omitted] if omitted + comparison_omitted > 0 else "표시된 점은 요청한 seed가 모두 유효한 결과입니다."
 	var target: float = experiment.spec.get("target_pct", experiment_inputs.target_pct.value)
 	experiment_chart.set_data(curves, [{"value": target, "label": "목표 %.0f%%" % target}])
 	_update_storm_chart()
@@ -832,11 +858,17 @@ func load_comparisons(paths: Array) -> void:
 	comparison_paths = paths.duplicate()
 	var rejected := _refresh_comparisons()
 	if not experiment.spec.is_empty(): _experiment_updated()
-	else: experiment_chart.set_data(comparison_curves)
+	else:
+		experiment_chart.set_data(comparison_curves)
+		experiment_chart_warning.text = "비교 파일 %d점 제외 · 수치/미수렴/표본 부족 또는 값 없음" % comparison_omitted if comparison_omitted > 0 else "표시된 점은 요청한 seed가 모두 유효한 결과입니다."
 	_message("비교 곡선 %d개%s" % [comparison_curves.size(), " · 읽지 못하거나 지표가 다른 파일 %d개" % rejected if rejected > 0 else ""])
 
+static func _plot_usable(row: Dictionary) -> bool:
+	var value: Variant = row.get("mean_pct")
+	return (value is float or value is int) and is_finite(float(value)) and int(row.get("excluded_numerical_cells", 0)) == 0 and int(row.get("error_cells", 0)) == 0 and int(row.get("seeds", 0)) >= int(row.get("expected_seeds", 1))
+
 func _refresh_comparisons() -> int:
-	comparison_curves.clear()
+	comparison_curves.clear(); comparison_omitted = 0
 	var metric: String = experiment.spec.get("metric_key", _metric_key(config)) if not experiment.spec.is_empty() else _metric_key(config)
 	var rejected := 0
 	for path in comparison_paths:
@@ -850,13 +882,16 @@ func _refresh_comparisons() -> int:
 		if rows.is_empty(): rejected += 1; continue
 		var groups := {}
 		for row in rows:
-			if not row.get("mean_pct") is float and not row.get("mean_pct") is int: continue
+			if not _plot_usable(row): comparison_omitted += 1; continue
 			var radius: float = row.get("planet_radius_m", saved.get("spec", {}).get("base", {}).get("radius_m", 6371000.0))
 			var stamp := " " + Time.get_time_string_from_unix_time(int(row.omni_utc_s)).substr(0, 5) if row.get("omni_utc_s", 0) > 0 else ""
-			var label := "%s · %s %s %.1fRp %s%s · %s · %s%s" % [str(path).get_file(), row.get("planet", "Earth"), row.geometry, row.distance_m / radius, _level_label(row.level), stamp, row.get("field_model", "vacuum"), row.get("measurement_kind", "gate"), " · 미리보기" if row.get("preview", false) else ""]
+			var sample_note := " · 미리보기" if row.get("preview", false) else (" · seed 4개" if str(row.get("sample_label", "")).contains("seed 4개") else "")
+			var label := "%s · %s %s %.1fRp %s%s · %s · %s%s" % [str(path).get_file(), row.get("planet", "Earth"), row.geometry, row.distance_m / radius, _level_label(row.level), stamp, row.get("field_model", "vacuum"), row.get("measurement_kind", "gate"), sample_note]
 			if not groups.has(label): groups[label] = []
 			var point := {"x": row.moment, "y": row.mean_pct}
-			if row.get("display_ci_low_pct") is float and row.get("display_ci_high_pct") is float: point["lo"] = row.display_ci_low_pct; point["hi"] = row.display_ci_high_pct
+			var lower: Variant = row.get("ci_low_pct", row.get("display_ci_low_pct"))
+			var upper: Variant = row.get("ci_high_pct", row.get("display_ci_high_pct"))
+			if (lower is float or lower is int) and (upper is float or upper is int): point["lo"] = lower; point["hi"] = upper
 			groups[label].append(point)
 		for label in groups:
 			groups[label].sort_custom(func(a, b): return a.x < b.x)
@@ -880,19 +915,21 @@ func _update_experiment_panels() -> void:
 		var event_time := " " + Time.get_time_string_from_unix_time(int(row.omni_utc_s)).substr(0, 5) if row.get("omni_utc_s", 0) > 0 else ""
 		var label := "%s %.1f Rp %s%s%s" % [Lang.text(row.geometry), row.distance_m / row.planet_radius_m, _level_label(row.level), event_time, " · 미리보기" if row.get("preview", false) else ""]
 		if not groups.has(label): groups[label] = {}
-		if not groups[label].has(row.moment): groups[label][row.moment] = {"off": 0.0, "on": 0.0, "n": 0}
+		if not groups[label].has(row.moment): groups[label][row.moment] = {"off": 0.0, "on": 0.0, "n": 0, "expected": row.get("expected_seeds", 1)}
 		groups[label][row.moment].off += row.off_standoff_m / row.planet_radius_m
 		groups[label][row.moment].on += row.on_standoff_m / row.planet_radius_m
 		groups[label][row.moment].n += 1
-	var standoff: Array = []
+	var standoff: Array = []; var incomplete_standoff := 0
 	for label in groups:
 		var moments: Array = groups[label].keys(); moments.sort()
 		var off: Array = []; var on: Array = []
 		for moment in moments:
 			var v: Dictionary = groups[label][moment]
+			if v.n < v.expected: incomplete_standoff += 1; continue
 			off.append({"x": moment, "y": v.off / v.n}); on.append({"x": moment, "y": v.on / v.n})
-		standoff.append({"name": label + " OFF", "color": COLORS[standoff.size() % COLORS.size()], "points": off})
-		standoff.append({"name": label + " ON", "color": COLORS[standoff.size() % COLORS.size()], "points": on})
+		if not off.is_empty():
+			standoff.append({"name": label + " OFF", "color": COLORS[standoff.size() % COLORS.size()], "points": off})
+			standoff.append({"name": label + " ON", "color": COLORS[standoff.size() % COLORS.size()], "points": on})
 	standoff_chart.set_data(standoff, [{"value": 6.6, "label": "정지궤도 6.6 Rp"}])
 	earth_detail.text = "지구 경계 결과를 기다립니다."
 	if not latest.is_empty():
@@ -902,7 +939,8 @@ func _update_experiment_panels() -> void:
 			var off_rp: float = latest.get("off_standoff_m", NAN) / radius; var on_rp: float = latest.get("on_standoff_m", NAN) / radius
 			var off_geo := "N/A" if not is_finite(off_rp) else ("노출" if off_rp < 6.6 else "비노출")
 			var on_geo := "N/A" if not is_finite(on_rp) else ("노출" if on_rp < 6.6 else "비노출")
-			earth_detail.text = "최근 칸 · %s · %.1f Rp · %s A·m²%s\n코 OFF %s → ON %s Rp · 정지궤도 %s / %s\n경계 입자 %s%% · 경계 에너지 %s%% · 내부 유입 %s%%\n상태: %s · %s" % [_level_label(latest.level), latest.distance_m / radius, _fmt(latest.moment), " · 미리보기" if latest.get("preview", false) else "", _fmt(off_rp), _fmt(on_rp), off_geo, on_geo, _fmt(latest.get("eta_particle_pct", NAN)), _fmt(latest.get("eta_energy_pct", NAN)), _fmt(latest.get("eta_entry_pct", NAN)), latest.get("numerical_status", "미확인"), latest.get("shadow_status", "그림자 반복 끔")]
+			earth_detail.text = "최근 칸 · %s · %.1f Rp · %s A·m²%s\n코 OFF %s → ON %s Rp · 정지궤도 %s / %s\n경계 입자 %s%% · 경계 에너지 %s%% · 유입 비율 감소 %s%%\n상태: %s · %s" % [_level_label(latest.level), latest.distance_m / radius, _fmt(latest.moment), " · 미리보기" if latest.get("preview", false) else "", _fmt(off_rp), _fmt(on_rp), off_geo, on_geo, _fmt(latest.get("eta_particle_pct", NAN)), _fmt(latest.get("eta_energy_pct", NAN)), _fmt(latest.get("eta_entry_pct", NAN)), latest.get("numerical_status", "미확인"), latest.get("shadow_status", "그림자 반복 끔")]
+	if incomplete_standoff > 0: earth_detail.text += "\n코 그래프에서 표본 부족/제외 %d점 생략" % incomplete_standoff
 	var regions := ["polar_day", "polar_night", "mid_day", "mid_night", "low_day", "low_night"]
 	var regional_series: Array = []
 	if not latest_valid.is_empty() and latest_valid.get("measurement_kind", "") == "planet_exposure":
@@ -911,7 +949,7 @@ func _update_experiment_panels() -> void:
 			for i in range(regions.size()): points.append({"x": i + 1, "y": latest_valid.get(branch + "_entry", {}).get("regions", {}).get(regions[i], {}).get("weight", 0.0)})
 			regional_series.append({"name": branch.to_upper() + (" · 미리보기" if latest_valid.get("preview", false) else ""), "color": COLORS[regional_series.size()], "points": points, "line": false, "dots": false, "bars": true, "bar_offset": -4.0 if branch == "off" else 4.0})
 	entry_regions_chart.set_data(regional_series, [{"value": 0.0, "label": ""}])
-	entry_regions_detail.text = ("미리보기 · 정량 사용 불가 · " if latest_valid.get("preview", false) else "최근 유효 칸 · ") + "1 극 낮 · 2 극 밤 · 3 중 낮 · 4 중 밤 · 5 저 낮 · 6 저 밤"
+	entry_regions_detail.text = ("미리보기 · 정량 사용 불가 · " if latest_valid.get("preview", false) else "최근 유효 한 칸(개별 seed) · ") + "1 극 낮 · 2 극 밤 · 3 중 낮 · 4 중 밤 · 5 저 낮 · 6 저 밤"
 	_update_surface_latitudes(latest_valid)
 
 func _update_surface_latitudes(latest: Dictionary) -> void:
@@ -919,21 +957,22 @@ func _update_surface_latitudes(latest: Dictionary) -> void:
 	if not latest.is_empty() and latest.get("measurement_kind", "") == "planet_disk":
 		for row in experiment.results:
 			if row.has("error") or not row.get("numerically_reliable", true) or not row.get("shadow_converged", true): continue
-			if row.geometry != latest.geometry or row.distance_m != latest.distance_m or row.level != latest.level or row.moment != latest.moment or row.get("planet", "Earth") != latest.get("planet", "Earth"): continue
+			if row.geometry != latest.geometry or row.distance_m != latest.distance_m or row.level != latest.level or row.moment != latest.moment or row.get("planet", "Earth") != latest.get("planet", "Earth") or row.get("omni_utc_s", 0) != latest.get("omni_utc_s", 0): continue
 			for branch in ["off", "on"]:
 				var key: String = ("진공" if row.field_model == "vacuum" else "가둔") + " " + branch.to_upper() + (" · 미리보기" if row.get("preview", false) else "")
 				var bins: Array = row.get(branch + "_surface_latitudes", [])
 				if bins.size() != 18: continue
-				if not grouped.has(key): grouped[key] = {"sums": PackedFloat64Array(), "n": 0}; grouped[key].sums.resize(18)
+				if not grouped.has(key): grouped[key] = {"sums": PackedFloat64Array(), "n": 0, "expected": row.get("expected_seeds", 1)}; grouped[key].sums.resize(18)
 				for i in range(18): grouped[key].sums[i] += bins[i].energy_flux_w_m2
 				grouped[key].n += 1
 	for key in grouped:
 		var points: Array = []
 		for i in range(18): points.append({"x": -85 + 10 * i, "y": grouped[key].sums[i] / grouped[key].n})
-		curves.append({"name": key, "color": COLORS[curves.size() % COLORS.size()], "points": points})
+		var count_label := " · 유효 %d/%d seed%s" % [grouped[key].n, grouped[key].expected, " · 표본 부족/제외" if grouped[key].n < grouped[key].expected else ""]
+		curves.append({"name": key + count_label, "color": COLORS[curves.size() % COLORS.size()], "points": points})
 	surface_latitude_chart.set_data(curves)
 	surface_latitude_detail.text = "각 위도 구간의 OFF/ON 에너지 플럭스를 기다립니다."
-	if not latest.is_empty() and latest.get("measurement_kind", "") == "planet_disk": surface_latitude_detail.text = "%s · %.1f Rp · %s · %s A·m² · 수치 유효 seed 평균%s" % [latest.get("planet", "Earth"), latest.distance_m / latest.planet_radius_m, _level_label(latest.level), _fmt(latest.moment), " · 미리보기 · 정량 사용 불가" if latest.get("preview", false) else ""]
+	if not latest.is_empty() and latest.get("measurement_kind", "") == "planet_disk": surface_latitude_detail.text = "%s · %.1f Rp · %s%s · %s A·m² · 수치 유효 seed 평균%s" % [latest.get("planet", "Earth"), latest.distance_m / latest.planet_radius_m, _level_label(latest.level), " " + Time.get_time_string_from_unix_time(int(latest.omni_utc_s)).substr(0, 5) + " UTC" if latest.get("omni_utc_s", 0) > 0 else "", _fmt(latest.moment), " · 미리보기 · 정량 사용 불가" if latest.get("preview", false) else ""]
 
 func _update_storm_chart() -> void:
 	var grouped := {}; var reference := {}; var excluded := 0
@@ -944,26 +983,28 @@ func _update_storm_chart() -> void:
 		if row.has("error") or not row.get("numerically_reliable", true) or not row.get("shadow_converged", true): excluded += 1; continue
 		var key := "%s · %.1f Rp · %s A·m²%s" % [Lang.text(row.geometry), row.distance_m / experiment.spec.base.radius_m, _fmt(row.moment), " · 미리보기" if row.get("preview", false) else ""]
 		if not grouped.has(key): grouped[key] = {}
-		if not grouped[key].has(t): grouped[key][t] = {"off": 0.0, "on": 0.0, "n": 0}
+		if not grouped[key].has(t): grouped[key][t] = {"off": 0.0, "on": 0.0, "n": 0, "expected": row.get("expected_seeds", 1)}
 		grouped[key][t].off += row.get("off_standoff_m", NAN) / experiment.spec.base.radius_m
 		grouped[key][t].on += row.get("on_standoff_m", NAN) / experiment.spec.base.radius_m
 		grouped[key][t].n += 1
-	var series: Array = []
+	var series: Array = []; var incomplete := 0
 	for key in grouped:
 		var times: Array = grouped[key].keys(); times.sort()
 		var off: Array = []; var on: Array = []
 		for t in times:
 			var entry: Dictionary = grouped[key][t]
+			if entry.n < entry.expected: incomplete += 1; continue
 			var hour := fmod(float(t), 86400.0) / 3600.0
 			off.append({"x": hour, "y": entry.off / entry.n}); on.append({"x": hour, "y": entry.on / entry.n})
-		series.append({"name": key + " OFF", "color": COLORS[series.size() % COLORS.size()], "points": off})
-		series.append({"name": key + " ON", "color": COLORS[series.size() % COLORS.size()], "points": on})
+		if not off.is_empty():
+			series.append({"name": key + " OFF", "color": COLORS[series.size() % COLORS.size()], "points": off})
+			series.append({"name": key + " ON", "color": COLORS[series.size() % COLORS.size()], "points": on})
 	var times: Array = reference.keys(); times.sort()
 	var shue: Array = []
 	for t in times: shue.append({"x": fmod(float(t), 86400.0) / 3600.0, "y": reference[t]})
 	if not shue.is_empty(): series.append({"name": "Shue 1998", "color": Color("d9dce7"), "points": shue})
 	storm_chart.set_data(series, [{"value": 6.6, "label": "정지궤도 6.6 Rp"}])
-	storm_detail.text = "각 시각의 정상 상태 평균 · Shue 1998 관측 입력 · 제외 %d칸(오류/수치/미수렴)" % excluded
+	storm_detail.text = "각 시각의 정상 상태 평균 · Shue 1998 관측 입력 · 제외 %d칸(오류/수치/미수렴), 표본 부족 %d점" % [excluded, incomplete]
 
 func _experiment_finished() -> void:
 	_experiment_updated()

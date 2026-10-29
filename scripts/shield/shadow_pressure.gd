@@ -27,6 +27,30 @@ static func standoff(c: Dictionary, pressure_pa: float) -> float:
 	var sources := [{"offset": EM.vec(), "moment": EM.mul(EM.direction(c.planet_angle_deg, c.planet_elevation_deg), moment), "radius": c.radius_m}]
 	return Confined.balance_radius(sources, c.radius_m, pressure_pa)
 
+## Entry efficiency is the shell weight divided by that branch's exposure
+## weight. Keep the raw shell-weight change separately: feedback changes the
+## exposed population, so the two reductions are generally different.
+static func entry_metrics(off_entry: Dictionary, on_entry: Dictionary) -> Dictionary:
+	var off_exposure: float = off_entry.get("exposure_weight", 0.0)
+	var on_exposure: float = on_entry.get("exposure_weight", 0.0)
+	var off_shell: float = off_entry.get("shell_weight", 0.0)
+	var on_shell: float = on_entry.get("shell_weight", 0.0)
+	var off_ratio := off_shell / off_exposure if off_exposure > 0.0 else NAN
+	var on_ratio := on_shell / on_exposure if on_exposure > 0.0 else NAN
+	var region_metrics := {}
+	for name in ["polar_day", "polar_night", "mid_day", "mid_night", "low_day", "low_night"]:
+		var off_weight: float = off_entry.get("regions", {}).get(name, {}).get("weight", 0.0)
+		var on_weight: float = on_entry.get("regions", {}).get(name, {}).get("weight", 0.0)
+		var off_part := off_weight / off_exposure if off_exposure > 0.0 else NAN
+		var on_part := on_weight / on_exposure if on_exposure > 0.0 else NAN
+		region_metrics[name] = {"off_weight": off_weight, "on_weight": on_weight, "off_ratio": off_part, "on_ratio": on_part,
+			"eta_pct": (1.0 - on_part / off_part) * 100.0 if is_finite(off_part) and off_part > 0.0 and is_finite(on_part) else NAN,
+			"eta_weight_pct": (1.0 - on_weight / off_weight) * 100.0 if off_weight > 0.0 else NAN}
+	return {"off_entry_ratio": off_ratio, "on_entry_ratio": on_ratio,
+		"eta_entry_pct": (1.0 - on_ratio / off_ratio) * 100.0 if is_finite(off_ratio) and off_ratio > 0.0 and is_finite(on_ratio) else NAN,
+		"eta_entry_weight_pct": (1.0 - on_shell / off_shell) * 100.0 if off_shell > 0.0 else NAN,
+		"entry_region_reductions": region_metrics}
+
 ## The line must lie outside the planetary boundary and must not intersect
 ## the satellite boundary. A line wholly inside the satellite tail is reported
 ## separately: it does not cross that boundary, but remains a model limitation.
@@ -108,14 +132,6 @@ static func run(c: Dictionary, timing: Dictionary, flag: RefCounted, attempt: Ca
 	final_row["standoff_change_m"] = final_row.on_standoff_m - off_r0
 	final_row["off_geo_exposed"] = off_r0 < 6.6 * c.radius_m
 	final_row["on_geo_exposed"] = final_row.on_standoff_m < 6.6 * c.radius_m
-	var off_entry: Dictionary = final_row.off_entry
-	var on_entry: Dictionary = final_row.on_entry
-	final_row["eta_entry_pct"] = (1.0 - on_entry.shell_weight / off_entry.shell_weight) * 100.0 if off_entry.shell_weight > 0.0 else NAN
-	var regional := {}
-	for name in ["polar_day", "polar_night", "mid_day", "mid_night", "low_day", "low_night"]:
-		var off_weight: float = off_entry.get("regions", {}).get(name, {}).get("weight", 0.0)
-		var on_weight: float = on_entry.get("regions", {}).get(name, {}).get("weight", 0.0)
-		regional[name] = {"off_weight": off_weight, "on_weight": on_weight, "eta_pct": (1.0 - on_weight / off_weight) * 100.0 if off_weight > 0.0 else NAN}
-	final_row["entry_region_reductions"] = regional
+	final_row.merge(entry_metrics(final_row.off_entry, final_row.on_entry), true)
 	final_row["wall_s"] = total_wall; final_row["particle_steps"] = total_work
 	return final_row

@@ -26,6 +26,10 @@ func run() -> void:
 	check(lab.config.sat_distance_m == 1.5e9, "L1 preset selects 1.5e9 m")
 	lab.select_preset(2)
 	check(lab.config.sat_distance_m == 12.0 * lab.config.radius_m, "nearby preset returns to 12 Rp")
+	check(lab.live_detail.text.contains("가상 자기권계면 · 행성장 ON 가정") and lab.live_detail.text.contains("가상 충격파 코"), "live view labels hypothetical planetary boundaries when the intrinsic field is off")
+	lab._update_entry_events([{"boundary_theta_deg": 25.0, "boundary_bn_ratio": 0.125, "latitude_deg": 65.0, "day": true}], [])
+	var first_event: TreeItem = lab.entry_events_tree.get_root().get_first_child()
+	check(first_event != null and first_event.get_text(0) == "OFF" and absf(first_event.get_text(1).to_float() - 25.0) < 1e-9 and absf(first_event.get_text(2).to_float() - 0.125) < 1e-9, "live entry table shows each particle's first boundary angle and normal-field ratio")
 	var before: float = lab.theory.bubble_m
 	lab.set_parameter("sat_moment_am2", 1e18, true)
 	check(lab.theory.bubble_m > before, "moment edit changes the theory card")
@@ -61,12 +65,13 @@ func run() -> void:
 		files_ok = files_ok and FileAccess.file_exists(experiment.get("base", "") + suffix)
 	check(files_ok, "experiment writes both metric summaries, selected minimum and JSON")
 	var comparison_fixture := IO.read_json(experiment.get("base", "") + ".json")
-	comparison_fixture.shield_experiment.disk_summary = [{"geometry": "Dipole", "planet": "Earth", "planet_radius_m": lab.config.radius_m, "distance_m": 2 * lab.config.radius_m, "level": "Quiet", "moment": 1e12, "field_model": "vacuum", "measurement_kind": "planet_disk", "mean_pct": 50.0, "display_ci_low_pct": 40.0, "display_ci_high_pct": 60.0, "preview": true}]
+	comparison_fixture.shield_experiment.disk_summary = [{"geometry": "Dipole", "planet": "Earth", "planet_radius_m": lab.config.radius_m, "distance_m": 2 * lab.config.radius_m, "level": "Quiet", "moment": 1e12, "field_model": "vacuum", "measurement_kind": "planet_disk", "mean_pct": 50.0, "display_ci_low_pct": 40.0, "display_ci_high_pct": 60.0, "preview": true, "seeds": 1, "expected_seeds": 1, "excluded_numerical_cells": 0, "error_cells": 0}, {"geometry": "Dipole", "planet": "Earth", "planet_radius_m": lab.config.radius_m, "distance_m": 2 * lab.config.radius_m, "level": "Quiet", "moment": 1e13, "field_model": "vacuum", "measurement_kind": "planet_disk", "mean_pct": 70.0, "preview": false, "seeds": 1, "expected_seeds": 5, "excluded_numerical_cells": 4, "error_cells": 0}]
 	comparison_fixture.shield_experiment.surface_summary = []
 	var comparison_path := "res://.scratch/shield-experiments/comparison-test.json"
 	IO.write_json(comparison_path, comparison_fixture)
 	lab.load_comparisons([comparison_path])
 	check(not lab.comparison_curves.is_empty() and lab.comparison_curves[0].name.contains("미리보기"), "saved experiment JSON overlays its labeled preview curve")
+	check(lab.comparison_omitted == 1 and lab.experiment_chart_warning.text.contains("1점") and lab.comparison_curves[0].points.size() == 1, "comparison hides incomplete or numerically excluded points with a warning")
 	var checkpoint_path: String = lab.experiment.checkpoint_path
 	check(FileAccess.file_exists(checkpoint_path) and lab.resume_experiment(checkpoint_path).is_empty() and lab.experiment.results.size() == 2, "UI resumes a saved checkpoint and restores completed results")
 	var bundle_base := ProjectSettings.globalize_path("res://.scratch/shield-experiments/ui-bundle-test")
@@ -80,6 +85,10 @@ func run() -> void:
 	var old_results: Array = lab.experiment.results
 	lab.experiment.results = [surface_row]; lab._update_surface_latitudes(surface_row)
 	check(not lab.surface_latitude_chart.series.is_empty() and lab.surface_latitude_chart.series[0].name.contains("미리보기") and lab.surface_latitude_detail.text.contains("정량 사용 불가"), "surface graph labels preview values as non-quantitative")
+	surface_row["omni_utc_s"] = 1426591800.0
+	var other_time := surface_row.duplicate(true); other_time.omni_utc_s = 1426582800.0; other_time.off_surface_latitudes[0].energy_flux_w_m2 += 1.0
+	lab.experiment.results = [surface_row, other_time]; lab._update_surface_latitudes(surface_row)
+	check(absf(lab.surface_latitude_chart.series[0].points[0].y - surface_row.off_surface_latitudes[0].energy_flux_w_m2) < 1e-12 and lab.surface_latitude_detail.text.contains("11:30 UTC"), "surface latitude averages keep distinct observed timestamps separate")
 	lab.experiment.results = old_results
 	var switched := single.duplicate(true); switched.metric_key = "eta_surface_energy_pct"
 	check(lab.start_experiment(switched).is_empty() and lab.comparison_curves.is_empty() and lab.experiment_chart.series.is_empty(), "starting with a different metric clears mismatched comparison curves and old results")

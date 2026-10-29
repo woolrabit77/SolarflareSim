@@ -41,6 +41,7 @@ var checkpoint_every: int = 5
 var checkpoint_hashes: Dictionary = {}
 var checkpoint_error: String = ""
 var elapsed_before_s: float = 0.0
+var finished_elapsed_s: float = -1.0
 var heartbeat_ms: int = 0
 
 static func cell_config(base: Dictionary, geometry: String, distance_m: float, level: String, moment: float, seed: int, gate_halfheight_r: float, tracers: int, as_experiment: bool = true) -> Dictionary:
@@ -152,7 +153,7 @@ func build_cells(s: Dictionary) -> Array:
 								var seed: int = (int(s.base.seed) + 7919 * k) % 2147483648
 								var c := template.duplicate(true); c.seed = seed
 								cells.append({"config": c, "timing": timing.duplicate(), "error": error,
-									"meta": {"geometry": geometry, "distance_m": distance, "level": level, "moment": moment, "seed": seed, "seed_index": k, "expected_seeds": s.get("seeds", DEFAULT_SEEDS), "planet": c.planet, "planet_radius_m": c.radius_m, "distance_au": c.distance_au, "field_model": c.field_model, "measurement_kind": c.measurement_kind, "reconnection_entry": c.get("reconnection_entry", "off"), "shadow_pressure_enabled": c.get("shadow_pressure_enabled", false), "omni_utc_s": c.get("omni_utc_s", 0.0) if level == "Storm2015" else 0.0, "shue_rp": shue, "planet_field_enabled": c.planet_field_enabled, "preview": is_preview(s), "sample_label": "미리보기 · 정량 사용 불가" if is_preview(s) else "정량 설정"}})
+									"meta": {"geometry": geometry, "distance_m": distance, "level": level, "moment": moment, "seed": seed, "seed_index": k, "expected_seeds": s.get("seeds", DEFAULT_SEEDS), "planet": c.planet, "planet_radius_m": c.radius_m, "distance_au": c.distance_au, "field_model": c.field_model, "measurement_kind": c.measurement_kind, "reconnection_entry": c.get("reconnection_entry", "off"), "shadow_pressure_enabled": c.get("shadow_pressure_enabled", false), "omni_utc_s": c.get("omni_utc_s", 0.0) if level == "Storm2015" else 0.0, "shue_rp": shue, "planet_field_enabled": c.planet_field_enabled, "preview": is_preview(s), "sample_label": sample_label(s)}})
 	for i in range(cells.size()): cells[i].meta["cell_index"] = i
 	return cells
 
@@ -162,7 +163,13 @@ static func excluded(s: Dictionary, geometry: String, distance: float, level: St
 	return false
 
 static func is_preview(s: Dictionary) -> bool:
-	return s.get("preview", false) or s.get("seeds", DEFAULT_SEEDS) < DEFAULT_SEEDS or s.get("target_crossings", DEFAULT_CROSSINGS) < DEFAULT_CROSSINGS or s.get("tracers", DEFAULT_TRACERS) < DEFAULT_TRACERS
+	var reduced_reference: bool = s.get("reference_budget_reduced_seeds", false) and int(s.get("seeds", DEFAULT_SEEDS)) == 4
+	return s.get("preview", false) or (s.get("seeds", DEFAULT_SEEDS) < DEFAULT_SEEDS and not reduced_reference) or s.get("target_crossings", DEFAULT_CROSSINGS) < DEFAULT_CROSSINGS or s.get("tracers", DEFAULT_TRACERS) < DEFAULT_TRACERS
+
+static func sample_label(s: Dictionary) -> String:
+	if is_preview(s): return "미리보기 · 정량 사용 불가"
+	if s.get("reference_budget_reduced_seeds", false) and int(s.get("seeds", DEFAULT_SEEDS)) == 4: return "기준 실행 시간 제약 · seed 4개"
+	return "정량 설정"
 
 static func calibrated_cost() -> float:
 	var data := IO.read_json("res://assets/research/shield-performance-calibration.json")
@@ -201,6 +208,7 @@ func start(s: Dictionary) -> String:
 	last_error = ""
 	started_ms = Time.get_ticks_msec()
 	elapsed_before_s = 0.0
+	finished_elapsed_s = -1.0
 	measured_us_per_step = calibrated_cost()
 	checkpoint_base = spec.get("checkpoint_base", "")
 	if checkpoint_base.is_empty(): checkpoint_base = Checkpoint.new_base()
@@ -232,10 +240,11 @@ func resume(path: String = "") -> String:
 	spec = saved.spec.duplicate(true); results = saved.results.duplicate(true)
 	queue = cells.filter(func(cell): return not complete.has(int(cell.meta.cell_index)))
 	running.clear(); total = cells.size(); flag = Flag.new(); last_error = ""
-	started_ms = Time.get_ticks_msec(); elapsed_before_s = saved.elapsed_s; heartbeat_ms = started_ms
+	started_ms = Time.get_ticks_msec(); elapsed_before_s = saved.elapsed_s; heartbeat_ms = started_ms; finished_elapsed_s = -1.0
 	measured_us_per_step = calibrated_cost()
 	checkpoint_base = saved.checkpoint_base; checkpoint_sequence = saved.sequence + 1; checkpoint_path = source
 	checkpoint_every = maxi(1, int(spec.get("checkpoint_every", 5))); checkpoint_hashes = hashes; checkpoint_error = ""
+	if queue.is_empty(): finished_elapsed_s = saved.elapsed_s
 	if not _save_checkpoint("running" if not queue.is_empty() else "complete"): return checkpoint_error
 	_log_checkpoint("resume: %d/%d cells" % [results.size(), total])
 	if not checkpoint_error.is_empty(): return checkpoint_error
@@ -288,6 +297,7 @@ func _process(_delta: float) -> void:
 		job.config = cell.config; job.timing = cell.timing; job.meta = cell.meta; job.flag = flag
 		running.append({"job": job, "task": WorkerThreadPool.add_task(job.run, false, "Shield experiment cell")})
 	if running.is_empty() and (queue.is_empty() or flag.cancelled):
+		finished_elapsed_s = elapsed_s()
 		active = false
 		queue.clear()
 		var status := "cancelled" if flag.cancelled else "complete"
@@ -300,7 +310,7 @@ func _exit_tree() -> void:
 	for item in running: WorkerThreadPool.wait_for_task_completion(item.task)
 
 func elapsed_s() -> float:
-	return elapsed_before_s + float(Time.get_ticks_msec() - started_ms) / 1000.0
+	return finished_elapsed_s if finished_elapsed_s >= 0.0 else elapsed_before_s + float(Time.get_ticks_msec() - started_ms) / 1000.0
 
 func eta_remaining_s() -> float:
 	var work := 0.0
@@ -326,7 +336,7 @@ static func aggregate(rows: Array, key: String = "eta_particle_pct") -> Array:
 	var groups := {}
 	for row in rows:
 		var id := group_id(row)
-		if not groups.has(id): groups[id] = {"geometry": row.geometry, "distance_m": row.distance_m, "level": row.level, "moment": row.moment, "planet": row.get("planet", "Earth"), "planet_radius_m": row.get("planet_radius_m", 6371000.0), "distance_au": row.get("distance_au", 1.0), "field_model": row.get("field_model", "vacuum"), "measurement_kind": row.get("measurement_kind", "gate"), "reconnection_entry": row.get("reconnection_entry", "off"), "shadow_pressure_enabled": row.get("shadow_pressure_enabled", false), "omni_utc_s": row.get("omni_utc_s", 0), "planet_field_enabled": row.get("planet_field_enabled", false), "comparison": row.get("comparison", false), "values": [], "off_crossings": 0, "on_crossings": 0, "excluded_numerical_cells": 0, "error_cells": 0, "expected_seeds": row.get("expected_seeds", 1), "preview": false}
+		if not groups.has(id): groups[id] = {"geometry": row.geometry, "distance_m": row.distance_m, "level": row.level, "moment": row.moment, "planet": row.get("planet", "Earth"), "planet_radius_m": row.get("planet_radius_m", 6371000.0), "distance_au": row.get("distance_au", 1.0), "field_model": row.get("field_model", "vacuum"), "measurement_kind": row.get("measurement_kind", "gate"), "reconnection_entry": row.get("reconnection_entry", "off"), "shadow_pressure_enabled": row.get("shadow_pressure_enabled", false), "omni_utc_s": row.get("omni_utc_s", 0), "planet_field_enabled": row.get("planet_field_enabled", false), "comparison": row.get("comparison", false), "values": [], "off_crossings": 0, "on_crossings": 0, "excluded_numerical_cells": 0, "error_cells": 0, "expected_seeds": row.get("expected_seeds", 1), "sample_label": row.get("sample_label", ""), "preview": false}
 		if row.has("error"): groups[id].error_cells += 1; continue
 		var quality: bool = row.get("numerically_reliable", true) and row.get("shadow_converged", true)
 		if not quality: groups[id].excluded_numerical_cells += 1
@@ -358,7 +368,7 @@ static func aggregate(rows: Array, key: String = "eta_particle_pct") -> Array:
 			count_half = 196.0 * sqrt(maxf(g.on_crossings, 1) / (float(g.off_crossings) * g.off_crossings) + ratio * ratio / g.off_crossings)
 			if n == 1: half = count_half
 		g.erase("values")
-		g.merge({"seeds": n, "mean_pct": mean, "ci_low_pct": mean - half, "ci_high_pct": mean + half, "counting_ci_low_pct": mean - count_half, "counting_ci_high_pct": mean + count_half, "display_ci_low_pct": clampf(mean - half, 0, 100), "display_ci_high_pct": clampf(mean + half, 0, 100), "eligible_minimum": not g.preview and g.excluded_numerical_cells == 0 and g.error_cells == 0 and n >= g.expected_seeds, "ci_method": "Student t over seeds" if n >= 2 else "counting (Poisson) approximation"})
+		g.merge({"seeds": n, "mean_pct": mean, "ci_low_pct": mean - half, "ci_high_pct": mean + half, "counting_ci_low_pct": mean - count_half, "counting_ci_high_pct": mean + count_half, "display_ci_low_pct": mean - half, "display_ci_high_pct": mean + half, "eligible_minimum": not g.preview and g.excluded_numerical_cells == 0 and g.error_cells == 0 and n >= g.expected_seeds, "ci_method": "Student t over seeds" if n >= 2 else "counting (Poisson) approximation"})
 		out.append(g)
 	out.sort_custom(func(a, b):
 		if a.geometry != b.geometry: return a.geometry < b.geometry
@@ -442,9 +452,9 @@ func export_results(target_pct: float) -> Dictionary:
 		file.flush()
 		if file.get_error() != OK: return {"error": "CSV 쓰기 실패: " + base + suffix}
 	var data := IO.metadata(spec.base)
-	data["shield_experiment"] = {"spec": spec, "cells": results, "summary": agg, "disk_summary": disk_agg, "surface_summary": surface_agg, "selected_metric": metric, "minimum_moments": mins,
+	data["shield_experiment"] = {"spec": spec, "cells": results, "summary": agg, "disk_summary": disk_agg, "surface_summary": surface_agg, "selected_metric": metric, "minimum_moments": mins, "elapsed_s": elapsed_s(),
 		"method": {"measurement": "paired OFF/ON selected measurement_kind after warm-up; gate: first +x plane crossing / area-time; planet_exposure: first inward dayside Shue radial-offset crossing / integrated curve-length-time; common random numbers per seed", "ci": "95% Student t over seeds; single seed uses counting approximation; separate raw counting_ci columns retained",
 			"wind_levels": "steady presets (Config.WIND), no CME slab", "dt_s": DT_S, "domain": "auto: sunward extent = distance + 4 Rp, half-height covers gate, 3σ thermal spread and bubble"},
-			"limits": ["2D3V prescribed field; no self-consistent currents", "eta is the selected local first-crossing observable", "see regime classification for applicability"], "preview": is_preview(spec), "sample_label": "미리보기 · 정량 사용 불가" if is_preview(spec) else "정량 설정"}
+			"limits": ["2D3V prescribed field; no self-consistent currents", "eta is the selected local first-crossing observable", "see regime classification for applicability"], "preview": is_preview(spec), "sample_label": sample_label(spec)}
 	var msg := IO.write_json(base + ".json", data)
 	return {"error": msg} if not msg.is_empty() else {"base": base}

@@ -177,6 +177,12 @@ func run() -> void:
 	open_cell.reconnection_entry = "literature"
 	var separated := Experiment.aggregate([cell, open_cell])
 	check(separated.size() == 2 and Experiment.minimum_moments(separated, 40.0).size() == 2, "aggregation and minimum thresholds keep reconnection settings separate")
+	var negative_a := cell.duplicate(true); negative_a.eta_particle_pct = -19.0
+	var negative_b := cell.duplicate(true); negative_b.eta_particle_pct = -21.0
+	var negative_ci: Dictionary = Experiment.aggregate([negative_a, negative_b])[0]
+	check(negative_ci.display_ci_low_pct == negative_ci.ci_low_pct and negative_ci.display_ci_high_pct == negative_ci.ci_high_pct and negative_ci.display_ci_high_pct < 0.0, "negative shielding confidence intervals are shown without clipping")
+	var reduced_reference := {"seeds": 4, "target_crossings": 400, "tracers": 300, "reference_budget_reduced_seeds": true}
+	check(not Experiment.is_preview(reduced_reference) and Experiment.sample_label(reduced_reference).contains("seed 4개") and Experiment.is_preview({"seeds": 4, "target_crossings": 400, "tracers": 300}), "only the explicitly authorized reference-budget reduction uses and labels four seeds")
 	for backend in ["GDScript", "Native CPU", "CUDA GPU"]:
 		var pressure := pressure_fixture(backend)
 		var ok: bool = pressure.step()
@@ -210,6 +216,10 @@ func run() -> void:
 	var feedback := Shadow.run(shadow_config, {}, null, simulated)
 	check(not feedback.has("error") and feedback.shadow_converged and attempts.size() == 2 and absf(feedback.on_standoff_m / feedback.off_standoff_m - 1.0) < 1e-12, "satellite-off pressure iteration converges with unchanged standoff")
 	check(feedback.entry_region_reductions.size() == 6 and is_nan(feedback.entry_region_reductions.low_day.eta_pct), "regional entry reductions preserve an undefined zero baseline")
+	var entry_change := Shadow.entry_metrics({"shell_weight": 10.0, "exposure_weight": 100.0, "regions": {"polar_day": {"weight": 5.0}}}, {"shell_weight": 8.0, "exposure_weight": 50.0, "regions": {"polar_day": {"weight": 4.0}}})
+	check(absf(entry_change.eta_entry_pct - (-60.0)) < 1e-9 and absf(entry_change.eta_entry_weight_pct - 20.0) < 1e-9 and absf(entry_change.entry_region_reductions.polar_day.eta_pct - (-60.0)) < 1e-9, "entry-ratio reduction uses each branch exposure while raw shell-weight change remains separate")
+	var undefined_entry := Shadow.entry_metrics({"shell_weight": 1.0, "exposure_weight": 0.0}, {"shell_weight": 0.0, "exposure_weight": 10.0})
+	check(is_nan(undefined_entry.eta_entry_pct), "entry-ratio change is undefined without a valid OFF exposure baseline")
 	var overlap := shadow_config.duplicate(true)
 	overlap.sat_distance_m = 2.0 * overlap.radius_m
 	check(Shadow.probe(overlap, feedback.off_standoff_m).get("overlap", false), "satellite within the planetary magnetopause is excluded")

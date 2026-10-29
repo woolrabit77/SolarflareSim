@@ -40,6 +40,9 @@ func run() -> void:
 	var full := Experiment.new(); root.add_child(full); full.workers = 1
 	check(full.start(full_spec).is_empty() and await wait_until_done(full) and full.results.size() == 2, "uninterrupted comparison run completes")
 	check(comparable(resumed.results) == comparable(full.results), "resumed and uninterrupted runs produce identical scientific results")
+	var finished_time: float = full.elapsed_s()
+	await create_timer(0.05).timeout
+	check(full.elapsed_s() == finished_time, "completed run time excludes later idle time")
 	var tampered := IO.read_json(resumed.checkpoint_path)
 	tampered.results_base64 += "A"
 	var tampered_path := "%s-%08d.json" % [base + "-tampered", int(tampered.sequence)]

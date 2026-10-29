@@ -134,7 +134,7 @@ func run() -> void:
 	var preview_row: Dictionary = template.duplicate(); preview_row.preview = true
 	check(is_nan(Experiment.minimum_moments(Experiment.aggregate([preview_row]), 50)[0].min_moment_ci), "preview results cannot create a quantitative required moment")
 	var raw_ci: Dictionary = Experiment.aggregate([template])[0]
-	check(raw_ci.ci_high_pct > 100 and raw_ci.display_ci_high_pct == 100, "export retains raw CI while display is clipped to physical endpoints")
+	check(raw_ci.ci_high_pct > 100 and raw_ci.display_ci_high_pct == raw_ci.ci_high_pct, "display and export retain the same statistical confidence interval")
 	var exp_node := Experiment.new()
 	var spec := {"base": Config.defaults(), "geometries": ["Dipole"], "distances_m": [12 * beam.radius_m], "levels": ["Quiet"], "moments": [1e20], "gate_halfheight_r": 2, "both_models": true}
 	var cells := exp_node.build_cells(spec)
