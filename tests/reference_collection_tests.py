@@ -40,6 +40,9 @@ class ReferenceCollectionTests(unittest.TestCase):
         partial = collector.minimum_moments(rows[:2], 50.0, theories, {collector.group_key(rows[0]): 3})[0]
         self.assertIsNone(partial["min_moment_ci"])
         self.assertIn("미완료", partial["status"])
+        unstarted = collector.minimum_moments([], 90.0, theories, {collector.group_key(rows[0]): 5}, "eta_disk_particle_pct")[0]
+        self.assertIsNone(unstarted["min_moment_ci"])
+        self.assertIn("미착수", unstarted["status"])
 
     def test_earth_summary_requires_all_seeds_and_preserves_entry_ratio(self) -> None:
         base = {"geometry": "Dipole", "distance_m": 30 * 6371000.0, "level": "Severe", "field_model": "confined",
@@ -75,7 +78,8 @@ class ReferenceCollectionTests(unittest.TestCase):
                                "radius_m": 6371000.0, "distance_au": 1.0},
                       "geometries": ["Dipole"], "distances_m": [12 * 6371000.0], "levels": ["Quiet"],
                       "moments": [1e20], "seeds": 1, "tracers": 16, "target_crossings": 2,
-                      "both_models": False, "event_times": []}
+                      "both_models": False, "event_times": [], "gate_halfheight_r": 2.0, "exclude": [],
+                      "reference_priority_script_sha256": "b" * 64}
         payload = {"shield_experiment": {"spec": saved_spec, "cells": [{"cell_index": 0}], "summary": [sample],
                                          "disk_summary": [sample], "surface_summary": [surface],
                                          "minimum_moments": [dict(sample, theory_required_moment=1e19)]}}
@@ -95,10 +99,12 @@ class ReferenceCollectionTests(unittest.TestCase):
         result_path.write_text(json.dumps(payload), encoding="utf-8")
         marker = {"task_id": task["id"], "dataset": task["dataset"], "result_json": str(result_path),
                   "result_sha256": collector.sha256(result_path), "completed": task["cells"], "total": task["cells"],
-                  "source_sha256": {"fixture": "a" * 64}}
+                  "source_sha256": {"fixture": "a" * 64}, "priority_script_sha256": "b" * 64}
         (parts / "done-smoke-001.json").write_text(json.dumps(marker), encoding="utf-8")
+        (parts / "priority-done-smoke-001.json").write_text(json.dumps(marker), encoding="utf-8")
         run = collector.verify_and_load(folder)
         self.assertFalse(run["missing"])
+        self.assertEqual(run["completed_cells"], 1, "normal and priority copies of one task must not be counted twice")
         output = collector.save_outputs(run, folder / "result", folder / "reports", False)
         summary = collector.read_json(Path(output["data"]))
         self.assertEqual(summary["completed_cells"], 1)
@@ -113,18 +119,46 @@ class ReferenceCollectionTests(unittest.TestCase):
         unfinished["completed"] = {}; unfinished["missing"] = [task["id"]]; unfinished["completed_cells"] = 0
         checkpoint = folder / "saved-checkpoint.json"
         checkpoint.write_text("checkpoint fixture", encoding="utf-8")
-        extracted = {"schema": "shield-reference-partial-checkpoints/1", "schedule_sha256": unfinished["launch"]["schedule_sha256"],
+        extracted = {"schema": "shield-reference-partial-checkpoints/1", "schedule_sha256": unfinished["launch"]["schedule_sha256"], "cells": 1,
                      "source_sha256": marker["source_sha256"], "tasks": {task["id"]: {"dataset": task["dataset"],
                      "checkpoint": str(checkpoint), "checkpoint_sha256": collector.sha256(checkpoint), "total": 1, "completed": 1,
                      "payload": payload["shield_experiment"]}}}
         extraction = folder / "extracted.json"
         extraction.write_text(json.dumps(extracted), encoding="utf-8")
-        collector.include_checkpoints(unfinished, extraction)
+        fresh = json.loads(json.dumps(extracted))
+        collector.include_checkpoints(unfinished, extraction, verifier=lambda _: fresh)
         self.assertEqual(unfinished["completed_cells"], 1)
         self.assertTrue(collector.summaries_by_dataset(unfinished)["experiment2-earth"]["cells"][0]["reference_partial_group"])
+        extracted["tasks"][task["id"]]["payload"]["disk_summary"][0]["mean_pct"] = 99.0
+        extraction.write_text(json.dumps(extracted), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "추출 자료가 현재 검증된 체크포인트와 다릅니다"):
+            collector.include_checkpoints(unfinished, extraction, verifier=lambda _: fresh)
+        extraction.write_text(json.dumps(fresh), encoding="utf-8")
         checkpoint.write_text("tampered checkpoint", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "체크포인트 지문 불일치"):
-            collector.include_checkpoints(unfinished, extraction)
+            collector.include_checkpoints(unfinished, extraction, verifier=lambda _: fresh)
+        # A valid result checksum alone does not prove that the physical base
+        # conditions (planet, field, wind, reconnection, etc.) match the plan.
+        changed_payload = json.loads(json.dumps(payload))
+        changed_payload["shield_experiment"]["spec"]["base"]["planet"] = "Mars"
+        result_path.write_text(json.dumps(changed_payload), encoding="utf-8")
+        marker["result_sha256"] = collector.sha256(result_path)
+        (parts / "done-smoke-001.json").write_text(json.dumps(marker), encoding="utf-8")
+        (parts / "priority-done-smoke-001.json").write_text(json.dumps(marker), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "계획과 실제 설정 불일치: smoke-001 / base"):
+            collector.verify_and_load(folder)
+        changed_payload = json.loads(json.dumps(payload))
+        changed_payload["shield_experiment"]["spec"]["gate_halfheight_r"] = 99.0
+        result_path.write_text(json.dumps(changed_payload), encoding="utf-8")
+        marker["result_sha256"] = collector.sha256(result_path)
+        (parts / "done-smoke-001.json").write_text(json.dumps(marker), encoding="utf-8")
+        (parts / "priority-done-smoke-001.json").write_text(json.dumps(marker), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "계획과 실제 설정 불일치: smoke-001 / gate_halfheight_r"):
+            collector.verify_and_load(folder)
+        result_path.write_text(json.dumps(payload), encoding="utf-8")
+        marker["result_sha256"] = collector.sha256(result_path)
+        (parts / "done-smoke-001.json").write_text(json.dumps(marker), encoding="utf-8")
+        (parts / "priority-done-smoke-001.json").write_text(json.dumps(marker), encoding="utf-8")
         result_path.write_text(result_path.read_text(encoding="utf-8") + " ", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "지문 불일치"):
             collector.verify_and_load(folder)
