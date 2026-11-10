@@ -1,0 +1,10 @@
+[package]
+name = "sim-io"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+serde.workspace = true
+sim-core = { path = "../sim-core" }
+serde-value = "0.7"
+serde_json = "1"

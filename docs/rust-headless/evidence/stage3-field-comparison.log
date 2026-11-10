@@ -1,0 +1,34 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.229
+   Compiling autocfg v1.5.1
+   Compiling serde v1.0.229
+   Compiling zmij v1.0.23
+   Compiling serde_json v1.0.154
+   Compiling itoa v1.0.18
+   Compiling memchr v2.8.3
+   Compiling num-traits v0.2.19
+   Compiling syn v3.0.9
+   Compiling ordered-float v2.10.1
+   Compiling serde_derive v1.0.229
+   Compiling sim-core v0.1.0 (C:\Users\woolr\Desktop\자연재해 시뮬개발\rust\crates\sim-core)
+   Compiling serde-value v0.7.0
+   Compiling sim-io v0.1.0 (C:\Users\woolr\Desktop\자연재해 시뮬개발\rust\crates\sim-io)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 24.47s
+     Running tests\field_oracle.rs (C:\Users\woolr\AppData\Local\Packages\sandbox.{10a4e6fc-0f25-4c97-b31a-d71227b702ac}\AC\Temp\solar-wind-rust-stage2\target\debug\deps\field_oracle-be9960f2bb8863ef.exe)
+
+running 7 tests
+test exact_boundary_and_adjacent_values_keep_legacy_inclusion ... ok
+test malformed_tables_fail_initialization ... ok
+FIELD COMPARISON: 16 queries, max absolute B error 0e0 T, E error 0e0 V/m
+test off_on_initialization_preserves_pressure_override_scope ... ok
+test constant_imf_and_motional_electric_field_are_spatially_uniform ... ok
+test godot_constant_bounds_and_exposure_cache_are_preserved ... ok
+FIELD COMPARISON: 512 queries, max absolute B error 0e0 T, E error 0e0 V/m
+test fields_match_frozen_godot_queries ... ok
+FIELD COMPARISON: 1092 queries, max absolute B error 3.308722450212111e-24 T, E error 0e0 V/m
+test extended_boundaries_orbits_reconnection_and_theory_match ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
