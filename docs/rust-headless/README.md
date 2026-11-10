@@ -6,6 +6,8 @@
 
 ## 사용하는 순서
 
+04번 단일 입자 적분의 구현·Boris·substep·사건·퇴역 검증은 [이전 결과](particle-result.md)와 [완료 감사](evidence/stage4-audit.md)에 기록했다.
+
 03번 장 평가와 05번 주입 생성기의 Rust 구현·수치 및 난수 비교는 [이전 결과](field-source-result.md)와 [완료 감사](evidence/stage3-audit.md)에 기록했다.
 
 2단계의 구현과 왕복 검증 결과는 [데이터 계약](data-contract.md), [필드별 대응표](data-fields.md), [실행 기록](evidence/stage2-validation.md)에 있다.

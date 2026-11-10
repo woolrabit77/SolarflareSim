@@ -1,5 +1,5 @@
 param([switch]$Format, [switch]$Inventory, [switch]$RefreshLock,[switch]$Release,
-      [ValidateSet('field_oracle','injection_oracle')][string]$CoreTest)
+      [ValidateSet('field_oracle','injection_oracle','particle_oracle')][string]$CoreTest)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 $toolchain = Join-Path $repo '.runtime/rust-stage2/rustup/toolchains/stable-x86_64-pc-windows-gnu'

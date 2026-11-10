@@ -3,6 +3,7 @@ pub mod confined;
 pub mod em;
 pub mod fields;
 pub mod injection;
+pub mod particle;
 pub mod projector;
 pub mod rng;
 pub mod scaling;

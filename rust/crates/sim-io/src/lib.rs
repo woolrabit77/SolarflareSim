@@ -1,5 +1,7 @@
 //! Legacy data boundary.
 mod field_oracle;
+mod particle_oracle;
+pub use particle_oracle::*;
 pub mod native;
 mod oracle;
 mod wire;

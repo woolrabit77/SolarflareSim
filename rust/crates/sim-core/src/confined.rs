@@ -212,7 +212,7 @@ impl Confined {
             self.satellite_r0[self.phase(t, pos[0], self.satellite_r0)],
         ]
     }
-    fn nested(&self, sat: Vector3, radii: [f64; 2]) -> bool {
+    pub fn nested(&self, sat: Vector3, radii: [f64; 2]) -> bool {
         self.c.planet_field_enabled
             && radii[0].is_finite()
             && radii[1].is_finite()
@@ -336,6 +336,54 @@ impl Confined {
             return f64::INFINITY;
         }
         (p[0] * p[0] + p[1] * p[1]).sqrt() - boundary_radius(p, r0, 0.3 * self.c.radius_m)
+    }
+    pub fn crossing_fraction(&self, a: Vector3, b: Vector3, t: f64, h: f64) -> f64 {
+        if self.exposure_value(a, t) <= 0.0 || self.exposure_value(b, t + h) > 0.0 {
+            return 2.0;
+        }
+        let mut lo = 0.0;
+        let mut hi = 1.0;
+        for _ in 0..32 {
+            let mid = (lo + hi) * 0.5;
+            let p = add(a, mul(add(b, mul(a, -1.0)), mid));
+            if self.exposure_value(p, t + h * mid) > 0.0 {
+                lo = mid
+            } else {
+                hi = mid
+            }
+        }
+        let fraction = (lo + hi) * 0.5;
+        if a[0] + fraction * (b[0] - a[0]) < 0.0 {
+            fraction
+        } else {
+            2.0
+        }
+    }
+    pub fn boundary_crossing_fraction(&self, a: Vector3, b: Vector3, t: f64, h: f64) -> f64 {
+        let ra = self.planet_r0[self.phase(t, 0.0, self.planet_r0)];
+        let rb = self.planet_r0[self.phase(t + h, 0.0, self.planet_r0)];
+        if ra <= 0.0
+            || rb <= 0.0
+            || !ra.is_finite()
+            || !rb.is_finite()
+            || contains(a, ra)
+            || !contains(b, rb)
+        {
+            return 2.0;
+        }
+        let mut lo = 0.0;
+        let mut hi = 1.0;
+        let delta = add(b, mul(a, -1.0));
+        for _ in 0..32 {
+            let mid = (lo + hi) * 0.5;
+            let radius = self.planet_r0[self.phase(t + h * mid, 0.0, self.planet_r0)];
+            if contains(add(a, mul(delta, mid)), radius) {
+                hi = mid
+            } else {
+                lo = mid
+            }
+        }
+        (lo + hi) * 0.5
     }
 }
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]

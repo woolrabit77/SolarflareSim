@@ -55,3 +55,11 @@ pub fn toroid(r: Vector3, axis: Vector3, major: f64, minor: f64, turns: f64) -> 
 pub fn magnetic_pressure(b: f64) -> f64 {
     b * b / (2.0 * MU0)
 }
+pub fn boris_velocity(v: Vector3, e: Vector3, b: Vector3, qm: f64, dt: f64) -> Vector3 {
+    let half_e = mul(e, qm * dt * 0.5);
+    let vm = add(v, half_e);
+    let t = mul(b, qm * dt * 0.5);
+    let s = mul(t, 2.0 / (1.0 + dot(t, t)));
+    let vp = add(vm, cross(vm, t));
+    add(add(vm, cross(vp, s)), half_e)
+}
