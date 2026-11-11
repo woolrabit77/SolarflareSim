@@ -1,0 +1,17 @@
+Focused observations before final stricter persistent-input/weight/momentum checks; final strict comparator passed both full Debug/Release suites.
+Rust uninterrupted 1000 == 400 + atomic disk save/load + 600: exact complete checkpoint
+paired float difference exposure_shell.state.off.measured_area_time: 5.960464477539063e-8 (reference 2.5224910464640424e8)
+paired float difference exposure_shell.state.on.measured_area_time: 5.960464477539063e-8 (reference 2.5224910464640424e8)
+paired float difference exposure_shell.state.off.measured_area_time: 2.384185791015625e-7 (reference 2.017992837171234e9)
+paired float difference exposure_shell.state.on.measured_area_time: 2.384185791015625e-7 (reference 2.017992837171234e9)
+paired float difference exposure_shell.state.off.measured_area_time: 1.1920928955078125e-7 (reference 5.044982092928085e8)
+paired float difference exposure_shell.state.on.measured_area_time: 1.1920928955078125e-7 (reference 5.044982092928085e8)
+paired float difference overflow_retire.state.on.satellite_overflow_samples[0].particle.p[1]: 1.376703596646265e-25 (reference -5.25142407644157e-17)
+paired float difference overflow_retire.state.on.satellite_overflow_samples[0].particle.v[1]: 1.939811948716214e-19 (reference -6.338300083916215e-11)
+paired float difference overflow_retire.state.on.satellite_overflow_samples[0].particle.p[1]: 1.376703596646265e-25 (reference -5.25142407644157e-17)
+paired float difference overflow_retire.state.on.satellite_overflow_samples[0].particle.v[1]: 1.939811948716214e-19 (reference -6.338300083916215e-11)
+paired float difference overflow_retire.state.on.satellite_overflow_samples[0].particle.p[1]: 1.376703596646265e-25 (reference -5.25142407644157e-17)
+paired float difference overflow_retire.state.on.satellite_overflow_samples[0].particle.v[1]: 1.939811948716214e-19 (reference -6.338300083916215e-11)
+paired float difference overflow_retire.state.on.satellite_overflow_samples[0].particle.p[1]: 1.376703596646265e-25 (reference -5.25142407644157e-17)
+paired float difference overflow_retire.state.on.satellite_overflow_samples[0].particle.v[1]: 1.939811948716214e-19 (reference -6.338300083916215e-11)
+Godot paired comparison: 38 frames, 14 differing float encodings, max absolute delta 2.384185791015625e-7; IDs, RNG, flags, event order and counters exact

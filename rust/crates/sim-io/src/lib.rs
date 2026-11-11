@@ -4,9 +4,13 @@ mod particle_oracle;
 pub use particle_oracle::*;
 pub mod native;
 mod oracle;
+mod run_checkpoint;
 mod wire;
+pub use run_checkpoint::*;
+mod paired_oracle;
 pub use field_oracle::*;
 pub use oracle::*;
+pub use paired_oracle::*;
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]

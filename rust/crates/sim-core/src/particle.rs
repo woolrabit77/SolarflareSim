@@ -109,6 +109,9 @@ pub fn satellite_hit_fraction(
     )
 }
 impl ParticleIntegrator {
+    pub fn exposure_length(&self, epoch: f64) -> Option<f64> {
+        self.fields.exposure_length(epoch)
+    }
     pub fn new(
         config: &SimulationConfig,
         shield: bool,

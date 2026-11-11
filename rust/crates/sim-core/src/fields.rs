@@ -114,6 +114,9 @@ impl FieldContext {
     pub fn domain(&self) -> &Domain {
         &self.domain
     }
+    pub fn exposure_length(&self, time: f64) -> Option<f64> {
+        self.confinement.as_ref().map(|c| c.exposure(time).length_m)
+    }
     pub fn confinement(&self) -> Option<&crate::confined::Confined> {
         self.confinement.as_ref()
     }

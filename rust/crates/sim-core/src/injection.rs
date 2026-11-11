@@ -184,13 +184,12 @@ impl SourceState {
         }
         Ok(draws)
     }
-    /// Source generation only. The caller owns particle survival and step commit.
-    pub fn emit(
-        &mut self,
+    fn emission_request(
+        &self,
         c: &SimulationConfig,
         d: &Domain,
         time: f64,
-    ) -> Result<Vec<Candidate>, DataError> {
+    ) -> Result<(f64, usize), DataError> {
         self.validate_request(c, d, time, 0)?;
         let w = fields::wind_vacuum(&c.physics, d, time, d.xmin);
         let rate = if w.present {
@@ -198,18 +197,35 @@ impl SourceState {
         } else {
             0.0
         };
-        let mut remainder = self.emission_remainder + rate * c.numerical.dt_s;
+        let remainder = self.emission_remainder + rate * c.numerical.dt_s;
         let attempts = remainder.floor() * Self::species(c).len() as f64;
-        if !remainder.is_finite()
-            || remainder < 0.0
-            || attempts > 10000.0
-            || self.next_id > i64::MAX as u64 - attempts as u64
-        {
-            return Err(DataError::new(
-                "injection",
-                "invalid source state or population budget",
-            ));
+        if !remainder.is_finite() || remainder < 0.0 {
+            return Err(DataError::new("injection", "invalid source remainder"));
         }
+        if attempts > 10000.0 {
+            return Err(DataError::new("population", "population budget exceeded"));
+        }
+        if self.next_id > i64::MAX as u64 - attempts as u64 {
+            return Err(DataError::new("next_id", "source ID range exhausted"));
+        }
+        Ok((remainder, attempts as usize))
+    }
+    pub fn planned_attempts(
+        &self,
+        c: &SimulationConfig,
+        d: &Domain,
+        time: f64,
+    ) -> Result<usize, DataError> {
+        self.emission_request(c, d, time).map(|(_, n)| n)
+    }
+    /// Source generation only. The caller owns particle survival and step commit.
+    pub fn emit(
+        &mut self,
+        c: &SimulationConfig,
+        d: &Domain,
+        time: f64,
+    ) -> Result<Vec<Candidate>, DataError> {
+        let (mut remainder, _) = self.emission_request(c, d, time)?;
         let mut draws = Vec::new();
         while remainder >= 1.0 {
             for species in Self::species(c) {

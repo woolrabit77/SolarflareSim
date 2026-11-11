@@ -222,7 +222,16 @@ impl Particle {
             "invalid particle properties",
         )?;
         ensure(
-            self.born_time_s.is_finite() && self.source_y_m.is_none_or(f64::is_finite),
+            self.born_time_s.is_finite()
+                && self.born_time_s >= 0.0
+                && self.source_y_m.is_none_or(f64::is_finite)
+                && [
+                    self.entry_boundary_theta_deg,
+                    self.entry_boundary_bn_ratio,
+                    self.entry_boundary_vz_fraction,
+                ]
+                .iter()
+                .all(|v| v.is_none_or(f64::is_finite)),
             "particle.birth",
             "invalid birth position/time",
         )
@@ -241,6 +250,56 @@ impl BranchState {
             "outside supported range",
         )?;
         let m = &self.measurement;
+        ensure(
+            self.particles.len() <= 10000,
+            "particles",
+            "population exceeds supported budget",
+        )?;
+        for event in &m.entry_events {
+            ensure(
+                event.latitude_deg.is_finite()
+                    && event.weight.is_finite()
+                    && event.weight >= 0.0
+                    && [
+                        event.boundary_theta_deg,
+                        event.boundary_bn_ratio,
+                        event.boundary_vz_fraction,
+                    ]
+                    .iter()
+                    .all(|v| v.is_none_or(f64::is_finite)),
+                "entry_event",
+                "invalid recorded event",
+            )?;
+        }
+        for (key, value) in [
+            ("injected", self.injected),
+            ("expired", self.expired_tracers),
+            ("crossings", m.crossings),
+            ("impacts", m.impacts),
+            ("satellite_impacts", m.satellite_impacts),
+            ("overflow_retired", m.overflow_retired),
+            (
+                "satellite_boundary_overflows",
+                m.satellite_boundary_overflows,
+            ),
+            (
+                "satellite_boundary_unmeasured_overflows",
+                m.satellite_boundary_unmeasured_overflows,
+            ),
+            ("entry_exposure_tracers", m.entry_exposure_tracers),
+            ("pressure_probe_crossings", m.pressure_probe_crossings),
+        ] {
+            ensure(
+                value <= i64::MAX as u64,
+                key,
+                "counter exceeds legacy signed integer range",
+            )?;
+        }
+        ensure(
+            m.latitude_samples.iter().all(|&n| n <= i32::MAX as u32),
+            "latitude_samples",
+            "counter exceeds packed signed integer range",
+        )?;
         for (key, value) in [
             ("measurement_epoch_s", m.measurement_epoch_s),
             ("number", m.number),
@@ -295,7 +354,10 @@ impl BranchState {
         for s in &self.measurement.satellite_overflow_samples {
             s.particle.validate()?;
             ensure(
-                s.time_s.is_finite() && s.time_s <= self.time_s,
+                s.time_s.is_finite()
+                    && s.time_s >= 0.0
+                    && s.time_s <= self.time_s
+                    && s.particle.born_time_s <= s.time_s,
                 "overflow.time",
                 "future or non-finite sample",
             )?;
@@ -308,6 +370,31 @@ impl SimulationState {
         self.config.validate()?;
         self.off.validate()?;
         self.on.validate()?;
+        ensure(
+            self.step_index <= i64::MAX as u64 && self.analytical_segments <= i64::MAX as u64,
+            "simulation counters",
+            "outside signed integer range",
+        )?;
+        ensure(
+            self.live_events.len() <= 1024,
+            "live_events",
+            "history exceeds supported budget",
+        )?;
+        let mut previous = (0.0, 0);
+        for event in &self.live_events {
+            ensure(
+                event.time_s.is_finite()
+                    && event.time_s >= previous.0
+                    && event.time_s <= self.on.time_s
+                    && event.step_index >= previous.1
+                    && event.step_index <= self.step_index
+                    && event.measurement_epoch_s.is_finite()
+                    && event.measurement_epoch_s >= 0.0,
+                "live_events",
+                "invalid event chronology",
+            )?;
+            previous = (event.time_s, event.step_index);
+        }
         let d = &self.fixed_domain;
         ensure(
             d.xmin.is_finite()

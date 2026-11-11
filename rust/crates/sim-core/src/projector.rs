@@ -6,7 +6,8 @@ pub struct DipoleSource {
     pub radius: f64,
 }
 /// Validated geometry and least-squares table, supplied by the I/O layer.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Projector {
     positions: Vec<[f64; 2]>,
     samples: Vec<[f64; 2]>,
@@ -16,6 +17,17 @@ pub struct Projector {
     coefficients_y: Vec<[f64; 2]>,
 }
 impl Projector {
+    pub fn validate(&self) -> Result<(), DataError> {
+        Self::new(
+            self.positions.clone(),
+            self.samples.clone(),
+            self.normals.clone(),
+            self.matrix.clone(),
+            self.coefficients_x.clone(),
+            self.coefficients_y.clone(),
+        )
+        .map(|_| ())
+    }
     pub fn new(
         positions: Vec<[f64; 2]>,
         samples: Vec<[f64; 2]>,
