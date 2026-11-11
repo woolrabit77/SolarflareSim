@@ -2,4 +2,5 @@
 *.py text eol=lf
 .gitattributes text eol=lf
 issues/06-paired.md text eol=lf
+issues/07-cell.md text eol=lf
 issues/README.md text eol=lf

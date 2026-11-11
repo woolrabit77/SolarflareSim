@@ -1,6 +1,8 @@
 # 07. 차폐 실험 한 칸 실행
 
-상태 `ready-for-agent` · 선행 티켓 06 · 검증 V06·V07
+상태 `complete` · 선행 티켓 06 · 검증 V06·V07
+
+Godot 실제 칸12·재시도7·그림자6·재추적12묶음/1199후보·판정8 및 별도 유입 집계를 대조했다. 새 통합11개를 포함한 Debug/Release 각각52개 통과. [결과](../../../docs/rust-headless/cell-result.md) · [완료 감사](../../../docs/rust-headless/evidence/stage7-audit.md)
 
 한 seed의 준비·측정 창, dt 재시도, 지표/노출 계수와 반사·포획 추적의 판정을 옮긴다. 제한 시간은 호스트에서 주입해 같은 중단을 재생한다.
 

@@ -76,10 +76,26 @@ pub struct TraceEnd {
     pub end_s: f64,
     pub outcome: String,
 }
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TraceStopReason {
+    Reached,
+    SatelliteAbsorption,
+    PlanetAbsorption,
+    DomainExit,
+    InvalidOrigin,
+    ResidenceLimit,
+    TimeLimit,
+    SubstepBudget,
+    IntegrationError,
+    Cancelled,
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TrappedAssessment {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop_reasons: Option<Vec<TraceStopReason>>,
     pub accepted: bool,
     pub completed: u64,
     pub reach_fraction: f64,
@@ -230,6 +246,9 @@ pub struct CellMeta {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CellMeasurements {
+    /// Host progress is separate from the legacy scientific row/JSON.
+    #[serde(skip)]
+    pub execution: CellProgress,
     pub area_time_m2_s: f64,
     pub attempts: Vec<Retry>,
     pub backend: String,
@@ -314,6 +333,18 @@ pub struct CellMeasurements {
     pub shadow_iterations: Option<Vec<ShadowIteration>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub entry_region_reductions: Option<BTreeMap<RegionName, RegionReduction>>,
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CellProgress {
+    pub completed_steps: u64,
+    pub analytical_segments: u64,
+    pub final_time_s: Option<f64>,
+    pub particle_steps: u64,
+    pub completed_attempts: u64,
+    pub completed_shadow_iterations: u64,
+    pub retry_history: Vec<Retry>,
+    pub shadow_history: Vec<ShadowIteration>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

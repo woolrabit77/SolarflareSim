@@ -1,4 +1,7 @@
 //! Engine-independent simulation data.
+pub mod cell;
+mod cell_metrics;
+pub mod cell_shadow;
 pub mod confined;
 pub mod em;
 pub mod fields;
