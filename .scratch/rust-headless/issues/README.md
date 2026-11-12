@@ -16,4 +16,4 @@
 | 10 | [Godot 없는 CLI 인수 검사](10-cli.md) | 06, 09 | V09–V11 |
 | 11 | [Godot 시각화 연결·수명주기 검증](11-view.md) | 10 | V05·V12 |
 
-02는 [데이터 구조 분리 프롬프트](../../../docs/rust-headless/02-data-model.md), 03~10은 [라이브러리·CLI 프롬프트](../../../docs/rust-headless/03-core-and-cli.md), 11은 [시각화 연결 프롬프트](../../../docs/rust-headless/04-visualization-interface.md)와 함께 사용한다. 각 티켓의 Rust 명령은 후속 구현에서 만들어야 할 테스트 이름을 지정한다. 1단계에서 실행한 기존 검사는 [실행 기록](../../../docs/rust-headless/evidence/runtime-checks.json)에 있다.
+02는 데이터 구조 분리 프롬프트, 03~10은 [라이브러리·CLI 프롬프트](../../../docs/rust-headless/03-core-and-cli.md), 11은 [시각화 연결 프롬프트](../../../docs/rust-headless/04-visualization-interface.md)와 함께 사용한다. 각 티켓의 Rust 명령은 후속 구현에서 만들어야 할 테스트 이름을 지정한다. 1단계에서 실행한 기존 검사는 [실행 기록](../../../docs/rust-headless/evidence/runtime-checks.json)에 있다.

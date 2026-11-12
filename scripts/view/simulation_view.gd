@@ -5,7 +5,7 @@ const Num = preload("res://scripts/model/number_format.gd")
 const PlanetRenderer = preload("res://scripts/view/planet_renderer.gd")
 const Lang = preload("res://scripts/ui/language.gd")
 var sim: RefCounted
-var layers := {"Field lines": true, "Field map": false, "Particles": true, "Impacts": true, "Boundaries": true, "Indicators": true, "OFF overlay": false, "Solar flare (illustrative)": false, "Infrared": false, "Visible": false, "Ultraviolet": false, "X-rays": false, "Gamma rays": false}
+var layers := {"Field lines": true, "Field map": false, "Particles": true, "Impacts": true, "Boundaries": true, "Indicators": true, "Solar flare (illustrative)": false, "Infrared": false, "Visible": false, "Ultraviolet": false, "X-rays": false, "Gamma rays": false}
 var field_layer := "Combined"
 var center := Vector2(-4.0, 0.0)
 var zoom: float = 22.0
@@ -54,7 +54,7 @@ func focus_planet() -> void:
 	invalidate()
 
 func focus_satellite() -> void:
-	var p: PackedFloat64Array = sim.on.fields.satellite_position(sim.on.time_s)
+	var p: PackedFloat64Array = sim.engine.fields.satellite_position(sim.engine.time_s)
 	center = Vector2(p[0], p[1]) / sim.config.radius_m
 	zoom = maxf(zoom, size.x / 12.0)
 	invalidate()
@@ -86,14 +86,14 @@ func _gui_input(event: InputEvent) -> void:
 		queue_redraw()
 
 func _process(delta: float) -> void:
-	if sim == null or sim.on == null:
+	if sim == null or sim.engine == null:
 		return
 	cache_age += delta
 	planet_renderer.set_planet(sim.config.planet)
-	if sim.on.time_s != trail_time or trail_branch != sim.config.shield_on:
-		if sim.on.time_s < trail_time or trail_branch != sim.config.shield_on:
+	if sim.engine.time_s != trail_time or trail_branch != sim.config.shield_on:
+		if sim.engine.time_s < trail_time or trail_branch != sim.config.shield_on:
 			trails.clear()
-		var active_engine: RefCounted = sim.on if sim.config.shield_on else sim.off
+		var active_engine: RefCounted = sim.engine
 		var active_ids := {}
 		for p in active_engine.particles:
 			active_ids[p.id] = true
@@ -105,10 +105,10 @@ func _process(delta: float) -> void:
 		for id in trails.keys():
 			if not active_ids.has(id):
 				trails.erase(id)
-		trail_time = sim.on.time_s
+		trail_time = sim.engine.time_s
 		trail_branch = sim.config.shield_on
 	var key := str(sim.config) + field_layer + str(layers["Field lines"]) + str(layers["Field map"])
-	if cache_dirty or key != cache_key or (cache_age > 0.8 and absf(cached_time - sim.on.time_s) > 0.4):
+	if cache_dirty or key != cache_key or (cache_age > 0.8 and absf(cached_time - sim.engine.time_s) > 0.4):
 		cache_key = key
 		build_field_cache()
 	queue_redraw()
@@ -127,10 +127,10 @@ func field_color(b_t: float, alpha: float = 1.0) -> Color:
 func build_field_cache() -> void:
 	cache_dirty = false
 	cache_age = 0.0
-	cached_time = sim.on.time_s
+	cached_time = sim.engine.time_s
 	field_paths.clear()
 	field_cells.clear()
-	var f: RefCounted = sim.on.fields
+	var f: RefCounted = sim.engine.fields
 	var radius: float = sim.config.radius_m
 	var shield: bool = sim.config.shield_on
 	if layers["Field map"]:
@@ -221,7 +221,7 @@ func draw_boundary(r_m: float, color: Color, caption: String) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("03070d"))
-	if sim == null or sim.on == null:
+	if sim == null or sim.engine == null:
 		return
 	for star in stars:
 		draw_circle(star[0] * size, star[2], Color(0.67, 0.78, 0.92, star[1]))
@@ -231,11 +231,9 @@ func _draw() -> void:
 	if layers["Field lines"]:
 		for pts in field_paths:
 			draw_polyline(pts, Color(0.20, 0.70, 0.87, 0.24), 1.0, true)
-	var engine: RefCounted = sim.on if sim.config.shield_on else sim.off
+	var engine: RefCounted = sim.engine
 	var radius: float = sim.config.radius_m
 	if layers["Particles"]:
-		if layers["OFF overlay"] and sim.config.shield_on:
-			draw_particles(sim.off, true)
 		draw_particles(engine, false)
 	if layers["Boundaries"]:
 		var estimates: Dictionary = engine.fields.estimates(engine.time_s)

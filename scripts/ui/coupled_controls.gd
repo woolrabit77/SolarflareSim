@@ -47,7 +47,6 @@ func _ready() -> void:
 	stats=shell.note(public_section,"");update_statistics()
 	shell.note(public_section,"Bx,By,Bz는 앱 좌표 (−GSM X, GSM Z, GSM Y)입니다. 기존 기본장은 사건별 입력이 없는 고정 쌍극자+IMF이므로 같은 조건의 모델 성능 비교가 아닙니다.")
 	var actions:=HFlowContainer.new();public_section.add_child(actions)
-	shell.button(actions,"3D 장 · MMS1 궤도 보기",open_matched_case)
 	shell.button(actions,"비교 CSV·JSON 저장",export_comparison)
 	source=shell.note(public_section,event.metadata.limitations+"\n표본: 품질 0 FGM 벡터를 실제 저장시각 ±30 s로 평균. 총장은 평균 벡터의 크기. FPI 밀도·속도는 품질 조건을 통과한 표본이 없어 비교하지 않습니다.\n원 곡선은 정량 비교용이며 화면 표시 격자에서 재추출하지 않습니다.")
 	shell.label(self,"직접 3D 계산 · 실제 입력 / 통제 실험",16)
@@ -74,7 +73,6 @@ func _ready() -> void:
 			shell.set_status("3D 계산 결과 · 저장: "+completed_path)
 	)
 	open_completed_button.disabled=true
-	shell.button(run_actions,"저장된 동압 실험 보기",open_pressure_case)
 	shell.button(run_actions,"실측 입력 결과 보기",open_event_case)
 	job_status=shell.note(self,job.message)
 	log_label=shell.note(self,"");log_label.add_theme_font_size_override("font_size",10)
@@ -151,8 +149,8 @@ func refresh_case() -> void:
 	else:case_description.text="기존 일정 속도·IMF와 밀도 5→20 cm⁻³의 동압 통제 실험. 1,200회 정상 반복 뒤 물리 시간 20분, 3분에 밀도 증가. 속도 400 km/s·IMF Bz −5 nT 고정. 실제 사건 입력·비교 그래프의 일정 입력 대조 계산과 구별합니다."
 
 func open_event_case() -> void:
-	var path: String=event_result_path if not event_result_path.is_empty() else "res://assets/research/earth-event-20230424.json"
-	if not FileAccess.file_exists(path):shell.set_status("실측 입력 계산 완료 후 결과를 열 수 있습니다.",true);return
+	var path: String=event_result_path
+	if path.is_empty() or not FileAccess.file_exists(path):shell.set_status("실측 입력 계산 완료 후 결과를 열 수 있습니다. (사전 계산 데이터셋은 포함되지 않음)",true);return
 	show_event_comparison("res://assets/research/event-comparison-20230424.json" if event_result_path.is_empty() else path.get_base_dir().path_join("observation-comparison.json"))
 	queue_saved(path)
 
@@ -161,17 +159,6 @@ func update_statistics() -> void:
 	var old: Dictionary=event.statistics(plot.metric,"baseline")
 	if m.n==0:stats.text="유효 비교 표본 없음";return
 	stats.text="유효 %d쌍 · 단위 %s\nGAMERA  편향 %.2f · MAE %.2f · RMSE %.2f\n기존 기본장  편향 %.2f · MAE %.2f · RMSE %.2f" % [m.n,m.unit,m.bias,m.mae,m.rmse,old.bias,old.mae,old.rmse]
-
-func open_matched_case() -> void:
-	shell.research_panel.open_data("res://assets/research/mhd-20230424.json")
-	var issue: String=shell.research_player.load_track("res://assets/research/mms1-20230424-track.json")
-	if not issue.is_empty():shell.set_status(issue,true);return
-	shell.research_panel.show_current_data()
-	shell.research_panel.show_magnetic_comparison_range()
-	shell.set_status("같은 사건 3D 장 · MMS1 실제 궤도. 비교 그래프는 원 셀 추출이며 화면 관측점은 표시 격자 표본입니다.")
-
-func open_pressure_case() -> void:
-	queue_saved("res://assets/research/earth-pressure-pulse.json")
 
 func queue_saved(path: String) -> void:
 	shell.research_player.revision+=1

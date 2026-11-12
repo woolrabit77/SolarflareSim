@@ -1,6 +1,6 @@
 # 04 단일 입자 적분 이전 결과
 
-2026-11-10 기준으로 Boris 갱신, 적응 substep, 행성·위성 충돌, 측정·경계 사건과 퇴역을 순수 Rust로 옮겼다. 기준은 03·05 완료 commit dea8ad71과 공식 Windows x86_64 표준 정밀도 Godot 4.7.2다. [기준 자료와 지문](../../rust/fixtures/manifest-stage4.json) · [완료 감사](evidence/stage4-audit.md)
+2026-11-10 기준으로 Boris 갱신, 적응 substep, 행성·위성 충돌, 측정·경계 사건과 퇴역을 순수 Rust로 옮겼다. 기준은 03·05 완료 commit dea8ad71과 공식 Windows x86_64 표준 정밀도 Godot 4.7.2다. 기준 자료와 지문 · [완료 감사](evidence/stage4-audit.md)
 
 ## 실행 경계
 
@@ -59,4 +59,4 @@ Godot 기준을 재생할 때는 먼저 Python으로 .scratch/rust-headless/make
 
 초기 조사에서 fixture가 설정 Dictionary를 공유해 뒤의 species 설정이 앞 경로의 메타데이터를 바꾸는 오류를 발견했다. 설정을 깊게 복제했고 해당 v1 자료를 제외했다. 추가 사례·진단 규칙을 고정한 v5가 최종 자료이며 중간 자료는 scratch에만 남겼다.
 
-정적 리뷰에서 충돌과 영역 이탈의 중복 진단, 마지막 이동 인덱스, 퇴역 enum 검증, 누적 경로와 미시적 운동량 허용치를 보완했다. [Debug 로그](evidence/stage4-rust-tests.log) · [Release 로그](evidence/stage4-rust-release-tests.log) · [수치·사건 비교 로그](evidence/stage4-particle-comparison.log)
+정적 리뷰에서 충돌과 영역 이탈의 중복 진단, 마지막 이동 인덱스, 퇴역 enum 검증, 누적 경로와 미시적 운동량 허용치를 보완했다. Debug 로그 · Release 로그 · [수치·사건 비교 로그](evidence/stage4-particle-comparison.log)

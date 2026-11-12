@@ -9,10 +9,6 @@ func check(ok: bool,name: String) -> void:
 	if not ok:failures+=1;printerr("FAIL: "+name)
 func run() -> void:
 	var main: Control=load("res://scenes/main.tscn").instantiate();root.add_child(main);await process_frame
-	main.research_panel.open_data("res://assets/research/mhd-case.json")
-	main.research_view.high=5e-8;var first: String=main.research_view.style_key()
-	main.research_view.high=8e-8
-	check(first!=main.research_view.style_key(),"Changing nanotesla bounds invalidates geometry without six-decimal rounding collisions")
 	main.set_research_active(false);main.view.field_min_t=2e-9;main.view.field_max_t=8e-8;main.view.overlay.update(main.view)
 	var material: ShaderMaterial=main.view.trajectory_overlay.material
 	check(material.get_shader_parameter("trajectory_pass")==true and material.get_shader_parameter("field_min_t")==2e-9 and material.get_shader_parameter("field_max_t")==8e-8,"Stored particle histories use the common GPU field formula and SI palette bounds")

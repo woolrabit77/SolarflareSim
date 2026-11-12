@@ -41,15 +41,6 @@ class ResearchImportTests(unittest.TestCase):
         self.assertEqual(j['rows'][0]['utc_s'],adapter.utc('2015-03-17T00:00:00Z'))
         self.assertTrue(any(r['valid'] for r in j['rows']))
 
-    def test_original_mhd_provenance(self):
-        j=json.loads((ROOT/'assets/research/mhd-case.json').read_text(encoding='utf-8'))
-        self.assertEqual(j['metadata']['source_sha256'],'dc608f9fe27ea3ad72f86f71077ee79a1209d14376bd52efcb7dd6a80e25a746')
-        self.assertEqual(j['metadata']['source_cells'],1939456)
-        self.assertEqual(j['metadata']['time_basis'],'steady_state')
-        self.assertEqual(len(j['frames']),1)
-        self.assertTrue(any(j['frames'][0]['valid']))
-        self.assertTrue(any(not v for v in j['frames'][0]['valid']))
-
     def test_tecplot_affine_brick_and_attribution(self):
         with tempfile.TemporaryDirectory(dir=ROOT/'.runtime/tmp') as folder:
             path=pathlib.Path(folder)/'affine.dat'

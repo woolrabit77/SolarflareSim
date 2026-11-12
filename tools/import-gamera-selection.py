@@ -201,6 +201,6 @@ def convert(raw, output):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--raw-root', type=Path, default=ROOT / '.runtime/matched-event-raw')
-    parser.add_argument('--output', type=Path, default=ROOT / 'assets/research/mhd-20230424.json')
+    parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     convert(args.raw_root, args.output)

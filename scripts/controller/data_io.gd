@@ -52,7 +52,7 @@ static func read_json(path: String) -> Dictionary:
 
 static func metadata(c: Dictionary, frozen_domain: Dictionary = {}) -> Dictionary:
 	var inlet: float = (Config.domain(c) if frozen_domain.is_empty() else frozen_domain).xmin
-	var out := {"schema": "solar-wind-lab/1", "app_version": VERSION, "godot": Engine.get_version_info().string, "model": "prescribed-field-2D3V-nonrelativistic", "units": "SI", "config": c, "solar_source": {"mode": c.get("source_mode","Local boundary"), "solar_radius_m": EM.RSUN, "inlet_x_m": inlet, "surface_to_inlet_m": Solar.flight_distance(c,inlet), "first_arrival_s": Solar.first_arrival(c,inlet), "quiet_arrival_s": Solar.quiet_arrival(c,inlet), "storm_arrival_s": Solar.storm_arrival(c,inlet), "transport": "radial constant terminal-speed bulk advection; local Maxwellian boundary resampling; no coronal acceleration/MHD", "visual_scale": "global distance axis compressed and object glyphs enlarged; local coordinates remain SI"}, "measurement": {"plane_x_m": c.measurement_x_r * c.radius_m, "half_height_m": c.measurement_halfheight_r * c.radius_m, "extrusion_depth_m": 1.0, "direction": "+x; first accepted crossing per tracer", "species": "ions" if c.species != "Electrons" else "electrons", "window_start_s": Solar.first_arrival(c,inlet), "flux": "sum(macroparticle weight) / area / measurement_elapsed_s", "energy_flux": "sum(weight * m * |v|^2 / 2) / area / measurement_elapsed_s", "comparison": "paired seed, identical source sampling; fields differ only by artificial source", "interpretation": "local finite-domain cumulative flux, not global protection"}, "limitations": ["No self-consistent MHD, charge/current feedback, reconnection, induced magnetospheres or atmosphere", "vz evolves but z position is fixed at zero", "Analytical boundaries do not exert forces", "Finite open transverse boundaries; oblique/thermal side inflow omitted", "Solar launch initializes the local domain empty; legacy Local boundary mode fills it uniformly", "Global transport carries bulk fronts, not individual Lorentz trajectories or solar-wind acceleration", "CME is a prescribed propagating slab; induced Faraday electric fields omitted"]}
+	var out := {"schema": "solar-wind-lab/1", "app_version": VERSION, "godot": Engine.get_version_info().string, "model": "prescribed-field-2D3V-nonrelativistic", "units": "SI", "config": c, "solar_source": {"mode": c.get("source_mode","Local boundary"), "solar_radius_m": EM.RSUN, "inlet_x_m": inlet, "surface_to_inlet_m": Solar.flight_distance(c,inlet), "first_arrival_s": Solar.first_arrival(c,inlet), "quiet_arrival_s": Solar.quiet_arrival(c,inlet), "storm_arrival_s": Solar.storm_arrival(c,inlet), "transport": "radial constant terminal-speed bulk advection; local Maxwellian boundary resampling; no coronal acceleration/MHD", "visual_scale": "global distance axis compressed and object glyphs enlarged; local coordinates remain SI"}, "measurement": {"plane_x_m": c.measurement_x_r * c.radius_m, "half_height_m": c.measurement_halfheight_r * c.radius_m, "extrusion_depth_m": 1.0, "direction": "+x; first accepted crossing per tracer", "species": "ions" if c.species != "Electrons" else "electrons", "window_start_s": Solar.first_arrival(c,inlet), "flux": "sum(macroparticle weight) / area / measurement_elapsed_s", "energy_flux": "sum(weight * m * |v|^2 / 2) / area / measurement_elapsed_s", "interpretation": "local finite-domain cumulative flux, not global protection"}, "limitations": ["No self-consistent MHD, charge/current feedback, reconnection, induced magnetospheres or atmosphere", "vz evolves but z position is fixed at zero", "Analytical boundaries do not exert forces", "Finite open transverse boundaries; oblique/thermal side inflow omitted", "Solar launch initializes the local domain empty; legacy Local boundary mode fills it uniformly", "Global transport carries bulk fronts, not individual Lorentz trajectories or solar-wind acceleration", "CME is a prescribed propagating slab; induced Faraday electric fields omitted"]}
 	out["field_model"] = c.get("field_model", "vacuum")
 	out.limitations[0] = "No self-consistent MHD, charge/current feedback, dynamic reconnection, induced magnetospheres or atmosphere"
 	out["reconnection_entry"] = c.get("reconnection_entry", "off")
@@ -62,8 +62,7 @@ static func metadata(c: Dictionary, frozen_domain: Dictionary = {}) -> Dictionar
 	if c.get("measurement_kind", "gate") == "planet_disk":
 		out.measurement["interpretation"] = "planet disk particle flux at x=-1.05 Rp, half-height 1 Rp; 2D extrusion, not global protection"
 	if c.get("measurement_kind", "gate") == "planet_exposure":
-		out.measurement = {"kind": "planet_exposure", "curve": "r=r0*(2/(1+cos(theta)))^0.58+0.3*Rp; |theta|<pi/2", "offset_direction": "radial, not surface-normal", "extrusion_depth_m": 1.0, "direction": "first inward crossing per tracer", "species": "ions" if c.species != "Electrons" else "electrons", "normalization": "integral(curve_length_m * 1m dt) over measurement epoch", "flux": "sum(weight) / measured_area_time", "energy_flux": "sum(weight*m*|v|^2/2) / measured_area_time", "comparison": "paired seed, same planet boundary and incoming sample; satellite OFF/ON", "interpretation": "local dayside magnetosphere exposure; not global planetary protection"}
-		if c.get("shadow_pressure_enabled", false): out.measurement.comparison = "paired seed and incoming sample; OFF upstream boundary, ON quasi-static feedback boundary; each flux normalized by its own area-time"
+		out.measurement = {"kind": "planet_exposure", "curve": "r=r0*(2/(1+cos(theta)))^0.58+0.3*Rp; |theta|<pi/2", "offset_direction": "radial, not surface-normal", "extrusion_depth_m": 1.0, "direction": "first inward crossing per tracer", "species": "ions" if c.species != "Electrons" else "electrons", "normalization": "integral(curve_length_m * 1m dt) over measurement epoch", "flux": "sum(weight) / measured_area_time", "energy_flux": "sum(weight*m*|v|^2/2) / measured_area_time", "interpretation": "local dayside magnetosphere exposure; not global planetary protection"}
 	if c.get("field_model", "vacuum") == "confined":
 		out.limitations.erase("Analytical boundaries do not exert forces")
 		out.limitations.append("Shue-shaped imposed boundary changes E/B; least-squares image currents fit only the z=0 meridian, retain residual normal B and do not model magnetosheath slowing")
@@ -71,9 +70,9 @@ static func metadata(c: Dictionary, frozen_domain: Dictionary = {}) -> Dictionar
 
 static func export_run(sim: RefCounted, prefix: String = "run") -> Dictionary:
 	var base := directory().path_join(prefix + "-" + stamp())
-	var rows: Array = sim.history.filter(func(row): return row.time_s <= sim.on.time_s and int(row.get("segment",0))<=sim.live_events.size()).duplicate(true)
+	var rows: Array = sim.history.filter(func(row): return row.time_s <= sim.engine.time_s and int(row.get("segment",0))<=sim.live_events.size()).duplicate(true)
 	var current: Dictionary = sim.current_row()
-	current["measurement_start_s"] = sim.on.measurement_epoch_s
+	current["measurement_start_s"] = sim.engine.measurement_epoch_s
 	current["segment"] = sim.live_events.size()
 	if rows.is_empty() or absf(rows.back().time_s - current.time_s) > 1e-10:
 		rows.append(current)
@@ -91,26 +90,25 @@ static func export_run(sim: RefCounted, prefix: String = "run") -> Dictionary:
 	file.flush()
 	if file.get_error() != OK:
 		return {"error": "CSV write failed"}
-	var info := metadata(sim.config, sim.on.fields.domain())
+	var info := metadata(sim.config, sim.engine.fields.domain())
 	info["initial_config"] = sim.initial_config
 	info["parameter_events"] = sim.live_events
-	info["fixed_domain"] = sim.on.fields.domain()
-	info.measurement.window_start_s = sim.on.measurement_epoch_s
+	info["fixed_domain"] = sim.engine.fields.domain()
+	info.measurement.window_start_s = sim.engine.measurement_epoch_s
 	info["samples"] = rows.size()
 	info["final_state"] = sim.snapshot()
-	info["magnetosphere_entry"] = {"definition": "first inward crossing of the 1.5 Rp circle, divided by first inward crossings of the dayside exposure curve in the same measurement window; weighted counts", "latitude": "asin(position unit vector dot planetary dipole axis)", "day": "x < 0; Sun is at negative x", "scope": "2D spatial meridian, 3 velocity components; no global mass-entry efficiency", "off": sim.off.entry_summary(), "on": sim.on.entry_summary()}
+	info["magnetosphere_entry"] = {"definition": "first inward crossing of the 1.5 Rp circle, divided by first inward crossings of the dayside exposure curve in the same measurement window; weighted counts", "latitude": "asin(position unit vector dot planetary dipole axis)", "day": "x < 0; Sun is at negative x", "scope": "2D spatial meridian, 3 velocity components; no global mass-entry efficiency", "entry": sim.engine.entry_summary()}
 	var error := write_json(base + ".json", info)
 	if not error.is_empty(): return {"error": error}
 	var entry_file := FileAccess.open(base + "-entry.csv", FileAccess.WRITE)
 	if entry_file == null: return {"error": "Cannot open entry CSV output"}
-	entry_file.store_csv_line(PackedStringArray(["branch", "latitude_deg", "day", "weight", "boundary_theta_deg", "boundary_bn_ratio", "boundary_vz_fraction"]))
-	for branch in [["OFF", sim.off], ["ON", sim.on]]:
-		for event in branch[1].entry_events:
-			var values := PackedStringArray([branch[0]])
-			for key in ["latitude_deg", "day", "weight", "boundary_theta_deg", "boundary_bn_ratio", "boundary_vz_fraction"]:
-				var value: Variant = event.get(key)
-				values.append("" if value == null else str(value))
-			entry_file.store_csv_line(values)
+	entry_file.store_csv_line(PackedStringArray(["satellite", "latitude_deg", "day", "weight", "boundary_theta_deg", "boundary_bn_ratio", "boundary_vz_fraction"]))
+	for event in sim.engine.entry_events:
+		var values := PackedStringArray(["ON" if sim.config.shield_on else "OFF"])
+		for key in ["latitude_deg", "day", "weight", "boundary_theta_deg", "boundary_bn_ratio", "boundary_vz_fraction"]:
+			var value: Variant = event.get(key)
+			values.append("" if value == null else str(value))
+		entry_file.store_csv_line(values)
 	entry_file.flush()
 	if entry_file.get_error() != OK: return {"error": "Entry CSV write failed"}
 	return {"csv": base + ".csv", "json": base + ".json", "entry_csv": base + "-entry.csv"}
@@ -122,15 +120,14 @@ static func export_latitude(sim: RefCounted) -> Dictionary:
 	var base: String=directory().path_join("latitude-"+stamp())
 	var file:=FileAccess.open(base+".csv",FileAccess.WRITE)
 	if file==null:return {"error":"Cannot create latitude CSV"}
-	var off: Array=sim.off.latitude_rows()
-	var on: Array=sim.on.latitude_rows()
-	file.store_csv_line(PackedStringArray(["latitude_center_deg","off_samples","on_samples","off_number","on_number","off_particle_flux_m2_s","on_particle_flux_m2_s","off_energy_flux_w_m2","on_energy_flux_w_m2"]))
+	var rows: Array=sim.engine.latitude_rows()
+	file.store_csv_line(PackedStringArray(["latitude_center_deg","samples","number","particle_flux_m2_s","energy_flux_w_m2"]))
 	for i in range(18):
 		var values:=PackedStringArray()
-		for value in [on[i].latitude_deg,off[i].samples,on[i].samples,off[i].number,on[i].number,off[i].particle_flux_m2_s,on[i].particle_flux_m2_s,off[i].energy_flux_w_m2,on[i].energy_flux_w_m2]:values.append(str(value) if is_finite(float(value)) else "")
+		for value in [rows[i].latitude_deg,rows[i].samples,rows[i].number,rows[i].particle_flux_m2_s,rows[i].energy_flux_w_m2]:values.append(str(value) if is_finite(float(value)) else "")
 		file.store_csv_line(values)
 	file.flush()
-	var error: String=write_json(base+".json",{"schema":"solar-wind-latitude/1","config":sim.config,"time_s":sim.on.time_s,"measurement_epoch_s":sim.on.measurement_epoch_s,"bin_width_deg":10,"latitude_definition":"atan2(y, abs(x)) on the 2D meridian; +y is north","area_definition":"two meridian arcs: 2*R*(10deg in radians)*1m extrusion depth; not a full 3D latitude ring","species":"ions" if sim.config.species!="Electrons" else "electrons","off":off,"on":on,"limitations":"prescribed fields; no atmosphere, reconnection or global latitudinal prediction"})
+	var error: String=write_json(base+".json",{"schema":"solar-wind-latitude/2","config":sim.config,"time_s":sim.engine.time_s,"measurement_epoch_s":sim.engine.measurement_epoch_s,"bin_width_deg":10,"latitude_definition":"atan2(y, abs(x)) on the 2D meridian; +y is north","area_definition":"two meridian arcs: 2*R*(10deg in radians)*1m extrusion depth; not a full 3D latitude ring","species":"ions" if sim.config.species!="Electrons" else "electrons","rows":rows,"limitations":"prescribed fields; no atmosphere, reconnection or global latitudinal prediction"})
 	return {"error":error} if not error.is_empty() else {"csv":base+".csv","json":base+".json"}
 
 static func load_config(path: String) -> Dictionary:
@@ -146,7 +143,7 @@ static func load_config(path: String) -> Dictionary:
 static func save_recording(path: String, sim: RefCounted) -> String:
 	if sim.frames.is_empty():
 		return "No recording available"
-	var data := metadata(sim.initial_config, sim.on.fields.domain())
+	var data := metadata(sim.initial_config, sim.engine.fields.domain())
 	data.schema = "solar-wind-recording/1"
 	data["capture_hz"] = 15
 	data["capture_policy"] = "completed particle step or analytical empty-domain transport segment; physical step_index and analytical_segments are separate; actual timestamps stored"
@@ -158,13 +155,13 @@ static func save_recording(path: String, sim: RefCounted) -> String:
 	data["origin_step"] = sim.record_initial_step
 	var frames: Array = []
 	for frame in sim.frames:
-		frames.append({"step": frame.step, "time_s": frame.state.on.time_s, "state_base64": Marshalls.raw_to_base64(var_to_bytes(frame.state)), "telemetry": frame.telemetry})
+		frames.append({"step": frame.step, "time_s": frame.state.engine.time_s, "state_base64": Marshalls.raw_to_base64(var_to_bytes(frame.state)), "telemetry": frame.telemetry})
 	data["frames"] = frames
 	return write_json(path, data)
 
 static func validate_snapshot(state: Variant) -> String:
-	if not state is Dictionary or not state.has_all(["off", "on", "step_index"]):
-		return "Invalid paired state"
+	if not state is Dictionary or not state.has_all(["engine", "step_index"]):
+		return "Invalid engine state"
 	if not (state.step_index is float or state.step_index is int) or state.step_index < 0 or state.step_index != floorf(state.step_index):
 		return "Invalid recorded step index"
 	var segments: Variant = state.get("analytical_segments", 0)
@@ -186,7 +183,7 @@ static func validate_snapshot(state: Variant) -> String:
 			return "Invalid fixed domain dimensions"
 	if state.has("live_events") and (not state.live_events is Array or state.live_events.size() > 1024):
 		return "Invalid live parameter events"
-	for branch in [state.off, state.on]:
+	for branch in [state.engine]:
 		if branch is Dictionary and branch.has("compute_backend_actual") and not branch.compute_backend_actual is String:return "Invalid numerical backend metadata"
 		if branch is Dictionary and branch.has("latitude_number"):
 			for key in ["latitude_number","latitude_energy","latitude_samples"]:
@@ -265,7 +262,7 @@ static func load_recording(path: String) -> Dictionary:
 		for key in frame.telemetry:
 			if frame.telemetry[key] == null:
 				frame.telemetry[key] = NAN
-		if not frame.telemetry.has_all(["time_s", "particle_flux_m2_s", "off_particle_flux_m2_s", "dynamic_pressure_pa"]):
+		if not frame.telemetry.has_all(["time_s", "particle_flux_m2_s", "dynamic_pressure_pa"]):
 			return {"error": "Recording telemetry is incomplete"}
 		for key in frame.telemetry:
 			var value: Variant = frame.telemetry[key]
@@ -273,12 +270,12 @@ static func load_recording(path: String) -> Dictionary:
 				if value not in ["vacuum", "confined"]: return {"error": "Invalid recorded telemetry field model"}
 			elif key == "measurement_kind":
 				if value not in ["gate", "planet_disk", "planet_exposure"]: return {"error": "Invalid recorded telemetry measurement kind"}
-			elif not (value is float or value is int):
+			elif not (value is float or value is int or value is bool):
 				return {"error": "Recording telemetry must be numeric, null, or a recognized model/measurement label"}
 		error = validate_snapshot(frame.state)
 		if not error.is_empty():
 			return {"error": error}
-		if frame.state.on.time_s < previous_time or frame.state.on.time_s != frame.state.off.time_s:
-			return {"error": "Recording timestamps must be ordered and paired"}
-		previous_time = frame.state.on.time_s
+		if frame.state.engine.time_s < previous_time:
+			return {"error": "Recording timestamps must be ordered"}
+		previous_time = frame.state.engine.time_s
 	return data

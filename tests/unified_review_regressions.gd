@@ -59,16 +59,16 @@ func run() -> void:
 	main.sim.reset(c);main.view.overlay.clear();main.view.field_layer="Combined";main.view.line_density=8;main.view.layers["Field lines"]=true
 	await wait_for_worker(main.view)
 	main.view.overlay.update(main.view);await wait_for_worker(main.view)
-	main.sim.on.time_s+=10.0
+	main.sim.engine.time_s+=10.0
 	main.view.overlay.update(main.view)
 	check(not main.view.overlay.lines.visible and main.view.overlay.pending,"Late GEO field-line geometry is hidden instead of being relabeled with the current time")
 	await wait_for_worker(main.view);main.view.overlay.update(main.view)
-	check(main.view.overlay.lines.visible and main.view.overlay.generation_time==main.sim.on.time_s,"Paused dynamic field lines publish at the exact same epoch as the map and probe")
+	check(main.view.overlay.lines.visible and main.view.overlay.generation_time==main.sim.engine.time_s,"Paused dynamic field lines publish at the exact same epoch as the map and probe")
 	main.view.layers["Field lines"]=false;main.view.show_trajectories=false
 	main.view.trails.clear();main.view.trail_time=-1
-	main.sim.on.particles=[{"id":17,"kind":"proton","p":PackedFloat64Array([1e7,0,0])}]
+	main.sim.engine.particles=[{"id":17,"kind":"proton","p":PackedFloat64Array([1e7,0,0])}]
 	for i in range(3):
-		main.sim.on.time_s=20.0+i;main.sim.on.particles[0].p[1]=float(i*i)*1e6;main.view.invalidate();main.view._process(0)
+		main.sim.engine.time_s=20.0+i;main.sim.engine.particles[0].p[1]=float(i*i)*1e6;main.view.invalidate();main.view._process(0)
 	check(main.view.trails.has(17) and main.view.trails[17].points.size()==3 and main.view.trails[17].points[1].y>0,"Hidden particle trajectories still record each published position without inventing a reappearance chord")
 	main.queue_free();await process_frame
 	IO.write_json("res://docs/validation/unified-review-regressions.json",{"passed":checks.size()-failures,"failed":failures,"checks":checks,"scope":"Only newly discovered SI-unit, hidden-history, stale-epoch, body-source, graph-clipping and hidden-work regressions; no previous successful suite or physical solver rerun"})

@@ -32,18 +32,18 @@ func run() -> void:
 	check(Geometry.state_key(c,beyond_box,"Combined",domain,1)!=Geometry.state_key(c,beyond_box+1.0,"Combined",domain,1),"A front beyond the particle box still updates B lines within their extended trace range")
 	var main: Control=load("res://scenes/main.tscn").instantiate();root.add_child(main);await process_frame
 	main.set_process(false);main.view.set_process(false);main.workspace.set_process(false)
-	main.view.trails.clear();main.view.trail_time=-1;main.sim.on.particles=[{"id":17,"kind":"Protons","p":PackedFloat64Array([0.0,0.0,0.0])}]
+	main.view.trails.clear();main.view.trail_time=-1;main.sim.engine.particles=[{"id":17,"kind":"Protons","p":PackedFloat64Array([0.0,0.0,0.0])}]
 	var radius: float=main.sim.config.radius_m
 	for i in range(250):
-		main.sim.on.time_s=i*0.1;main.sim.on.particles[0].p=PackedFloat64Array([i*radius*0.01,sin(i*0.1)*radius,0.0]);main.view.update_trails()
+		main.sim.engine.time_s=i*0.1;main.sim.engine.particles[0].p=PackedFloat64Array([i*radius*0.01,sin(i*0.1)*radius,0.0]);main.view.update_trails()
 	var track: Dictionary=main.view.trails[17]
 	var consecutive: bool=track.points.size()==192
 	for i in range(1,track.points.size()):consecutive=consecutive and is_equal_approx(track.points[i].x-track.points[i-1].x,0.01)
 	check(consecutive and is_equal_approx(track.points[0].x,0.58),"Old samples are dropped; all retained recent points stay consecutive without decimation chords")
 	main.view.overview=true;main.view.wind_paths.base_count=128
-	main.view.draw_trajectories(main.sim.on)
+	main.view.draw_trajectories(main.sim.engine)
 	check(main.view.trajectory_overlay.segments.size()==2*(track.points.size()-1) and main.view.trajectory_overlay.segments[0]==main.view.screen(track.points[0]),"Only recorded local path segments are drawn, with no synthetic Sun-to-inlet connector")
-	main.sim.on.time_s+=71.0;main.view.update_trails();main.view.draw_trajectories(main.sim.on)
+	main.sim.engine.time_s+=71.0;main.view.update_trails();main.view.draw_trajectories(main.sim.engine)
 	check(main.view.trails[17].points.size()==1 and main.view.trajectory_overlay.segments.is_empty(),"An expired history disappears instead of bridging the time gap with a line")
 	main.queue_free();await process_frame
 	IO.write_json("res://docs/validation/particle-display-changes.json",{"passed":checks.size()-failures,"failed":failures,"checks":checks,"scope":"New coupled field geometry state independence/cache/gating and requested old path removal only; previous successful playback/physics/CUDA/MHD suites not repeated"})

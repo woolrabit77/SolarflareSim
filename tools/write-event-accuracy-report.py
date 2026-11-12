@@ -122,7 +122,7 @@ MHD는 CPU 최대 4스레드의 별도 계산이다. 이 변경을 GPU 가속 MH
 
 - 원 자료 조사·URL·해시: [실제 입력 출처](EVENT_DRIVER_SOURCES_20261019.md).
 - 실제 계산·통계·메타데이터: [기계 판독 기록](validation/event-mhd-science.json).
-- 앱 배포본 자료: `assets/research/event-driver-20230424.json`, `earth-event-20230424.json`, `event-comparison-20230424.json`, `event-constant-observer-20230424.json`.
+- 앱 배포본 자료: `assets/research/event-driver-20230424.json`, `event-comparison-20230424.json`, `event-constant-observer-20230424.json`.
 - 원 출처: [NASA OMNI 정의](https://omniweb.gsfc.nasa.gov/html/omni_min_data.html), [CNES/CDPP-AMDA 제공 필드](https://amda.irap.omp.eu/service/hapi/info?id=omni-1min-all), [MMS Science Data Center](https://lasp.colorado.edu/mms/sdc/public/), [사용한 공식 BATS-R-US 소스](https://github.com/SWMFsoftware/BATSRUS/tree/18794b493c1a39654fe7c7c7a068b5340b17be0a).
 '''
     (ROOT/'docs/EVENT_MHD_ACCURACY_20261019.md').write_text(text, encoding='utf-8')

@@ -2,17 +2,14 @@ extends Control
 const Config = preload("res://scripts/model/config.gd")
 const Simulation = preload("res://scripts/controller/simulation.gd")
 const IO = preload("res://scripts/controller/data_io.gd")
-const Sweep = preload("res://scripts/controller/sweep.gd")
 const View = preload("res://scripts/view/simulation_view.gd")
 const SolarView = preload("res://scripts/view/solar_system_view.gd")
 const Solar = preload("res://scripts/physics/solar_source.gd")
 const Plot = preload("res://scripts/view/plot.gd")
-const Heatmap = preload("res://scripts/view/heatmap.gd")
 const EM = preload("res://scripts/physics/em.gd")
 const Num = preload("res://scripts/model/number_format.gd")
 const Lang = preload("res://scripts/ui/language.gd")
 var sim := Simulation.new()
-var sweep := Sweep.new()
 var pending: Dictionary = {}
 var inputs: Dictionary = {}
 var telemetry_labels: Dictionary = {}
@@ -21,20 +18,14 @@ var solar_view: Control
 var follow_arrival: bool = true
 var rotation_buttons: Array[Button] = []
 var plot: Control
-var heatmap: Control
 var status: Label
 var clock_label: Label
 var mode_label: Label
-var sweep_label: Label
 var record_button: Button
 var timeline: HSlider
 var dialog: FileDialog
 var custom_editor: TextEdit
-var comparison_label: Label
 var environment_label: Label
-var distances_input: LineEdit
-var moments_input: LineEdit
-var sweep_duration: SpinBox
 var ui_sync: bool = false
 var ui_elapsed: float = 0.0
 var last_shown_error := ""
@@ -399,7 +390,7 @@ func show_local_view(closeup: bool = false) -> void:
 
 func build_parameters(parent: Node) -> void:
 	label(parent, "SCENARIO", 14, "17475d")
-	note(parent, "Parameter edits take effect together with Apply & reset. Both comparison branches restart from the same seed.")
+	note(parent, "Parameter edits take effect together with Apply & reset. The run restarts from the same seed.")
 	button(parent, "Apply & reset", apply_settings)
 	parameter_root = parent
 	parameter_tabs = TabContainer.new()
@@ -445,12 +436,12 @@ func build_parameters(parent: Node) -> void:
 	note(aw, "Electron integration resolves the true electron gyrofrequency and can require a much smaller dt. Both mode exports ion flux. No charge feedback is solved.")
 	var s := section(parent, "Artificial magnetic satellite", true)
 	shield_check = CheckBox.new()
-	shield_check.text = "인공 자기장 켜기 · ON 분기 보기"
+	shield_check.text = "인공 자기장 켜기"
 	shield_check.toggled.connect(func(value):
 		if not ui_sync:
 			pending.shield_on = value
-			sim.config.shield_on = value
-			sim.field_revision += 1
+			var shield_error := sim.set_shield(value)
+			if not shield_error.is_empty(): set_status(shield_error, true)
 			view.invalidate()
 	)
 	s.add_child(shield_check)
@@ -522,44 +513,15 @@ func build_telemetry(parent: Node) -> void:
 		var target: Node = parent if pair[0] in ["pressure", "flux", "energy", "mp"] else detailed
 		label(target, pair[1], 11, "75899a")
 		telemetry_labels[pair[0]] = label(target, "—", 15, "294c63")
-	var compare := section(parent, "Paired OFF / ON comparison", true)
-	comparison_label = label(compare, "Waiting for baseline crossings", 13, "119580")
-	comparison_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note(compare, "Relative reduction = (1 − ON/OFF) × 100%. N/A means zero baseline flux. This is local gate exposure, not planetary protection. Gray OFF overlay is available under visualization layers.")
+	var compare := section(parent, "Flux history", true)
 	option(compare, ["Flux", "Pressure"], func(value): plot.metric = value; plot.queue_redraw())
 	plot = Plot.new()
 	plot.sim = sim
 	compare.add_child(plot)
-	var experiments := section(parent, "Automatic parameter sweep")
-	note(experiments, "Dipole sweep · identical seed per cell. Distances in Rp, moments in 10¹⁶ A·m². Radius stays fixed; field strength follows the moment.")
-	label(experiments, "Distances (comma separated)", 11)
-	distances_input = LineEdit.new()
-	distances_input.text = "3, 6, 9"
-	experiments.add_child(distances_input)
-	label(experiments, "Moments (comma separated)", 11)
-	moments_input = LineEdit.new()
-	moments_input.text = "0.1, 1, 10"
-	experiments.add_child(moments_input)
-	label(experiments, "Duration per cell", 11)
-	sweep_duration = SpinBox.new()
-	sweep_duration.min_value = 0.1
-	sweep_duration.max_value = 1e6
-	sweep_duration.value = 300
-	sweep_duration.step = 0.1
-	sweep_duration.suffix = "s"
-	experiments.add_child(sweep_duration)
-	var buttons := row(experiments)
-	button(buttons, "Start", start_sweep)
-	button(buttons, "Cancel", func(): sweep.active = false; sim.busy = false)
-	button(buttons, "Export", func(): show_export(sweep.export_results()))
-	sweep_label = note(experiments, "No sweep running")
-	heatmap = Heatmap.new()
-	heatmap.sweep = sweep
-	experiments.add_child(heatmap)
 	var help := section(parent, "Model & data notes")
 	note(help, "Computed: prescribed E/B, Lorentz trajectories, weighted gate crossings and kinetic energy. Analytical: pressure-balance magnetopause and gasdynamic shock nose. Educational: spectrum waves. No MHD, reconnection, atmosphere, induced magnetosphere, or magnetic shielding of photons.")
 	note(help, "The domain is open at its transverse edges and has x-plane injection only. Oblique flow and electron thermal escape are finite-domain tests. Use matched controls and convergence checks before interpreting data.")
-	note(help, "Recording stores full paired states at up to 15 Hz of simulation time, at completed numerical steps. Replay uses 15 display FPS. Actual timestamps are preserved. Maximum 900 frames per recording.")
+	note(help, "Recording stores full engine states at up to 15 Hz of simulation time, at completed numerical steps. Replay uses 15 display FPS. Actual timestamps are preserved. Maximum 900 frames per recording.")
 	button(help, "Open exports folder", func(): OS.shell_open(IO.directory()))
 	button(help, "Open physics reference", func(): OS.shell_open(ProjectSettings.globalize_path("res://docs/PHYSICS.md")))
 
@@ -643,9 +605,6 @@ func collect_pending() -> String:
 	return Config.validate(pending)
 
 func apply_settings() -> void:
-	if sweep.active:
-		set_status("Cancel the active sweep before resetting the main experiment.", true)
-		return
 	var error := collect_pending()
 	if not error.is_empty():
 		set_status(error, true)
@@ -660,24 +619,19 @@ func apply_settings() -> void:
 	view.trails.clear()
 	view.invalidate()
 	last_shown_error = ""
-	set_status("Settings applied. Both branches reset with seed %d." % int(pending.seed))
+	set_status("Settings applied. Run reset with seed %d." % int(pending.seed))
 	update_telemetry()
 
 func play() -> void:
-	if sweep.active:
-		set_status("The sweep owns the compute budget. Cancel it to run the main experiment.")
-		return
 	sim.running = true
 
 func single_step() -> void:
 	sim.running = false
-	if sweep.active:
-		return
 	if sim.replay_index >= 0:
 		sim.seek(sim.replay_index + 1)
 	else:
 		if sim.in_transit():
-			sim.advance_transit(sim.on.time_s + 3600.0)
+			sim.advance_transit(sim.engine.time_s + 3600.0)
 		else:
 			sim.step()
 	update_telemetry()
@@ -691,7 +645,7 @@ func toggle_recording() -> void:
 			set_status("Continue from the selected frame before starting a new recording.")
 			return
 		sim.start_recording()
-		set_status("Recording paired full states. Press Play to advance; 900-frame limit.")
+		set_status("Recording full engine states. Press Play to advance; 900-frame limit.")
 
 func replay() -> void:
 	if sim.frames.is_empty():
@@ -720,9 +674,6 @@ func open_file(kind: String) -> void:
 	dialog.popup_centered_ratio(0.65)
 
 func load_file(path: String) -> void:
-	if sweep.active:
-		set_status("Cancel the sweep before loading a file.", true)
-		return
 	if load_kind == "config":
 		var data := IO.load_config(path)
 		if data.has("error"):
@@ -745,7 +696,7 @@ func load_file(path: String) -> void:
 		sim.frames = data.frames
 		sim.history = data.frames.map(func(frame): return frame.telemetry)
 		sim.seek(0)
-		if Solar.enabled(sim.config) and sim.on.time_s < Solar.first_arrival(sim.config, sim.on.fields.domain().xmin):
+		if Solar.enabled(sim.config) and sim.engine.time_s < Solar.first_arrival(sim.config, sim.engine.fields.domain().xmin):
 			show_overview()
 			follow_arrival = true
 		else:
@@ -763,30 +714,6 @@ func show_export(result: Dictionary) -> void:
 	else:
 		set_status("Exported CSV + JSON: " + result.csv)
 
-func list_values(text: String, scale: float) -> Array:
-	var out: Array = []
-	for value in text.split(","):
-		if not value.strip_edges().is_valid_float() or not is_finite(value.to_float()) or value.to_float() <= 0:
-			return []
-		out.append(value.to_float() * scale)
-	return out
-
-func start_sweep() -> void:
-	var error := collect_pending()
-	if not error.is_empty():
-		set_status(error, true)
-		return
-	var ds := list_values(distances_input.text, pending.radius_m)
-	var ms := list_values(moments_input.text, 1e16)
-	if ds.is_empty() or ms.is_empty() or ds.size() * ms.size() > 100:
-		set_status("Sweep needs positive comma-separated numbers and at most 100 cells.", true)
-		return
-	sim.running = false
-	sim.busy = true
-	sweep.start(pending, ds, ms, sweep_duration.value)
-	sim.busy = sweep.active
-	set_status("Sweep running with full numerical integration. You can cancel and export partial results.")
-
 func set_status(message: String, error: bool = false) -> void:
 	status.text = Lang.text(message)
 	status.add_theme_color_override("font_color", Color("ffb29d") if error else Color("8da7bc"))
@@ -795,7 +722,7 @@ func fmt(value: float, unit: String, factor: float = 1.0) -> String:
 	return "N/A" if not is_finite(value) else "%s %s" % [Num.number(value * factor), unit]
 
 func update_telemetry() -> void:
-	var engine: RefCounted = sim.on if sim.config.shield_on else sim.off
+	var engine: RefCounted = sim.engine
 	var t: Dictionary = engine.telemetry()
 	telemetry_labels.speed.text = fmt(t.speed_m_s, "km/s", 1e-3)
 	telemetry_labels.density.text = fmt(t.density_m3, "/cm³", 1e-6)
@@ -804,15 +731,13 @@ func update_telemetry() -> void:
 	telemetry_labels.thermal.text = fmt(t.thermal_pressure_pa, "nPa", 1e9)
 	telemetry_labels.flux.text = fmt(t.particle_flux_m2_s, "/m²/s")
 	telemetry_labels.energy.text = fmt(t.energy_flux_w_m2, "W/m²")
-	telemetry_labels.crossings.text = "%d / %d (weighted flux above)" % [sim.off.measured_tracers, sim.on.measured_tracers]
+	telemetry_labels.crossings.text = "%d (weighted flux above)" % engine.measured_tracers
 	telemetry_labels.deflection.text = fmt(t.deflection_deg, "°")
 	telemetry_labels.mp.text = fmt(t.magnetopause_m / sim.config.radius_m, "Rp · analytical")
 	telemetry_labels.shock.text = fmt(t.bow_shock_m / sim.config.radius_m, "Rp · analytical")
 	var sat: PackedFloat64Array = engine.fields.satellite_position(engine.time_s)
 	telemetry_labels.sat.text = "%s Mm / %s A·m²" % [Num.number(EM.length(sat) / 1e6, 4), Num.number(sim.config.sat_moment_am2, 3)]
 	telemetry_labels.numerics.text = "%s s / %s rad" % [Num.number(sim.config.dt_s), Num.number(t.max_gyro_angle_rad, 3)]
-	var red: Dictionary = sim.reductions()
-	comparison_label.text = "입자 플럭스 감소  %s\n에너지 플럭스 감소  %s" % [fmt(red.particle_pct, "%"), fmt(red.energy_pct, "%")]
 	mode_label.text = Lang.text("REPLAY" if sim.replay_index >= 0 else ("RUNNING" if sim.running else "PAUSED"))
 	clock_label.text = "t = %s   ·   %d 입자" % [solar_view.elapsed_text(engine.time_s), engine.particles.size()]
 	if sim.in_transit():
@@ -823,24 +748,14 @@ func update_telemetry() -> void:
 	timeline.value = sim.replay_index if sim.replay_index >= 0 else sim.frames.size() - 1
 	ui_sync = false
 	if plot.is_visible_in_tree(): plot.queue_redraw()
-	if heatmap.is_visible_in_tree(): heatmap.queue_redraw()
-	if sweep.active:
-		sweep_label.text = "조건 %d/%d · %s / %s s" % [sweep.index + 1, sweep.distances.size() * sweep.moments.size(), Num.number(sweep.sim.on.time_s - sweep.start_time_s, 3), Num.number(sweep.duration, 3)]
-	elif not sweep.results.is_empty():
-		sweep_label.text = "%d cells finished · %s" % [sweep.results.size(), "complete" if sweep.index == sweep.distances.size() * sweep.moments.size() else "partial"]
 	if not sim.last_error.is_empty() and sim.last_error != last_shown_error:
 		last_shown_error = sim.last_error
 		set_status(sim.last_error, true)
-	if not sweep.error.is_empty():
-		set_status(sweep.error, true)
 
 func _process(delta: float) -> void:
-	if sweep.active:
-		sweep.tick()
-		sim.busy = sweep.active
 	sim.tick(delta)
 	solar_view.show_streams = view.layers["Particles"]
-	if follow_arrival and Solar.enabled(sim.config) and sim.on.time_s >= Solar.first_arrival(sim.config,sim.on.fields.domain().xmin):
+	if follow_arrival and Solar.enabled(sim.config) and sim.engine.time_s >= Solar.first_arrival(sim.config,sim.engine.fields.domain().xmin):
 		show_local_view(false)
 	ui_elapsed += delta
 	if ui_elapsed >= 0.15:
@@ -879,17 +794,13 @@ func capture_ui() -> void:
 		focus_button.text = "Capture focus probe"
 		add_child(focus_button)
 		focus_button.grab_focus()
-		var before_time: float = sim.on.time_s
+		var before_time: float = sim.engine.time_s
 		var event := InputEventKey.new()
 		event.keycode = KEY_SPACE
 		event.pressed = true
 		get_viewport().push_input(event)
-		checks.append({"name": "Space takes precedence over focused button without reset", "passed": sim.running and sim.on.time_s == before_time})
+		checks.append({"name": "Space takes precedence over focused button without reset", "passed": sim.running and sim.engine.time_s == before_time})
 		sim.running = false
-		sweep.active = true
-		get_viewport().push_input(event)
-		checks.append({"name": "Space respects active sweep playback guard", "passed": not sim.running})
-		sweep.active = false
 		focus_button.queue_free()
 		inputs.speed_m_s.spin.value = 401.0
 		checks.append({"name": "Manual wind edit selects Custom while preserving metadata", "passed": wind_options.get_item_metadata(wind_options.selected) == "Custom" and pending.speed_m_s == 401000.0})

@@ -12,7 +12,7 @@ $newFiles = @(
     'docs/EVENT_DRIVER_SOURCES_20261019.md','docs/MHD_WINDOWS_BUILD.md',
     'data/research/event-driver-20230424.json','data/research/event-driver-20230424.manifest.json',
     'data/research/event-mms1-trajectory.json','data/research/earth-event-20230424.in',
-    'data/research/earth-event-20230424.json','data/research/event-observations-20230424.json',
+    'data/research/event-observations-20230424.json',
     'data/research/event-constant-observer-20230424.json','data/research/event-comparison-20230424.json',
     'docs/validation/event-mhd-contract.json','docs/validation/event-driver-quality.json',
     'docs/validation/event-observer-match.json','docs/validation/event-review-regressions.json',

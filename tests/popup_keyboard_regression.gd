@@ -38,7 +38,7 @@ func run() -> void:
 	ui.refresh_settings_transport()
 	# Environment limit: the headless dummy renderer has no viewport texture; capture only when rendering.
 	if DisplayServer.get_name()!="headless":root.get_texture().get_image().save_png("res://docs/validation/popup-playback.png")
-	check(ui.sim.running and ui.sim.on.time_s>0 and ui.settings_window.visible,"Settings stay open during advancing precise simulation")
+	check(ui.sim.running and ui.sim.engine.time_s>0 and ui.settings_window.visible,"Settings stay open during advancing precise simulation")
 	root.size=Vector2i(1100,700)
 	for i in range(8):await process_frame
 	ui.layout_popup(ui.settings_window)

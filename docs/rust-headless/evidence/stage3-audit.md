@@ -26,4 +26,4 @@
 
 직접 실행한 환경은 공식 Windows x86_64 표준 정밀도 Godot 4.7.2와 Windows GNU rustc 1.99.1이다. 다른 플랫폼과 Godot double 빌드의 비트 동등성은 해당 환경에서 비교해야 한다. 궤적 적분·사건 처리는 04번, paired commit은 06번, 최종 CLI는 10번 티켓이 담당한다.
 
-[Debug 로그](stage3-rust-tests.log) · [Release 로그](stage3-rust-release-tests.log) · [장 비교 로그](stage3-field-comparison.log) · [명령·지문](../../../rust/fixtures/manifest-stage3.json) · [구현과 재생](../field-source-result.md)
+Debug 로그 · Release 로그 · [장 비교 로그](stage3-field-comparison.log) · 명령·지문 · [구현과 재생](../field-source-result.md)

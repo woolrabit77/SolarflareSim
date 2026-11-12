@@ -8,7 +8,7 @@ signal observation_changed(point: Vector2)
 var config: Dictionary = {}
 var summary: Dictionary = {}
 var frame: Dictionary = {}
-var layers := {"map": true, "lines": true, "particles": true, "tails": true, "off": true, "impacts": true, "gate": true, "bubble": true, "shadow": true, "magnetopause": true, "grid": true, "axis": true}
+var layers := {"map": true, "lines": true, "particles": true, "tails": true, "impacts": true, "gate": true, "bubble": true, "shadow": true, "magnetopause": true, "grid": true, "axis": true}
 var center := Vector2(-5, 0)
 var pixels_per_r: float = 25.0
 var camera_angle: float = 0.0
@@ -34,6 +34,7 @@ class FieldJob extends RefCounted:
 	var angle: float
 	var revision: int
 	var map_enabled: bool
+	var shield: bool = true
 	var lines_enabled: bool
 	var result: Dictionary = {}
 	func run() -> void:
@@ -46,7 +47,7 @@ class FieldJob extends RefCounted:
 					var screen := Vector2((x + 0.5) / 160.0, (y + 0.5) / 100.0) * viewport
 					var offset := (screen - viewport * 0.5) / scale_r
 					var world := camera_center + Vector2(offset.x, -offset.y).rotated(-angle)
-					var b := EM.length(f.magnetic(EM.vec(world.x * c.radius_m, world.y * c.radius_m), epoch))
+					var b := EM.length(f.magnetic(EM.vec(world.x * c.radius_m, world.y * c.radius_m), epoch, shield))
 					var v := clampf((log(maxf(b, 1e-12)) / log(10.0) + 10.0) / 7.0, 0, 1)
 					var color := Color("101d30").lerp(Color("165e78"), minf(v * 2.0, 1.0))
 					if v > 0.5: color = color.lerp(Color("966b8b"), (v - 0.5) * 2.0)
@@ -76,11 +77,14 @@ func set_frame(value: Dictionary) -> void:
 	if epoch != _last_time:
 		if epoch < _last_time: trails.clear()
 		var alive := {}
-		for p in frame.get("on", []):
-			alive[p.id] = true
-			if not trails.has(p.id): trails[p.id] = []
-			trails[p.id].append(p.p)
-			if trails[p.id].size() > 24: trails[p.id].pop_front()
+		var points: PackedVector2Array = frame.get("points", PackedVector2Array())
+		var ids: PackedInt32Array = frame.get("ids", PackedInt32Array())
+		for i in range(ids.size()):
+			var id: int = ids[i]
+			alive[id] = true
+			if not trails.has(id): trails[id] = []
+			trails[id].append(points[i])
+			if trails[id].size() > 24: trails[id].pop_front()
 		for id in trails.keys():
 			if not alive.has(id): trails.erase(id)
 		_last_time = epoch
@@ -120,6 +124,7 @@ func _process(_delta: float) -> void:
 		_field_job.angle = camera_angle
 		_field_job.revision = _revision
 		_field_job.map_enabled = layers.map
+		_field_job.shield = config.get("shield_on", true)
 		_field_job.lines_enabled = layers.lines
 		_field_task = WorkerThreadPool.add_task(_field_job.run, false, "Shield field graphics")
 
@@ -223,7 +228,8 @@ func _draw() -> void:
 			_world_line(Vector2(_vertices[i].x, _vertices[i].y), Vector2(_vertices[i + 1].x, _vertices[i + 1].y), Color(0.32, 0.67, 0.8, 0.33))
 	var satellite := Vector2(-config.sat_distance_m / config.radius_m, config.sat_y_m / config.radius_m)
 	var bubble: float = summary.get("bubble_m", NAN) / config.radius_m
-	if is_finite(bubble) and bubble > 0:
+	var shield_on: bool = config.get("shield_on", true)
+	if shield_on and is_finite(bubble) and bubble > 0:
 		if layers.shadow:
 			var length_r: float = summary.shadow.length_m / config.radius_m
 			var polygon := PackedVector2Array([world_to_screen(satellite + Vector2(0, bubble)), world_to_screen(satellite + Vector2(length_r, 0)), world_to_screen(satellite - Vector2(0, bubble))])
@@ -250,16 +256,16 @@ func _draw() -> void:
 			_world_line(Vector2(gate, -config.measurement_halfheight_r), Vector2(gate, config.measurement_halfheight_r), GOLD, true)
 			var label := "원반 측정면  x=%.2f Rp" % gate if config.get("measurement_kind", "gate") == "planet_disk" else "측정면  x=%.1f Rp" % gate
 			_text(world_to_screen(Vector2(gate, config.measurement_halfheight_r)) + Vector2(7, -8), label, GOLD)
-	if layers.off:
-		for p in frame.get("off", []): draw_circle(world_to_screen(p.p), 1.8, Color(0.72, 0.77, 0.84, 0.33))
 	if layers.tails:
 		for id in trails:
 			var tail: Array = trails[id]
 			for i in range(1, tail.size()): _world_line(tail[i - 1], tail[i], Color(0.25, 0.76, 0.86, 0.4 * i / tail.size()))
 	if layers.particles:
-		for p in frame.get("on", []):
-			var color := CYAN.lerp(GOLD, clampf(p.speed / config.speed_m_s - 0.8, 0, 1))
-			draw_circle(world_to_screen(p.p), 2.3, color, true, -1, true)
+		var points: PackedVector2Array = frame.get("points", PackedVector2Array())
+		var speeds: PackedFloat32Array = frame.get("speeds", PackedFloat32Array())
+		for i in range(points.size()):
+			var color := CYAN.lerp(GOLD, clampf(speeds[i] / config.speed_m_s - 0.8, 0, 1))
+			draw_circle(world_to_screen(points[i]), 2.3, color, true, -1, true)
 	var planet := world_to_screen(Vector2.ZERO)
 	var planet_size := maxf(pixels_per_r, 3)
 	draw_circle(planet, planet_size + 3, Color(0.26, 0.65, 0.95, 0.13), true, -1, true)
@@ -273,8 +279,8 @@ func _draw() -> void:
 	_text(planet + Vector2(planet_size + 6, 18), Lang.text(config.get("planet", "Earth")), Color("9fc0da"))
 	var sat := world_to_screen(satellite)
 	var glyph := PackedVector2Array([sat + Vector2(0, -7), sat + Vector2(7, 0), sat + Vector2(0, 7), sat + Vector2(-7, 0)])
-	draw_colored_polygon(glyph, GOLD)
-	_text(sat + Vector2(12, -10), "방패 위성 · %.1f Rp" % -satellite.x, GOLD)
+	draw_colored_polygon(glyph, GOLD if shield_on else Color("77899e"))
+	_text(sat + Vector2(12, -10), "방패 위성 %s · %.1f Rp" % ["ON" if shield_on else "OFF", -satellite.x], GOLD if shield_on else Color("77899e"))
 	if layers.impacts:
 		for p in frame.get("impacts", []): draw_circle(world_to_screen(Vector2(p[0], p[1]) / config.radius_m), 2.5, Color("f99877"))
 	var probe := world_to_screen(observation)
@@ -293,6 +299,7 @@ func _draw() -> void:
 func observation_values() -> Dictionary:
 	if config.is_empty(): return {}
 	var f := Fields.new(config)
+	var shield: bool = config.get("shield_on", true)
 	var p := EM.vec(observation.x * config.radius_m, observation.y * config.radius_m)
 	var epoch: float = frame.get("time_s", 0.0)
-	return {"x_r": observation.x, "y_r": observation.y, "planet_t": EM.length(f.magnetic(p, epoch, true, "Planet")), "satellite_t": EM.length(f.magnetic(p, epoch, true, "Satellite")), "imf_t": EM.length(f.wind(epoch, p[0], p[1], true).b), "total_t": EM.length(f.magnetic(p, epoch))}
+	return {"x_r": observation.x, "y_r": observation.y, "planet_t": EM.length(f.magnetic(p, epoch, shield, "Planet")), "satellite_t": EM.length(f.magnetic(p, epoch, shield, "Satellite")), "imf_t": EM.length(f.wind(epoch, p[0], p[1], shield).b), "total_t": EM.length(f.magnetic(p, epoch, shield))}

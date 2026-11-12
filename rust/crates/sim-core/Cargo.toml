@@ -7,5 +7,5 @@ edition = "2021"
 serde.workspace = true
 
 [dev-dependencies]
-sim-io = { path = "../sim-io" }
+sim-io = { path = "../sim-io", features = ["oracle"] }
 serde_json = "1"

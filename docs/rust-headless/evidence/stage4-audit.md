@@ -19,4 +19,4 @@
 
 실제 실행 환경은 Godot 4.7.2 공식 Windows x86_64 표준 정밀도와 Windows GNU rustc 1.99.1이다. 물리 모델의 별도 개선, 전역 측정 누적, OFF/ON 확정 및 체크포인트 재시작은 후속 티켓의 범위다.
 
-[실행·원전·파일 지문](../../../rust/fixtures/manifest-stage4.json) · [Godot 출력](stage4-godot-particle.log) · [Debug](stage4-rust-tests.log) · [Release](stage4-rust-release-tests.log) · [수치와 사건](stage4-particle-comparison.log) · [구현·재생 설명](../particle-result.md)
+실행·원전·파일 지문 · [Godot 출력](stage4-godot-particle.log) · Debug · Release · [수치와 사건](stage4-particle-comparison.log) · [구현·재생 설명](../particle-result.md)

@@ -20,7 +20,7 @@ func run() -> void:
 	await process_frame
 	app.set_process(false)
 	app.view.set_process(false)
-	check(app.view.display_time()==app.sim.on.time_s,"Display uses the solver clock; no separate visual clock")
+	check(app.view.display_time()==app.sim.engine.time_s,"Display uses the solver clock; no separate visual clock")
 	app.play()
 	app.view.focus_planet()
 	var earth_zoom: float=app.view.zoom

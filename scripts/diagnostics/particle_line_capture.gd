@@ -35,18 +35,18 @@ func run(shell: Control,folder: String) -> bool:
 			last_batch=shell.physics_runner.published_batches;batches+=1
 			if shell.view.overlay.lines.visible:
 				visible_batches+=1
-				if shell.view.overlay.generation_time==shell.sim.on.time_s:exact_batches+=1
+				if shell.view.overlay.generation_time==shell.sim.engine.time_s:exact_batches+=1
 			if shell.view.overlay.completed_key.ends_with(":"+str(shell.view.line_density)) and not shell.view.line_density in densities:densities.append(shell.view.line_density)
 		if not shell.view.overlay.pending and shell.view.overlay.lines.visible:
 			if shell.view.line_density==64 and not captured_64:
 				shell.workspace.refresh_readout()
 				await save(shell,folder.path_join("particle-lines-64-running.png"))
-				captured_64=true;capture_epochs["64"]=shell.sim.on.time_s
+				captured_64=true;capture_epochs["64"]=shell.sim.engine.time_s
 				shell.workspace.line_density.value=24
 			elif shell.view.line_density==24 and captured_64:
 				shell.workspace.refresh_readout()
 				await save(shell,folder.path_join("particle-lines-24-running.png"))
-				captured_24=true;capture_epochs["24"]=shell.sim.on.time_s
+				captured_24=true;capture_epochs["24"]=shell.sim.engine.time_s
 				if batches>=4:break
 	shell.sim.running=false
 	var passed: bool=batches>=4 and visible_batches==batches and exact_batches==batches and 64 in densities and 24 in densities and captured_64 and captured_24

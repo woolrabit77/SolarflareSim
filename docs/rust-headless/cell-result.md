@@ -42,6 +42,19 @@ godot-cell-entry-v1.json은 3개 유입 집계와 2개 branch별 감소율을 �
 
 저장소 루트에서 tools/Test-RustData.ps1 -CoreTest shield_cell을 실행한다. 전체 Debug는 tools/Test-RustData.ps1, Release는 -Release다. .scratch/rust-headless/verify_cell.py는 두 Godot producer를 재생하고 기존 165개 원본·이전 fixture·새 fixture 바이트 보존을 확인한다. 새 fixture가 다르면 producer는 덮어쓰지 않고 실패한다.
 
-[고정 자료 지문](../../rust/fixtures/manifest-stage7.json) · [완료 감사](evidence/stage7-audit.md) · [수치 관찰](evidence/stage7-cell-comparison.log) · [Debug](evidence/stage7-rust-tests.log) · [Release](evidence/stage7-rust-release-tests.log) · [Godot 칸](evidence/stage7-godot-cell.log) · [Godot 유입](evidence/stage7-godot-entry.log)
+고정 자료 지문 · [완료 감사](evidence/stage7-audit.md) · [수치 관찰](evidence/stage7-cell-comparison.log) · Debug · Release · [Godot 칸](evidence/stage7-godot-cell.log) · [Godot 유입](evidence/stage7-godot-entry.log)
 
 07은 단일 seed/칸과 그 판정까지다. seed 집계·신뢰 구간·최소 모멘트와 완료 칸 재사용, 제품 CLI, 시각화 연결은 08~11에서 이어간다. 이식의 수치 동등성은 기존 모델의 물리 타당성이나 전체 기준 실험/F1~F6 통과를 뜻하지 않는다.
+
+## 이식 경계 (계획 단계 기록)
+
+기준은 06 완료 commit ae36593a와 기존 cell_job.gd, shadow_pressure.gd, trapped_validation.gd다. 07 티켓/V06·V07의 확정 동작을 그대로 이식하며 물리 기준이나 임계값은 바꾸지 않는다.
+
+- 공개 검사 경계는 한 seed의 run_cell, 신뢰 재시도 정책, 그림자 반복 정책, 포획 assess/trace다. 기존 Godot의 Callable attempt 경계와 같은 고정 행 입력으로 정책을 재생하고 실제 계산 경로도 따로 대조한다.
+- 워밍업과 측정 종료는 기존 dt 경계 및 1e-9 비교를 보존한다. 마지막 step을 임의로 잘라 물리 창을 맞추지 않는다. 측정 리셋 때 기존 입자의 measured/seen과 누적 퇴역을 유지한다.
+- 재시도는 같은 seed에서 처음부터 dt, dt/2, dt/4 최대 세 번이다. 퇴역/양쪽 측정 횟수 <=0.05가 정상이다. 0/0은 0, 퇴역>0/0은 무한대다. 오류·취소의 부분 행은 성공형에 넣지 않는다.
+- 그림자 반복은 최대 3번, 2번째부터 상대 변화 <0.02일 때 수렴이다. 어느 반복의 수치 신뢰 부족도 전체 결과에 남긴다. 두 branch의 노출 분모를 따로 쓰고 원시 shell 변화와 구분한다.
+- 추적은 최소 100개, 모든 표본이 물리적 종료에 도달하고 측정 도달률 <=0.01일 때만 재분류한다. 더 작은 dt/8과 65536 substep을 사용한다. 수명/수치/시간 한도는 미해결이다. 코어는 벽시계를 읽지 않고 호스트 중단 조건을 받는다. 실제 호스트는 기본 60초를 적용하고 fixture는 정해진 경계에서 같은 중단을 주입한다.
+- 기존 CellMeasurements와 정확한 wire/NaN·INF codec을 사용한다. backend와 벽시간만 명시적으로 대조에서 제외하며 모든 수치·판정·시도/추적 순서는 비교한다. core에는 파일·Godot·native 실행 의존성을 넣지 않는다.
+
+고정 자료는 원본 Godot 함수를 직접 실행해 별도 producer로 생성한다. 0분모·5% 직전/동일/초과·두 번 재시도·오류 중단·99/100·1% 경계·미해결·그림자 수렴/미수렴/오류를 명시적으로 포함한다. 전체 실험 격자·최소 모멘트 집계는 08~09 범위로 남긴다.

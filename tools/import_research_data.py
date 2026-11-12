@@ -344,7 +344,6 @@ def main():
     if args.mode=='defaults':
         source=download(MIRROR+'PT/AMPS/data/T05/2015_OMNI_5m_with_TS05_variables.dat.gz',raw/'omni-2015-5m.dat.gz')
         save(omni_mirror(source,utc(args.start),utc(args.stop)),target/'omni-event.json')
-        save(tecplot(fetch_mhd(raw)),target/'mhd-case.json')
     elif args.mode=='omni-cdf':
         save(omni_cdf(args.input,utc(args.start),utc(args.stop)),args.output or target/'omni-imported.json')
     else:

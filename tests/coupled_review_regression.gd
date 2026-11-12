@@ -12,10 +12,10 @@ func run() -> void:
 	var state: Dictionary=sim.snapshot()
 	var rejects: bool=true
 	for invalid in [{},-1,0.5,INF]:
-		state.on.expired_tracers=invalid
+		state.engine.expired_tracers=invalid
 		rejects=rejects and not IO.validate_snapshot(state).is_empty()
 	check(rejects,"Malformed/negative/fractional/nonfinite expiry counts rejected before state restoration")
-	state.on.erase("expired_tracers")
+	state.engine.erase("expired_tracers")
 	check(IO.validate_snapshot(state).is_empty(),"Legacy recording without optional expiry counter still accepted")
 	var folder: String=ProjectSettings.globalize_path("user://write-failure-"+str(Time.get_ticks_usec()))
 	var directory: String=folder.path_join("GM/IO2")

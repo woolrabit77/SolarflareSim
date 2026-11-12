@@ -77,9 +77,9 @@ func _gui_input(event: InputEvent) -> void:
 	queue_redraw()
 
 func _process(_delta: float) -> void:
-	if sim == null or sim.on == null:
+	if sim == null or sim.engine == null:
 		return
-	sun.set_time(sim.on.time_s)
+	sun.set_time(sim.engine.time_s)
 	planet.set_planet(sim.config.planet)
 	queue_redraw()
 
@@ -96,9 +96,9 @@ func elapsed_text(seconds: float) -> String:
 	return Num.number(seconds,4) + " 초"
 
 func draw_stream(source: Vector2, target: Vector2, radius: float, speed: float, launch_s: float, color: Color, duration: float = INF) -> void:
-	var distance: float = Solar.flight_distance(sim.config, sim.on.fields.domain().xmin)
+	var distance: float = Solar.flight_distance(sim.config, sim.engine.fields.domain().xmin)
 	var flight := distance / speed
-	var time: float = sim.on.time_s - launch_s
+	var time: float = sim.engine.time_s - launch_s
 	if time <= 0.0:
 		return
 	var interval := maxf(flight/28.0,1.0)
@@ -140,14 +140,14 @@ func _draw() -> void:
 	var target := planet_position()
 	var sun_radius: float = (24.0 if compact else minf(size.y*0.15,78.0))*visual_zoom
 	var planet_radius: float = (12.0 if compact else 34.0)*visual_zoom
-	var inlet_x: float = sim.on.fields.domain().xmin
+	var inlet_x: float = sim.engine.fields.domain().xmin
 	var arrival := Solar.first_arrival(sim.config,inlet_x)
-	var remaining := maxf(arrival-sim.on.time_s,0.0)
-	var arrived: bool = sim.on.time_s >= arrival
+	var remaining := maxf(arrival-sim.engine.time_s,0.0)
+	var arrived: bool = sim.engine.time_s >= arrival
 	draw_dashed_line(source,target,Color(0.6,0.45,0.2,0.18),1.0,7)
 	if show_streams and Solar.enabled(sim.config):
 		draw_stream(source,target,sun_radius,sim.config.speed_m_s,0.0,Color("ffbe61"))
-		if sim.config.storm_enabled and sim.on.time_s >= sim.config.storm_start_s:
+		if sim.config.storm_enabled and sim.engine.time_s >= sim.config.storm_start_s:
 			draw_stream(source,target,sun_radius,sim.config.storm_speed_m_s,sim.config.storm_start_s,Color("f77958"),sim.config.storm_duration_s)
 	draw_texture_rect(sun.texture,Rect2(source-Vector2.ONE*sun_radius*2,Vector2.ONE*sun_radius*4),false)
 	if planet.texture != null:
@@ -159,16 +159,16 @@ func _draw() -> void:
 		text_at(Vector2(12,18),"태양 → "+Lang.text(sim.config.planet)+"  |  "+distance_label,Color("c7dce9"),12)
 		var state := ("태양풍 도착 · 국소 입자 추적 중" if arrived else "도착까지 "+elapsed_text(remaining)) if Solar.enabled(sim.config) else "국소 경계 모드 · 이미 도착한 태양풍으로 시작"
 		text_at(Vector2(size.x*0.35,72),state,Color("7adbd4") if arrived else Color("edc286"),11)
-		text_at(Vector2(12,size.y-8),"거리축 압축 · 천체 크기 확대 · "+("방출부터 경과 " if Solar.enabled(sim.config) else "국소 계산 경과 ")+elapsed_text(sim.on.time_s),Color("839eb2"),10)
+		text_at(Vector2(12,size.y-8),"거리축 압축 · 천체 크기 확대 · "+("방출부터 경과 " if Solar.enabled(sim.config) else "국소 계산 경과 ")+elapsed_text(sim.engine.time_s),Color("839eb2"),10)
 		return
 	text_at(Vector2(18,30),"태양에서 시작하는 태양풍" if Solar.enabled(sim.config) else "태양과 행성 · 국소 경계 모드",Color("e4f0f8"),20)
 	text_at(Vector2(18,54),"태양 표면 방출 → 행성 방향 전파 → 자기권 입자 추적" if Solar.enabled(sim.config) else "이미 도착한 태양풍을 가정하여 국소 영역을 초기화합니다.",Color("8faac0"),12)
 	text_at(Vector2(18,80),"실제 태양–행성 거리  "+distance_label,Color("e6c187"),13)
-	var state := "방출 대기 · 재생을 누르세요" if sim.on.time_s == 0 else ("행성 주변 도착 · 자기권 관측 가능" if arrived else "태양풍 전파 중")
+	var state := "방출 대기 · 재생을 누르세요" if sim.engine.time_s == 0 else ("행성 주변 도착 · 자기권 관측 가능" if arrived else "태양풍 전파 중")
 	if not Solar.enabled(sim.config):
 		state = "국소 영역 초기화 완료 · 자기권 관측으로 이동"
 	text_at(Vector2(18,size.y-101),state,Color("7adbd4") if arrived else Color("ffd395"),16)
-	text_at(Vector2(18,size.y-77),"방출부터 경과 "+elapsed_text(sim.on.time_s)+"   |   국소 영역 도달까지 "+elapsed_text(remaining),Color("c5d6e3"),12)
+	text_at(Vector2(18,size.y-77),"방출부터 경과 "+elapsed_text(sim.engine.time_s)+"   |   국소 영역 도달까지 "+elapsed_text(remaining),Color("c5d6e3"),12)
 	text_at(Vector2(18,size.y-55),"전역 구간: 일정속도 방사형 전파 근사 · 행성 주변: 2.5D 로런츠 입자 추적",Color("8ca9c0"),11)
 	text_at(Vector2(18,size.y-33),"거리축 압축 / 천체 크기 확대 · 표면과 코로나 모양은 시각 효과",Color("8ca9c0"),11)
 	text_at(Vector2(18,size.y-12),"휠: 확대·축소  /  오른쪽 드래그: 이동  /  더블클릭: 자기권 관측",Color("668fa9"),11)

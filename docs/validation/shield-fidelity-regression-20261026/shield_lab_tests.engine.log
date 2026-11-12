@@ -1,5 +1,0 @@
-Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
-
-cell: {"backend":"Native CPU Float64","error":"","eta":100.0,"off":54,"on":0,"particle_steps":1670400.0,"us_per_particle_step":9.43041427203065,"wall_s":15.752564}
-Reduced real cell wall time (informational): 15.752564 s
-VERIFICATION: 22 passed, 0 failed
