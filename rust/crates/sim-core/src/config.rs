@@ -121,6 +121,8 @@ pub struct CustomSource {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PhysicsConfig {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comparison: Option<bool>,
     pub custom_sources: Vec<CustomSource>,
     pub density_1au_m3: f64,
     pub distance_au: f64,

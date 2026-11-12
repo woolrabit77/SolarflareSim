@@ -1,5 +1,5 @@
 param([switch]$Format, [switch]$Inventory, [switch]$RefreshLock,[switch]$Release,[switch]$ResolveDependencies,
-      [ValidateSet('field_oracle','injection_oracle','particle_oracle','paired_restart','shield_cell','experiment_summary')][string]$CoreTest)
+      [ValidateSet('field_oracle','injection_oracle','particle_oracle','paired_restart','shield_cell','experiment_summary','experiment_resume')][string]$CoreTest)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 $toolchain = Join-Path $repo '.runtime/rust-stage2/rustup/toolchains/stable-x86_64-pc-windows-gnu'
@@ -33,7 +33,8 @@ try {
     } elseif ($Release) {
         & cargo test --release --locked --workspace
     } elseif ($CoreTest) {
-        & cargo test --locked -p sim-core --test $CoreTest -- --nocapture
+        $testPackage = if ($CoreTest -eq 'experiment_resume') { 'sim-io' } else { 'sim-core' }
+        & cargo test --locked -p $testPackage --test $CoreTest -- --nocapture
     } elseif ($Format) {
         & cargo fmt --all
     } else {

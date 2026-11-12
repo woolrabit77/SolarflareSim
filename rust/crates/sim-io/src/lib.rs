@@ -1,14 +1,19 @@
 //! Legacy data boundary.
+mod plan_oracle;
 mod summary_oracle;
+pub use plan_oracle::*;
 pub use summary_oracle::*;
 mod omni_io;
 pub use omni_io::*;
 mod field_oracle;
 mod particle_oracle;
 pub use particle_oracle::*;
+mod checkpoint_file;
+mod experiment_checkpoint;
 pub mod native;
 mod oracle;
 mod run_checkpoint;
+pub use experiment_checkpoint::*;
 mod wire;
 pub use run_checkpoint::*;
 mod cell_oracle;
