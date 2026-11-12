@@ -213,7 +213,7 @@ fn seed_identity_plan_consistency_and_invalid_conditions_are_rejected() {
             0 => bad[0].condition.distance_m = f64::NAN,
             1 => bad[0].condition.planet_radius_m = 0.0,
             2 => bad[0].condition.omni_utc_s = 1426591800.5,
-            3 => bad[0].moment = 0.0,
+            3 => bad[0].moment = -1.0,
             4 => bad[0].expected_seeds = 0,
             _ => bad[0].off_crossings = u64::MAX,
         }

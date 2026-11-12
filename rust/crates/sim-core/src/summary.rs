@@ -47,14 +47,15 @@ fn validate_condition(c: &SummaryCondition) -> Result<(), DataError> {
             "invalid SI condition or exact UTC",
         ));
     }
-    if !["Quiet", "Moderate", "Severe", "Extreme", "Storm2015"].contains(&c.level.as_str()) {
+    if !["Quiet", "Moderate", "Severe", "Extreme", "Storm2015", "Custom wind"].contains(&c.level.as_str()) {
         return Err(DataError::new("summary.level", "unknown steady wind level"));
     }
     Ok(())
 }
 fn valid_moment(m: f64) -> Result<(), DataError> {
-    if !m.is_finite() || m <= 0.0 {
-        Err(DataError::new("moment", "expected positive finite A m2"))
+    // Zero is the planned no-shield point; Godot keeps it in summaries.
+    if !m.is_finite() || m < 0.0 {
+        Err(DataError::new("moment", "expected non-negative finite A m2"))
     } else {
         Ok(())
     }
@@ -88,7 +89,7 @@ fn measurement_name(g: &MeasurementKind) -> &str {
 fn sort_rows(a: &Aggregate, b: &Aggregate) -> std::cmp::Ordering {
     let x = &a.condition;
     let y = &b.condition;
-    let levels = ["Quiet", "Moderate", "Severe", "Extreme", "Storm2015"];
+    let levels = ["Quiet", "Moderate", "Severe", "Extreme", "Storm2015", "Custom wind"];
     geometry_name(&x.geometry)
         .cmp(geometry_name(&y.geometry))
         .then_with(|| x.distance_m.total_cmp(&y.distance_m))
