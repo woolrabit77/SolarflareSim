@@ -1,6 +1,6 @@
 # Rust 분리 작업 목록
 
-1단계 분석에서 도출한 11개 로컬 티켓이다. **01~07은 완료**했으며 다음 작업은 08 집계다. 상태 `ready-for-agent`는 작업 내용이 정의되었다는 뜻이며, 실행은 표의 선행 티켓이 완료된 뒤에 시작한다. [2단계 결과](../../../docs/rust-headless/data-contract.md) · [03·05 결과](../../../docs/rust-headless/field-source-result.md) · [04 결과](../../../docs/rust-headless/particle-result.md) · [06 결과](../../../docs/rust-headless/paired-result.md) · [07 결과](../../../docs/rust-headless/cell-result.md)
+1단계 분석에서 도출한 11개 로컬 티켓이다. **01~08은 완료**했으며 다음 작업은 09 실험 계획·완료 칸 재사용이다. 상태 `ready-for-agent`는 작업 내용이 정의되었다는 뜻이며, 실행은 표의 선행 티켓이 완료된 뒤에 시작한다. [2단계 결과](../../../docs/rust-headless/data-contract.md) · [03·05 결과](../../../docs/rust-headless/field-source-result.md) · [04 결과](../../../docs/rust-headless/particle-result.md) · [06 결과](../../../docs/rust-headless/paired-result.md) · [07 결과](../../../docs/rust-headless/cell-result.md) · [08 결과](../../../docs/rust-headless/summary-result.md)
 
 | 번호 | 작업 | 선행 | 인수 검사 |
 |---|---|---|---|

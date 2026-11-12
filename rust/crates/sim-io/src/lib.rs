@@ -1,4 +1,8 @@
 //! Legacy data boundary.
+mod summary_oracle;
+pub use summary_oracle::*;
+mod omni_io;
+pub use omni_io::*;
 mod field_oracle;
 mod particle_oracle;
 pub use particle_oracle::*;
