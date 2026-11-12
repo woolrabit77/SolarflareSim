@@ -60,4 +60,4 @@ native_smoke에서 실제 CUDA GPU Float64 활성화를 확인했다. 장 모델
 
 검토: code-review 스킬의 Standards/Spec 두 독립 검토를 실시했다. 측정 정의 메타데이터, 주 Student t 구간과 별도 계수 구간, 관측점 성분, 미리보기 결과 라벨, 중첩 경고, 체크포인트 복구 문제를 보완했다. 최종 읽기 확인에서 추가 구체적 오류는 발견되지 않았다.
 
-로그: `validation/shield-fidelity-regression-20261026/`. JSON은 칸별 테스트 결과를 보존한다. 실행 시간은 참고 기록이며 30초 단언은 제거했다.
+결과: `validation/shield-fidelity-regression-20261026/` (개별 실행 로그는 2026-11-12 삭제, 커밋 f5d000d4에 보존). JSON은 칸별 테스트 결과를 보존한다. 실행 시간은 참고 기록이며 30초 단언은 제거했다.

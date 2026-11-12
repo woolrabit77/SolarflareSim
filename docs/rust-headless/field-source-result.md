@@ -1,6 +1,6 @@
 # 03 장 평가·05 주입 생성기 이전 결과
 
-2026-11-10 기준으로 순수 Rust의 장 평가·이론값과 주입 생성기를 구현했다. 기준 엔진은 Godot 4.7.2, 원본 commit은 ab3223f16이다. [새 기준 자료와 원본 지문](../../rust/fixtures/manifest-stage3.json) · [검사 로그](evidence/stage3-rust-tests.log) · [Release 검사 로그](evidence/stage3-rust-release-tests.log)
+2026-11-10 기준으로 순수 Rust의 장 평가·이론값과 주입 생성기를 구현했다. 기준 엔진은 Godot 4.7.2, 원본 commit은 ab3223f16이다. 새 기준 자료와 원본 지문 · 검사 로그 · Release 검사 로그
 
 ## 구현된 공개 경계
 
@@ -61,7 +61,7 @@
 
 저장소 루트에서 tools/Test-RustData.ps1 -CoreTest field_oracle 또는 -CoreTest injection_oracle로 개별 검사를 실행한다. 같은 명령의 Cargo 형태는 rust 폴더에서 cargo test --locked -p sim-core --test field_oracle와 injection_oracle다. 전체는 tools/Test-RustData.ps1, Release는 -Release다.
 
-Godot producer는 tools/rust_field_oracle.gd, rust_field_extended_oracle.gd, rust_branch_field_oracle.gd, rust_injection_oracle.gd, rust_injection_extended_oracle.gd, rust_rng_edge_oracle.gd다. --headless --path . --script res://tools/파일명으로 실행한다. 기존 frozen 파일과 다르면 종료 코드 1로 거부한다. [명령·종료 코드·실행 시간](../../rust/fixtures/manifest-stage3.json)
+Godot producer는 tools/rust_field_oracle.gd, rust_field_extended_oracle.gd, rust_branch_field_oracle.gd, rust_injection_oracle.gd, rust_injection_extended_oracle.gd, rust_rng_edge_oracle.gd다. --headless --path . --script res://tools/파일명으로 실행한다. 기존 frozen 파일과 다르면 종료 코드 1로 거부한다. 명령·종료 코드·실행 시간
 
 두 축의 정적 검토에서 경계 등호, 상수 상한, 변경 가능한 반경과 계수, 노출 캐시, branch 압력, 원래 주입 루프와 실제 채택 대조를 확인·보완했다. 관련 회귀 검사를 포함했다. 검증 결과를 [완료 감사](evidence/stage3-audit.md)에 요구별로 연결했다.
 

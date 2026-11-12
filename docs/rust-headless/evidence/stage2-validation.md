@@ -17,7 +17,7 @@
 | 기존 검증 계약 | shield_multistep_tests 5 passed, 0 failed. 기존 CPU 단일/배치의 주입·사건·퇴역·paired cell 계약 | 충족 |
 | 3단계 준비 | 01·02 티켓 완료, 03 장 평가와 05 주입 생성기의 기대 입력·출력이 고정됨 | 충족 |
 
-최종 Rust 명령은 tools/Test-RustData.ps1이며 내부적으로 cargo test --locked --workspace를 실행했다. 통합 검사 **9 passed, 0 failed**, 라이브러리·문서 검사도 오류 없이 완료했다. rustc 1.99.1 (58cf8f9c3 2026-10-13)을 사용했다. rustfmt도 적용했다. [최종 Rust 로그](stage2-rust-tests.log)
+최종 Rust 명령은 tools/Test-RustData.ps1이며 내부적으로 cargo test --locked --workspace를 실행했다. 통합 검사 **9 passed, 0 failed**, 라이브러리·문서 검사도 오류 없이 완료했다. rustc 1.99.1 (58cf8f9c3 2026-10-13)을 사용했다. rustfmt도 적용했다. 최종 Rust 로그
 
 Godot 4.7.2에서 rust_oracle.gd와 rust_legacy_export_tests.gd는 종료 코드 0이었다. 기본 user:// 로그 파일을 열 수 없다는 경고가 있었으며 검사의 stdout은 별도로 보관했다. [Godot 로그](stage2-godot.log)
 

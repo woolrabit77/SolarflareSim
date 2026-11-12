@@ -31,9 +31,9 @@
 
 ## 실행 증거와 범위
 
-- [Godot 집계/OMNI](stage8-godot-summary.log), [유입 비교](stage8-godot-entry.log), [고정 자료·지문](../../../rust/fixtures/manifest-stage8.json).
-- [집중 수치 관찰](stage8-summary-comparison.log), [Debug 전체](stage8-rust-tests.log), [Release 전체](stage8-rust-release-tests.log).
-- [공개 API·단위·사용법](../summary-result.md), [이식 경계](../summary-plan.md).
+- [Godot 집계/OMNI](stage8-godot-summary.log), [유입 비교](stage8-godot-entry.log), 고정 자료·지문.
+- [집중 수치 관찰](stage8-summary-comparison.log), Debug 전체, Release 전체.
+- [공개 API·단위·사용법](../summary-result.md), [이식 경계](../summary-result.md).
 
 초기 red는 없는 API를 확인했고, 이어 OMNI flag가 integral float인 점과 원자료의 품질 제외 null을 발견해 파싱 경계를 보완했다. 최종 집중 10개와 전체 Debug/Release가 모두 통과했다. 최종 전체 성공 이후에는 테스트를 재실행하지 않았다.
 

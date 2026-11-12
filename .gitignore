@@ -6,3 +6,6 @@ build/
 tools/__pycache__/
 reports/**/node_modules/
 *.pdb
+.scratch/**/__pycache__/
+__pycache__/
+*.bak

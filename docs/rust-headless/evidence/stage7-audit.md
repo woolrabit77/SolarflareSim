@@ -30,9 +30,9 @@
 
 ## 실행 증거와 제한
 
-- [Godot 칸 재생](stage7-godot-cell.log), [유입 재생](stage7-godot-entry.log), [fixture·코드 지문](../../../rust/fixtures/manifest-stage7.json).
-- [수치 관찰](stage7-cell-comparison.log), [Debug 전체](stage7-rust-tests.log), [Release 전체](stage7-rust-release-tests.log).
-- [공개 API·단위·재생 안내](../cell-result.md), [구현 경계](../cell-plan.md).
+- [Godot 칸 재생](stage7-godot-cell.log), [유입 재생](stage7-godot-entry.log), fixture·코드 지문.
+- [수치 관찰](stage7-cell-comparison.log), Debug 전체, Release 전체.
+- [공개 API·단위·재생 안내](../cell-result.md), [구현 경계](../cell-result.md).
 
 초기 red 검사에서는 없는 공개 API를 확인했고, 중간 검사에서 fixture 버전 변경 중 파일 부재를 발견했다. 최종 v3를 고정한 후 새 API·진행 진단·지역 검증을 모두 포함한 집중 검사와 전체 Debug/Release가 통과했다. 최종 전체 성공 후에는 테스트를 재실행하지 않았다.
 

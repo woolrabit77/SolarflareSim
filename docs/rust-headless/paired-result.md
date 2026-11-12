@@ -42,6 +42,6 @@ Godot/Rust 대조에서만 compute_backend_actual 문자열을 비교용 이름�
 
 저장소 루트에서 tools/Test-RustData.ps1 -CoreTest paired_restart로 12개 통합 검사를 실행한다. 전체 Debug 회귀는 tools/Test-RustData.ps1, Release는 -Release다. Godot 기준 재생과 기존 165개 원본 및 이전 fixture 보존 감사는 .scratch/rust-headless/verify_paired.py를 실행한다. producer는 기존 v2가 달라지면 실패하고 덮어쓰지 않는다.
 
-[고정 자료와 지문](../../rust/fixtures/manifest-stage6.json) · [완료 감사](evidence/stage6-audit.md) · [Godot 로그](evidence/stage6-godot-paired.log) · [수치 대조](evidence/stage6-paired-comparison.log) · [Debug](evidence/stage6-rust-tests.log) · [Release](evidence/stage6-rust-release-tests.log)
+고정 자료와 지문 · [완료 감사](evidence/stage6-audit.md) · [Godot 로그](evidence/stage6-godot-paired.log) · [수치 대조](evidence/stage6-paired-comparison.log) · Debug · Release
 
 06번은 단일 paired 실행의 재시작까지다. 실험 한 칸·통계/최소 모멘트·완료 칸 재사용·제품 CLI·Godot 화면 연결은 07~11번에서 이어간다.

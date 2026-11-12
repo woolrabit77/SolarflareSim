@@ -28,8 +28,8 @@
 
 - [Godot producer 재생](stage6-godot-paired.log): 종료 0, 고정 자료 보존.
 - [집중 수치 관찰](stage6-paired-comparison.log): 38개 결과, 14개 다른 f64 표현. 이후 입력 비트와 가중값/운동량 허용치를 더 엄격히 한 최종 비교기는 아래 두 전체 실행에서 통과했다.
-- [Debug 전체](stage6-rust-tests.log), [Release 전체](stage6-rust-release-tests.log): 각각 41 passed, 0 failed. 최종 코드 변경 뒤 각 1회 성공.
-- [컴파일러·의존성](stage6-core-dependencies.log), [자료·코드 지문](../../../rust/fixtures/manifest-stage6.json).
+- Debug 전체, Release 전체: 각각 41 passed, 0 failed. 최종 코드 변경 뒤 각 1회 성공.
+- [컴파일러·의존성](stage6-core-dependencies.log), 자료·코드 지문.
 
 초기 exporter의 타입 추론·멤버명 오류와 Rust 검사 파일 경로·dev dependency 설정 오류는 수정 후 위 실행을 수행했다. Godot v1 paired 초안은 추가 사례를 담은 v2로 대체했으며, 기존 01~05 자료는 변경하지 않았다.
 
