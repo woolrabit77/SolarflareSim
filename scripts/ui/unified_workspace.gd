@@ -27,7 +27,7 @@ var body_renderer: Node
 func _ready() -> void:
 	size_flags_vertical=Control.SIZE_EXPAND_FILL
 	var controls:=HFlowContainer.new();add_child(controls)
-	source_options=shell.option(controls,["시험 입자 · 지정장","실제 관측 · OMNI","공개 MHD · 고지자기","공개 MHD · GAMERA 사건","직접 MHD · 저장된 동압 실험","직접 MHD · 실측 태양풍"],choose_source)
+	source_options=shell.option(controls,["시험 입자 · 지정장","실제 관측 · OMNI","직접 MHD · 실측 태양풍"],choose_source)
 	source_options.custom_minimum_size.x=230
 	for pair in [["trajectories","궤적"],["streamlines","유선"],["magnetic","자기력선"],["map","색지도"],["graph","그래프"]]:
 		var key: String=pair[0]
@@ -66,9 +66,6 @@ func choose_source(value: String) -> void:
 	match value:
 		"시험 입자 · 지정장":shell.set_research_active(false)
 		"실제 관측 · OMNI":shell.research_panel.open_data("res://assets/research/omni-event.json")
-		"공개 MHD · 고지자기":shell.research_panel.open_data("res://assets/research/mhd-case.json")
-		"공개 MHD · GAMERA 사건":shell.coupled_panel.open_matched_case()
-		"직접 MHD · 저장된 동압 실험":shell.coupled_panel.open_pressure_case()
 		"직접 MHD · 실측 태양풍":shell.coupled_panel.open_event_case()
 
 func select_quantity(value: String) -> void:
@@ -133,7 +130,7 @@ func _process(_delta: float) -> void:
 	plane_options.disabled=not context.is_mhd();offset.editable=context.is_mhd()
 	var source_index: int=0
 	if context.is_observation():source_index=1
-	elif context.is_mhd():source_index=(5 if shell.research_player.dataset.metadata.get("case_kind","")=="observed_event" else 4) if shell.research_player.dataset.metadata.has("source_job") else (3 if str(shell.research_player.dataset.metadata.get("event_id",""))=="2023-04-24" else 2)
+	elif context.is_mhd():source_index=2
 	source_options.select(source_index)
 	syncing=false
 	var range: Dictionary=context.palette.ranges[context.quantity]

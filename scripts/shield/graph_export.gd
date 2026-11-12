@@ -73,8 +73,32 @@ static func _screen(chart: Control, p: Vector2, plot: Rect2) -> Vector2:
 	return plot.position + Vector2(fraction.x, 1.0 - fraction.y) * plot.size
 
 static func save_png(chart: Control, path: String) -> String:
+	var image := render(chart)
+	if image == null: return "그래프 범례가 너무 많습니다. 표시 조건을 줄여 주세요."
+	var result := image.save_png(path)
+	return "" if result == OK else "PNG 저장 실패: " + path
+
+## Several charts below each other in one PNG (e.g. one per measurement channel).
+static func save_png_stack(charts: Array, path: String) -> String:
+	if charts.is_empty(): return "그래프가 없습니다."
+	var images: Array = []
+	var total := 0
+	for chart in charts:
+		var image := render(chart)
+		if image == null: return "그래프 범례가 너무 많습니다. 표시 조건을 줄여 주세요."
+		images.append(image); total += image.get_height()
+	if total > 16000: return "그래프가 너무 많습니다. 채널을 줄여 주세요."
+	var sheet := Image.create(1200, total, false, Image.FORMAT_RGBA8)
+	var y := 0
+	for image in images:
+		sheet.blit_rect(image, Rect2i(0, 0, image.get_width(), image.get_height()), Vector2i(0, y))
+		y += image.get_height()
+	var result := sheet.save_png(path)
+	return "" if result == OK else "PNG 저장 실패: " + path
+
+static func render(chart: Control) -> Image:
 	var width := 1200; var height := 650 + maxi(chart.series.size(), 1) * 26
-	if height > 16000: return "그래프 범례가 너무 많습니다. 표시 조건을 줄여 주세요."
+	if height > 16000: return null
 	var image := Image.create(width, height, false, Image.FORMAT_RGBA8); image.fill(BACKGROUND)
 	var font: Font = Lang.font(); font.get_string_size("그래프 0123456789", HORIZONTAL_ALIGNMENT_LEFT, -1, 20)
 	var plot := Rect2(105, 65, 1055, 455)
@@ -124,5 +148,4 @@ static func save_png(chart: Control, path: String) -> String:
 		var series: Dictionary = chart.series[i]; var y := 615 + i * 26
 		_line(image, Vector2(24, y - 6), Vector2(55, y - 6), series.get("color", INK), 2)
 		_text(image, str(series.get("name", "")), 65, y, 17, INK, width - 20, font)
-	var result := image.save_png(path)
-	return "" if result == OK else "PNG 저장 실패: " + path
+	return image

@@ -1,4 +1,4 @@
-param([string]$GodotPath, [switch]$SkipRenderedCapture, [switch]$RenderedOnly, [switch]$CheckUi, [switch]$CaptureSun, [switch]$SolarOnly, [switch]$ContinuousOnly, [switch]$ContinuousRegressions, [switch]$WorkerLifecycle, [switch]$ParticleGate, [switch]$FlowOnly, [switch]$FlowRegressions, [switch]$FlowDetails, [switch]$PrecisionOnly)
+param([string]$GodotPath, [switch]$SkipRenderedCapture, [switch]$RenderedOnly, [switch]$CheckUi, [switch]$CaptureSun, [switch]$FlowOnly, [switch]$FlowRegressions, [switch]$FlowDetails, [switch]$PrecisionOnly)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $godot = & (Join-Path $PSScriptRoot 'Find-Godot.ps1') -GodotPath $GodotPath
@@ -16,8 +16,8 @@ try {
     $env:TMP = $env:TEMP
     New-Item -ItemType Directory -Path $env:APPDATA,$env:LOCALAPPDATA,$env:TEMP -Force | Out-Null
     if (-not $RenderedOnly) {
-        $testScript = if ($PrecisionOnly) { 'res://tests/precision_ui_tests.gd' } elseif ($FlowDetails) { 'res://tests/flow_detail_tests.gd' } elseif ($FlowRegressions) { 'res://tests/flow_regression_tests.gd' } elseif ($FlowOnly) { 'res://tests/flow_view_tests.gd' } elseif ($ParticleGate) { 'res://tests/particle_gate_tests.gd' } elseif ($WorkerLifecycle) { 'res://tests/worker_lifecycle_tests.gd' } elseif ($ContinuousRegressions) { 'res://tests/continuous_regressions.gd' } elseif ($ContinuousOnly) { 'res://tests/continuous_view_tests.gd' } elseif ($SolarOnly) { 'res://tests/solar_source_tests.gd' } else { 'res://tests/run_tests.gd' }
-        $testLog = if ($PrecisionOnly) { 'precision-ui-output.log' } elseif ($FlowDetails) { 'flow-detail-output.log' } elseif ($FlowRegressions) { 'flow-regression-output.log' } elseif ($FlowOnly) { 'flow-view-output.log' } elseif ($ParticleGate) { 'particle-gate-output.log' } elseif ($WorkerLifecycle) { 'worker-lifecycle-output.log' } elseif ($ContinuousRegressions) { 'continuous-regression-output.log' } elseif ($ContinuousOnly) { 'continuous-test-output.log' } elseif ($SolarOnly) { 'solar-source-test-output.log' } else { 'test-output.log' }
+        $testScript = if ($PrecisionOnly) { 'res://tests/precision_ui_tests.gd' } elseif ($FlowDetails) { 'res://tests/flow_detail_tests.gd' } elseif ($FlowRegressions) { 'res://tests/flow_regression_tests.gd' } elseif ($FlowOnly) { 'res://tests/flow_view_tests.gd' } else { 'res://tests/run_tests.gd' }
+        $testLog = if ($PrecisionOnly) { 'precision-ui-output.log' } elseif ($FlowDetails) { 'flow-detail-output.log' } elseif ($FlowRegressions) { 'flow-regression-output.log' } elseif ($FlowOnly) { 'flow-view-output.log' } else { 'test-output.log' }
         $output = & $godot --headless --path $root --log-file (Join-Path $runtime 'tests-engine.log') --script $testScript 2>&1
         $exitCode = $LASTEXITCODE
         $output | Out-File -LiteralPath (Join-Path $validation $testLog) -Encoding utf8
@@ -31,12 +31,11 @@ try {
     if (-not $SkipRenderedCapture) {
         $exe = Join-Path $root 'build\SolarWindLab.exe'
         if (-not (Test-Path -LiteralPath $exe)) { throw 'Build the Windows executable first, or use -SkipRenderedCapture.' }
-        $capture = Join-Path $validation $(if ($PrecisionOnly) { 'precision-main.png' } elseif ($FlowOnly) { 'flow-view.png' } elseif ($ContinuousOnly) { 'continuous-view.png' } else { 'interface.png' })
+        $capture = Join-Path $validation $(if ($PrecisionOnly) { 'precision-main.png' } elseif ($FlowOnly) { 'flow-view.png' } else { 'interface.png' })
         $captureLog = Join-Path $validation 'executable-engine.log'
         $launchArgs = @('--position','-20000,-20000','--log-file',('"' + $captureLog + '"'),'--','--capture-ui',('"--capture-path=' + $capture + '"'))
         if ($CheckUi) { $launchArgs += '--check-ui' }
         if ($CaptureSun) { $launchArgs += '--capture-sun' }
-        if ($ContinuousOnly) { $launchArgs += '--capture-continuous' }
         if ($FlowOnly) { $launchArgs += '--capture-flow' }
         if ($PrecisionOnly) { $launchArgs += '--capture-precision' }
         $process = Start-Process -FilePath $exe -ArgumentList $launchArgs -WindowStyle Hidden -PassThru

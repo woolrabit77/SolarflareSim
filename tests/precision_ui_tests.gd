@@ -24,7 +24,7 @@ func run() -> void:
 	app.pending.start_at_arrival=true
 	app.sync_inputs()
 	app.apply_settings()
-	check(app.start_options.selected==1 and app.sim.on.time_s==Solar.first_arrival(app.sim.config,app.sim.on.fields.domain().xmin),"Start selector is synchronized and arrival begins at the first local visible front")
+	check(app.start_options.selected==1 and app.sim.engine.time_s==Solar.first_arrival(app.sim.config,app.sim.engine.fields.domain().xmin),"Start selector is synchronized and arrival begins at the first local visible front")
 	app.play()
 	app.toggle_popup(app.settings_window)
 	check(app.settings_window.visible and not app.settings_window.exclusive,"Right settings remain usable during playback without modal camera blocking")
@@ -46,9 +46,9 @@ func run() -> void:
 	drag.position=app.view.size*0.5
 	app.view._gui_input(drag)
 	check(app.view.center!=before,"Drag pan works during playback")
-	var time: float=app.sim.on.time_s
+	var time: float=app.sim.engine.time_s
 	app.distance_slider.value=7
-	check(is_equal_approx(app.sim.config.sat_distance_m,7*app.sim.config.radius_m) and app.sim.on.time_s==time,"Satellite distance slider applies live without advancing physical time")
+	check(is_equal_approx(app.sim.config.sat_distance_m,7*app.sim.config.radius_m) and app.sim.engine.time_s==time,"Satellite distance slider applies live without advancing physical time")
 	app.show_measurements()
 	check(app.parameter_tabs.current_tab==4 and app.settings_window.visible,"Measurement button opens the latitude graph category")
 	app.sim.running=false
@@ -57,7 +57,7 @@ func run() -> void:
 	var metadata: Dictionary=IO.read_json(exported.json)
 	check(metadata.bin_width_deg==10 and metadata.area_definition.contains("not a full 3D"),"Latitude export states the 2D meridian measurement area")
 	var invalid: Dictionary=app.sim.snapshot()
-	invalid.on.latitude_number=[1.0]
+	invalid.engine.latitude_number=[1.0]
 	check(IO.validate_snapshot(invalid).contains("latitude"),"Malformed saved latitude arrays are rejected")
 	app.queue_free()
 	await process_frame

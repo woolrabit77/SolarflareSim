@@ -29,17 +29,17 @@ func run() -> void:
 	app.pending.start_at_arrival=true
 	app.sync_inputs()
 	app.apply_settings()
-	var inlet: float=app.sim.on.fields.domain().xmin
-	check(app.sim.on.time_s==Solar.first_arrival(app.sim.config,inlet) and app.sim.on.particles.is_empty(),"Arrival start skips only empty source transit without fabricating particles")
-	check(app.view.display_time()==app.sim.on.time_s and app.sim.on.fields.wind(app.view.display_time(),inlet).present,"Arrival start opens when plasma is first present at the inlet")
+	var inlet: float=app.sim.engine.fields.domain().xmin
+	check(app.sim.engine.time_s==Solar.first_arrival(app.sim.config,inlet) and app.sim.engine.particles.is_empty(),"Arrival start skips only empty source transit without fabricating particles")
+	check(app.view.display_time()==app.sim.engine.time_s and app.sim.engine.fields.wind(app.view.display_time(),inlet).present,"Arrival start opens when plasma is first present at the inlet")
 	var legacy: Dictionary=Config.defaults()
 	legacy.erase("start_at_arrival")
 	check(not Config.migrate(legacy).start_at_arrival,"Older configurations retain their original start semantics")
-	var numerical_time: float=app.sim.on.time_s
+	var numerical_time: float=app.sim.engine.time_s
 	app.live_planet.button_pressed=false
 	check(not app.sim.config.planet_field_enabled and app.sim.config.satellite_enabled,"Planet-off control leaves an independent satellite-only field")
 	app.moment_slider.value=18
-	check(is_equal_approx(app.sim.config.sat_moment_am2,1e18) and app.sim.on.time_s==numerical_time,"Satellite moment change applies without advancing precise time")
+	check(is_equal_approx(app.sim.config.sat_moment_am2,1e18) and app.sim.engine.time_s==numerical_time,"Satellite moment change applies without advancing precise time")
 	app.live_enabled.button_pressed=false
 	check(not app.sim.config.satellite_enabled,"Satellite off removes its field source")
 	app.toggle_popup(app.settings_window)

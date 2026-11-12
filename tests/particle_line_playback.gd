@@ -28,8 +28,8 @@ func run() -> void:
 		await wait_worker(main.physics_runner.task)
 		main._process(0.0);main.view._process(0.0)
 		if main.view.overlay.lines.visible:visible_batches+=1
-		if main.view.overlay.lines.visible and main.view.overlay.generation_time==main.sim.on.time_s:exact_batches+=1
-	check(main.sim.on.time_s>0 and main.physics_runner.published_batches>=8,"Actual numerical batches continue while line density changes")
+		if main.view.overlay.lines.visible and main.view.overlay.generation_time==main.sim.engine.time_s:exact_batches+=1
+	check(main.sim.engine.time_s>0 and main.physics_runner.published_batches>=8,"Actual numerical batches continue while line density changes")
 	check(visible_batches>=7,"B lines remain visible during advancing playback after changing line count")
 	check(exact_batches>=7,"Visible dynamic B lines share the exact published particle/map epoch")
 	main.sim.running=false;await wait_worker(main.view.overlay.task);main.view.overlay.update(main.view)

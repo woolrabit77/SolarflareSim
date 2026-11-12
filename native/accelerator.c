@@ -100,11 +100,12 @@ static void call_advance(void* ud,void* instance,const void*const*args,int64_t c
  variant_copy(ret,args[2]);if(n==0)goto cleanup;
  to_type(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&pa,ret);
  double*p=index_mut(&pa,0);const double*s=sources?index_const(&sa,0):NULL;int64_t backend=0;to_type(GDEXTENSION_VARIANT_TYPE_INT)(&backend,args[3]);
- EnterCriticalSection(&gpu_lock);int completed=0;if(backend!=0)completed=gpu_advance(c,s,p,n);
+ /* Only the shared CUDA context needs gpu_lock; the CPU path runs unlocked and
+  * reports through the per-instance status so concurrent workers do not race. */
+ KernelInstance*self=(KernelInstance*)instance;int completed=0;
+ if(backend!=0){EnterCriticalSection(&gpu_lock);completed=gpu_advance(c,s,p,n);snprintf(self->status,4096,"%s",status_text);LeaveCriticalSection(&gpu_lock);}
  if(!completed&&backend==1){for(int i=0;i<n;i++)p[i*SHIELD_PARTICLE_STRIDE+15]=4;}
- else if(!completed){for(int i=0;i<n;i++)advance_one(c,s,p+i*SHIELD_PARTICLE_STRIDE);if(backend==0)snprintf(status_text,sizeof(status_text),"Native CPU Float64");}
- snprintf(((KernelInstance*)instance)->status,4096,"%s",status_text);
- LeaveCriticalSection(&gpu_lock);
+ else if(!completed){for(int i=0;i<n;i++)advance_one(c,s,p+i*SHIELD_PARTICLE_STRIDE);if(backend==0)snprintf(self->status,4096,"Native CPU Float64");}
  variant_destroy(ret);from_type(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(ret,&pa);destructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&pa);
 cleanup:destructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&ca);destructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&sa);
 }
@@ -117,7 +118,7 @@ static void call_advance_many(void*ud,void*instance,const void*const*args,int64_
  if(steps<1||steps>64||n<0||n>10000||inject_n<0||capacity<n||capacity>20000||event_capacity<1||event_capacity>1000000||source_n<0||source_n>32||packed_size(args[1])!=source_n*6||packed_size(args[2])!=expected){variant_nil(ret);error->error=GDEXTENSION_CALL_ERROR_INVALID_ARGUMENT;goto done;}
  variant_copy(ret,args[2]);destructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&ba);to_type(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&ba,ret);
  double *buffer=index_mut(&ba,0);const double*s=source_n?index_const(&sa,0):NULL;
- EnterCriticalSection(&gpu_lock);advance_many(c,s,buffer);snprintf(((KernelInstance*)instance)->status,4096,"Native CPU Float64 multi-step");LeaveCriticalSection(&gpu_lock);
+ advance_many(c,s,buffer);snprintf(((KernelInstance*)instance)->status,4096,"Native CPU Float64 multi-step");
  variant_destroy(ret);from_type(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(ret,&ba);
 done:destructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&ba);destructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&ca);destructor(GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY)(&sa);
 }

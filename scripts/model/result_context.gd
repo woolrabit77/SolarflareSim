@@ -21,7 +21,7 @@ func is_research() -> bool:return shell.research_active and shell.research_playe
 func is_mhd() -> bool:return is_research() and shell.research_player.dataset.kind=="mhd"
 func is_observation() -> bool:return is_research() and shell.research_player.dataset.kind=="observations"
 func radius_m() -> float:return float(shell.research_player.dataset.metadata.radius_m) if is_mhd() else float(shell.sim.config.radius_m)
-func requested_time() -> float:return shell.research_player.time if is_research() else shell.sim.on.time_s
+func requested_time() -> float:return shell.research_player.time if is_research() else shell.sim.engine.time_s
 func graph_time() -> float:return requested_time() if is_mhd() and shell.research_player.dataset.metadata.time_basis=="steady_state" else display_time()
 func time_label() -> String:
 	if is_research() and shell.research_player.dataset.metadata.time_basis in ["UTC","bow_shock_nose_UTC"]:return Time.get_datetime_string_from_unix_time(int(display_time()))+" UTC"
@@ -60,7 +60,7 @@ func sample_at(p: PackedFloat64Array, t: float) -> Dictionary:
 	if p.size()!=3:return {}
 	if is_mhd():return shell.research_player.dataset.sample(p,t)
 	if is_observation():return {}
-	var engine: RefCounted=shell.sim.on if shell.sim.config.shield_on else shell.sim.off
+	var engine: RefCounted=shell.sim.engine
 	if absf(p[2])>1e-8:return {}
 	var b: PackedFloat64Array=engine.fields.magnetic(p,t,shell.sim.config.shield_on,shell.view.field_layer)
 	return {"bx":b[0],"by":b[1],"bz":b[2]}

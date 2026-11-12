@@ -31,12 +31,7 @@ func run(shell: Control,folder: String) -> bool:
 		await save(shell,folder.path_join("unified-particles.png"))
 	# Change an inactive experiment's appearance first to exercise model separation.
 	shell.view.planet_renderer.set_planet("Mars")
-	shell.coupled_panel.open_pressure_case()
-	# This loader deliberately runs off the UI thread; wait for publication.
-	for i in range(180):
-		await shell.get_tree().process_frame
-		if shell.coupled_panel.load_task<0 and shell.result_context.is_mhd():break
-	if not shell.result_context.is_mhd():push_error("Stored MHD did not finish loading");return false
+	push_error("Stored pressure-pulse MHD dataset not bundled");return false
 	var saved_time: float=shell.research_player.dataset.times[5]
 	shell.research_player.seek(saved_time)
 	for invalid_body in [null,[]]:

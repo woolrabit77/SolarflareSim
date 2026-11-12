@@ -117,6 +117,7 @@ func advance_many(c: Dictionary, domain: Dictionary, particles: Variant, injecti
 	var kernel_start := Time.get_ticks_usec()
 	var output: Variant = kernel.call("advance_many", constants, sources, buffer)
 	if c.get("profile_multi", false): multi_kernel_us += Time.get_ticks_usec() - kernel_start
+	if c.has("kernel_capture_dir"): _capture_call(c, buffer, output)
 	backend_label = kernel.call("backend")
 	if not output is PackedFloat64Array or output.size() != buffer.size(): return {"error": "Native multi-step kernel rejected the batch."}
 	var error := int(output[5])
@@ -136,6 +137,25 @@ func advance_many(c: Dictionary, domain: Dictionary, particles: Variant, injecti
 		var overflow := int(output[offset + 15]) == 1
 		events.append({"time_s": output[at], "particle": p, "overflow": overflow, "alive": bool(output[offset + 16]) and not overflow, "hit": bool(output[offset + 17]), "satellite_hit": bool(output[offset + 38]), "elapsed": output[offset + 23], "number": output[offset + 18], "energy": output[offset + 19], "count": int(output[offset + 20]), "deflection": output[offset + 21], "gyro": output[offset + 22], "entry_event": entry, "exposure_event": bool(output[offset + 33]), "probe_number": output[offset + 35], "probe_momentum": output[offset + 36], "probe_count": int(output[offset + 37])})
 	return {"packed_particles": survivors, "events": events, "expired": int(output[8]), "injected": int(output[9]), "particle_steps": int(output[10]), "max_gyro": output[11], "time_s": output[12]}
+
+## Opt-in fixture capture for native/kernel_replay.c. Raw little-endian Float64
+## files per call: constants, sources, input buffer, output buffer. The zero-filled
+## tail of the event region is dropped (the replay tool restores it).
+func _capture_call(c: Dictionary, input: PackedFloat64Array, output: Variant) -> void:
+	var seen: int = int(Engine.get_meta("kernel_capture_seen", 0))
+	Engine.set_meta("kernel_capture_seen", seen + 1)
+	var index: int = int(Engine.get_meta("kernel_capture_index", 0))
+	if seen < int(c.get("kernel_capture_skip", 0)) or index >= int(c.get("kernel_capture_max", 8)) or not output is PackedFloat64Array: return
+	Engine.set_meta("kernel_capture_index", index + 1)
+	var dir: String = c.kernel_capture_dir
+	DirAccess.make_dir_recursive_absolute(dir)
+	var stem := dir.path_join("call%03d_" % index)
+	var used: int = BATCH_HEADER + int(input[0]) + int(input[3]) * BATCH_PARTICLE_STRIDE + int(input[2]) * BATCH_EVENT_STRIDE
+	var parts := {"constants": constants, "sources": sources, "input": input.slice(0, used), "output": (output as PackedFloat64Array).slice(0, used + int(output[6]) * BATCH_EVENT_STRIDE)}
+	for key in parts:
+		var f := FileAccess.open(stem + key + ".f64", FileAccess.WRITE)
+		if f == null: continue
+		f.store_buffer((parts[key] as PackedFloat64Array).to_byte_array()); f.close()
 
 func advance(c: Dictionary,domain: Dictionary,particles: Array,time: float) -> Array:
 	constants[38]=domain.xmin

@@ -40,11 +40,14 @@ func run() -> void:
 	viewer.queue_free();await process_frame
 	var ui: Control=load("res://scenes/main.tscn").instantiate()
 	root.add_child(ui);await process_frame;await process_frame
-	ui.research_panel.open_data("res://assets/research/mhd-case.json")
+	var steady:=Dataset.new();steady.load_data(tiny())
+	ui.research_player.dataset=steady;ui.research_player.time=0.0
+	ui.research_panel.show_current_data()
 	await process_frame
 	var plus: Button
 	for control in ui.observation_tab.find_children("*","Button",true,false):
 		if control.text=="+":plus=control;break
+	ui.research_view.zoom=1.0
 	var before: float=ui.active_zoom()
 	plus.pressed.emit();plus.pressed.emit()
 	check(is_equal_approx(ui.active_zoom(),before*1.5625),"Repeated real plus-button signals use active research camera")

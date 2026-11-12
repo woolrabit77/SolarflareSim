@@ -22,9 +22,6 @@ var live_sync: bool = false
 var last_locked: bool = false
 var header_readout: Label
 var physics_runner: Node
-var sweep_runner: Node
-var cancel_sweep_button: Button
-var bottom_sweep_label: Label
 var particles_check: CheckBox
 var layer_checks: Dictionary={}
 var live_exponent: SpinBox
@@ -86,8 +83,6 @@ func build_ui() -> void:
 	view.layers["Particles"]=true
 	physics_runner=preload("res://scripts/controller/physics_runner.gd").new()
 	add_child(physics_runner)
-	sweep_runner=preload("res://scripts/controller/physics_runner.gd").new()
-	add_child(sweep_runner)
 	view.sim=sim
 	view.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	workspace.add_view(view)
@@ -178,10 +173,6 @@ func build_ui() -> void:
 	)
 	build_time_zoom_controls(observation_tab)
 	clock_label=label(transport,"t = 0 초",12)
-	cancel_sweep_button=button(transport,"자동 실험 중단",cancel_sweep)
-	cancel_sweep_button.hide()
-	bottom_sweep_label=label(transport,"",12)
-	bottom_sweep_label.hide()
 	# Keep initial values available separately from the live satellite controls.
 	var initial_children: Array=satellite_tab.get_children()
 	var initial_body:=section(satellite_tab,"초기 위성 구성 · 설정 적용 시 사용",false)
@@ -467,7 +458,7 @@ func jump_to_arrival() -> void:
 			set_status("관측 입구에서 태양풍이 처음 보이는 시점 · 빈 전파 구간만 생략")
 		else:set_status("이미 태양풍이 들어온 상태입니다. 시작 위치를 선택하고 초기화하면 다시 시작합니다.")
 		return
-	view.preview_time_s=Solar.first_arrival(sim.config,sim.on.fields.domain().xmin)
+	view.preview_time_s=Solar.first_arrival(sim.config,sim.engine.fields.domain().xmin)
 	view.invalidate()
 	set_status("시각화 시간을 태양풍 도착 이후로 이동 · 입자 상태와 통계는 유지")
 
@@ -609,7 +600,7 @@ func sync_live() -> void:
 	live_sync=true
 	live_enabled.set_pressed_no_signal(sim.config.satellite_enabled)
 	live_planet.set_pressed_no_signal(sim.config.planet_field_enabled)
-	distance_slider.max_value=maxf(0.02,-sim.on.fields.domain().xmin/sim.config.radius_m-sim.config.sat_radius_m/sim.config.radius_m-0.000001)
+	distance_slider.max_value=maxf(0.02,-sim.engine.fields.domain().xmin/sim.config.radius_m-sim.config.sat_radius_m/sim.config.radius_m-0.000001)
 	distance_slider.set_value_no_signal(sim.config.sat_distance_m/sim.config.radius_m)
 	var moment: float=sim.config.sat_moment_am2
 	var exponent: float=clampf(floorf(log(maxf(moment,1e6))/log(10.0)+1e-10),6,30)
@@ -665,7 +656,7 @@ func build_display_controls(parent: Node) -> void:
 	guides.button_pressed=false
 	guides.toggled.connect(func(value):view.pressure_shape=value;view.layers["Boundaries"]=value;view.invalidate())
 	parent.add_child(guides)
-	for key in ["Indicators","Impacts","OFF overlay","Coordinate grid","Coordinate readout","Solar flare (illustrative)","Infrared","Visible","Ultraviolet","X-rays","Gamma rays"]:
+	for key in ["Indicators","Impacts","Coordinate grid","Coordinate readout","Solar flare (illustrative)","Infrared","Visible","Ultraviolet","X-rays","Gamma rays"]:
 		var check:=CheckBox.new();check.text=Lang.text(key);check.button_pressed=view.layers[key]
 		check.toggled.connect(func(value):view.layers[key]=value;view.invalidate())
 		parent.add_child(check)
@@ -691,14 +682,14 @@ func apply_settings() -> void:
 	if research_active:
 		set_status("관측 자료 · MHD에서 시험 입자 실험으로 전환한 뒤 적용하세요.",true)
 		return
-	if sim.running or sweep.active:
+	if sim.running:
 		set_status("일시정지 후 설정을 적용하세요.",true)
 		return
 	var error := collect_pending()
 	if not error.is_empty(): set_status(error,true);return
 	sim.reset(pending)
 	physics_runner.invalidate()
-	view.preview_time_s=Solar.first_arrival(sim.config,sim.on.fields.domain().xmin) if sim.config.start_at_arrival else 0.0
+	view.preview_time_s=Solar.first_arrival(sim.config,sim.engine.fields.domain().xmin) if sim.config.start_at_arrival else 0.0
 	view.trails.clear()
 	view.overlay.clear()
 	view.reset_view()
@@ -724,8 +715,6 @@ func set_research_active(active: bool) -> void:
 	sim.running=false
 	research_player.running=false
 	physics_runner.invalidate()
-	sweep_runner.invalidate()
-	if sweep.active:cancel_sweep()
 	research_active=active
 	view.visible=not active
 	view.process_mode=Node.PROCESS_MODE_DISABLED if active else Node.PROCESS_MODE_INHERIT
@@ -749,7 +738,7 @@ func replay() -> void:
 
 func continue_from_frame() -> void:
 	sim.resume_from_replay()
-	view.preview_time_s=sim.on.time_s
+	view.preview_time_s=sim.engine.time_s
 	pending=sim.config.duplicate(true)
 	sync_inputs()
 	sync_live()
@@ -809,8 +798,6 @@ func _process(delta: float) -> void:
 		header_readout.text="실제 관측 입력" if research_player.dataset.kind=="observations" else ("직접 계산 · 3D MHD 동압 실험" if research_player.dataset.metadata.has("source_job") else "외부 3D MHD · 사전계산 결과")
 		clock_label.text=Time.get_datetime_string_from_unix_time(int(research_player.time))+" UTC" if research_player.dataset.kind=="observations" or research_player.dataset.metadata.time_basis=="UTC" else ("정상상태 · 관측기 %.1f s" % research_player.time if research_player.dataset.metadata.time_basis=="steady_state" else "MHD t = %.2f s" % research_player.time)
 		return
-	if sweep.active and not view.layers["Particles"]: cancel_sweep()
-	if sweep.active: sweep.tick_background(sweep_runner,delta);sim.busy=sweep.active
 	var particle_enabled: bool=view.layers["Particles"] or sim.replay_index>=0
 	var magnetic_options: Dictionary={"enabled":view.layers["Field lines"],"layer":view.field_layer,"count":view.line_density,"revision":sim.field_revision,"cached_key":view.overlay.completed_key}
 	physics_runner.tick(sim,delta,particle_enabled,magnetic_options)
@@ -825,23 +812,20 @@ func _process(delta: float) -> void:
 	zoom_slider.set_value_no_signal(log(view.zoom))
 	zoom_readout.text=Num.number(view.zoom,3)+" px/Rp"
 	wind_density_label.text="%d / %d 실제 궤적 · 계산 요청 ≤15회/s" % [view.visible_trajectory_count,view.trails.size()]
-	cancel_sweep_button.visible=sweep.active
-	bottom_sweep_label.visible=sweep.active
-	if sweep.active: bottom_sweep_label.text="조건 %d / %d" % [sweep.index+1,sweep.distances.size()*sweep.moments.size()]
 	if last_locked!=(sim.running or sim.busy): sync_lock()
 	ui_elapsed+=delta
 	if ui_elapsed>=0.2:
 		ui_elapsed=0
 		update_telemetry()
 		if latitude_plot.is_visible_in_tree():latitude_plot.queue_redraw()
-		var w: Dictionary=sim.on.fields.wind(view.display_time())
+		var w: Dictionary=sim.engine.fields.wind(view.display_time())
 		header_readout.text="%s km/s  ·  %s cm⁻³  ·  %s nPa  ·  %.0f FPS" % [Num.number(w.speed*1e-3,4),Num.number(w.density*1e-6,3),Num.number(w.dynamic_pressure*1e9,3),Engine.get_frames_per_second()]
-		if view.layers["Particles"]:header_readout.text+=" · "+sim.on.accelerator.backend_label
+		if view.layers["Particles"]:header_readout.text+=" · "+sim.engine.accelerator.backend_label
 		var unavailable: bool=sim.replay_index>=0 or sim.busy
 		live_enabled.disabled=unavailable
 		live_planet.disabled=unavailable
-		var estimates: Dictionary=sim.on.fields.estimates(view.display_time())
-		var sat_pos: PackedFloat64Array=sim.on.fields.satellite_position(view.display_time())
+		var estimates: Dictionary=sim.engine.fields.estimates(view.display_time())
+		var sat_pos: PackedFloat64Array=sim.engine.fields.satellite_position(view.display_time())
 		wind_context.text="시험 입자는 지정 외부장에서 계산한 궤적·충돌·탈출을 표시합니다. 자체일관 유체 흐름은 MHD 결과를 선택하세요. 인공 위성 차폐의 관측 정확도는 미검증입니다."
 		for spin in [live_moment,live_exponent,live_distance,live_angle,live_radius,live_y,live_ni]: spin.editable=not unavailable
 		live_distance.editable=not unavailable and sim.config.placement=="Fixed axis"
@@ -866,7 +850,6 @@ func _input(event: InputEvent) -> void:
 		if event.keycode==KEY_ESCAPE:
 			research_player.running=false
 			sim.running=false
-			cancel_sweep()
 			settings_window.hide()
 			telemetry_window.hide()
 			sync_lock()
@@ -887,31 +870,17 @@ func _input(event: InputEvent) -> void:
 			return
 	super._input(event)
 
-func cancel_sweep() -> void:
-	sweep.active=false
-	if sweep.sim!=null: sweep.sim.running=false
-	sim.busy=false
-	sync_lock()
-
 func set_particles_enabled(enabled: bool) -> void:
 	if research_active:return
 	if view.layers["Particles"]==enabled: return
 	view.layers["Particles"]=enabled
-	if not enabled: view.preview_time_s=sim.on.time_s
+	if not enabled: view.preview_time_s=sim.engine.time_s
 	physics_runner.invalidate()
-	sweep_runner.invalidate()
 	sim.accumulator=0.0
-	if not enabled and sweep.active: cancel_sweep()
 	if particles_check!=null: particles_check.set_pressed_no_signal(enabled)
 	if layer_checks.has("Particles"): layer_checks["Particles"].set_pressed_no_signal(enabled)
 	view.invalidate()
 	set_status("입자 계산 켜짐 · 새 요청 최대 15회/s · 같은 수치 상태에서 재개" if enabled else "입자 계산 보류 · 같은 결과·물리 시각 유지 · 궤적 표시와 별도")
-
-func start_sweep() -> void:
-	if not view.layers["Particles"]:
-		set_status("입자 계산을 켠 뒤 자동 실험을 시작하세요.",true)
-		return
-	super.start_sweep()
 
 func single_step() -> void:
 	if research_active:
@@ -933,7 +902,7 @@ func single_step() -> void:
 func load_file(path: String) -> void:
 	if sim.running: return
 	super.load_file(path)
-	view.preview_time_s=Solar.first_arrival(sim.config,sim.on.fields.domain().xmin) if load_kind=="config" and sim.config.start_at_arrival else sim.on.time_s
+	view.preview_time_s=Solar.first_arrival(sim.config,sim.engine.fields.domain().xmin) if load_kind=="config" and sim.config.start_at_arrival else sim.engine.time_s
 	sync_live()
 	view.overlay.clear()
 	view.trails.clear()
@@ -1062,7 +1031,7 @@ func capture_precision(path: String) -> bool:
 	var gpu_config: Dictionary=sim.config.duplicate(true)
 	gpu_config.compute_backend="CUDA GPU"
 	var probe:=preload("res://scripts/physics/particle_engine.gd").new(gpu_config,true)
-	probe.restore(sim.on.snapshot())
+	probe.restore(sim.engine.snapshot())
 	if not probe.step() or not probe.accelerator.backend_label.contains("CUDA GPU"):
 		push_error("Exported CUDA kernel failed: "+probe.last_error)
 		return false
@@ -1097,7 +1066,7 @@ func capture_precision(path: String) -> bool:
 	set_status("렌더 검증 시나리오: 행성장 제외 · 512표본 · 실제 단면 충돌 통계")
 	for i in range(5):await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(path.get_base_dir().path_join("precision-latitude.png"))
-	var surface_samples: Dictionary={"off":sim.off.impacts,"on":sim.on.impacts}
+	var surface_samples: Dictionary={"impacts":sim.engine.impacts}
 	settings_window.hide()
 	physics_runner.invalidate()
 	sim.restore(saved)
@@ -1110,7 +1079,7 @@ func capture_precision(path: String) -> bool:
 	view.reset_view()
 	await settle_field_geometry()
 	get_viewport().get_texture().get_image().save_png(path.get_base_dir().path_join("precision-wide.png"))
-	IO.write_json(path.get_base_dir().path_join("precision-render-results.json"),{"passed":true,"main_fixture":{"tracers":96,"dt_s":0.05,"local_elapsed_s":360},"main_backend":sim.on.accelerator.backend_label,"exported_gpu_probe_backend":probe.accelerator.backend_label,"paced_120_frames_fps":paced_fps,"physics_job_ms":physics_runner.last_job_ms,"publish_ms":physics_runner.publish_ms,"measurement_fixture":{"source_mode":"Local boundary","planet_field_enabled":false,"tracers":512,"dt_s":0.05,"elapsed_s":200,"surface_samples":surface_samples},"renderer":RenderingServer.get_current_rendering_method(),"adapter":RenderingServer.get_video_adapter_name(),"scope":"one native precise-view capture plus actual exported CUDA step and actual 2D impact chart; no observational/MHD/convergence claim"})
+	IO.write_json(path.get_base_dir().path_join("precision-render-results.json"),{"passed":true,"main_fixture":{"tracers":96,"dt_s":0.05,"local_elapsed_s":360},"main_backend":sim.engine.accelerator.backend_label,"exported_gpu_probe_backend":probe.accelerator.backend_label,"paced_120_frames_fps":paced_fps,"physics_job_ms":physics_runner.last_job_ms,"publish_ms":physics_runner.publish_ms,"measurement_fixture":{"source_mode":"Local boundary","planet_field_enabled":false,"tracers":512,"dt_s":0.05,"elapsed_s":200,"surface_samples":surface_samples},"renderer":RenderingServer.get_current_rendering_method(),"adapter":RenderingServer.get_video_adapter_name(),"scope":"one native precise-view capture plus actual exported CUDA step and actual 2D impact chart; no observational/MHD/convergence claim"})
 	if not await capture_research(path.get_base_dir()):return false
 	return true
 
@@ -1125,12 +1094,6 @@ func capture_observations(folder: String) -> bool:
 
 func capture_research(folder: String) -> bool:
 	if not await capture_observations(folder):return false
-	research_panel.open_data("res://assets/research/mhd-case.json")
-	for i in range(1200):
-		await get_tree().process_frame
-		if research_view.texture!=null and research_view.geometry_task<0:break
-	if research_view.texture==null:push_error("MHD geometry did not publish");return false
-	get_viewport().get_texture().get_image().save_png(folder.path_join("research-mhd.png"))
 	parameter_tabs.current_tab=8
 	category_options.select(8)
 	toggle_popup(settings_window)

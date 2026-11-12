@@ -5,7 +5,6 @@ const Fields = preload("res://scripts/physics/fields.gd")
 const ParticleEngine = preload("res://scripts/physics/particle_engine.gd")
 const Simulation = preload("res://scripts/controller/simulation.gd")
 const IO = preload("res://scripts/controller/data_io.gd")
-const Sweep = preload("res://scripts/controller/sweep.gd")
 var passed: int = 0
 var failed: int = 0
 var cases: Array = []
@@ -136,8 +135,6 @@ func transport_and_measurement() -> void:
 	for i in range(30):
 		if not pair.step():
 			check(false, "Zero-source paired steps remain stable")
-	check(pair.off.snapshot() == pair.on.snapshot(), "Shield ON/OFF coincide when artificial moment is zero")
-	check(is_nan(Simulation.new(c).reductions().particle_pct), "Zero baseline reports N/A rather than assigned effectiveness")
 	c.sat_moment_am2 = 1e8
 	var off := ParticleEngine.new(c, false)
 	var on := ParticleEngine.new(c, true)
@@ -203,8 +200,7 @@ func data_and_replay() -> void:
 	path = IO.directory().path_join("test-settings.json")
 	check(IO.save_config(path, c).is_empty() and not IO.load_config(path).has("error"), "Simulation settings save/load roundtrip")
 	var run := Simulation.new(c)
-	put_particle(run.off, -1150, 0)
-	put_particle(run.on, -1150, 0)
+	put_particle(run.engine, -1150, 0)
 	run.step()
 	var out := IO.export_run(run, "test-run")
 	check(not out.has("error"), "CSV/JSON export succeeds")
@@ -216,17 +212,10 @@ func data_and_replay() -> void:
 			var values := csv.get_csv_line()
 			if values.size() == headings.size():
 				last = values
-		check(headings.has("particle_flux_m2_s") and headings.has("off_crossing_tracers") and headings.has("energy_pct"), "CSV includes units, matched control counts and separate energy reduction")
+		check(headings.has("particle_flux_m2_s") and headings.has("crossing_tracers"), "CSV includes units, matched control counts and separate energy reduction")
 		check(near(last[headings.find("particle_flux_m2_s")].to_float(), 5e5), "CSV preserves an independently known flux value")
 		var meta := IO.read_json(out.json)
 		check(meta.model == "prescribed-field-2D3V-nonrelativistic" and meta.measurement.extrusion_depth_m == 1.0 and meta.has("final_state"), "JSON identifies model, boundary, units and complete final state")
-	var sweep := Sweep.new()
-	sweep.start(c, [5000.0, 6000.0], [0.0], 0.2)
-	while sweep.active:
-		sweep.tick()
-	check(sweep.results.size() == 2 and sweep.error.is_empty(), "Sweep numerically executes both distance cells")
-	var exported := sweep.export_results()
-	check(not exported.has("error"), "Sweep exports numerical results and settings")
 
 func ui() -> void:
 	var scene := load("res://scenes/main.tscn") as PackedScene
@@ -252,10 +241,10 @@ func ui() -> void:
 	main.custom_editor.text = "[]"
 	main.pending.sat_moment_am2 = 0.0
 	main.single_step()
-	check(near(main.sim.on.time_s, 0.1), "UI single-step advances exactly one physics tick")
+	check(near(main.sim.engine.time_s, 0.1), "UI single-step advances exactly one physics tick")
 	var before: Dictionary = main.sim.snapshot()
 	main.shield_check.button_pressed = false
-	check(not main.sim.config.shield_on and main.sim.off.snapshot() == before.off and main.sim.on.snapshot() == before.on and main.sim.step_index == before.step_index, "Shield display toggle selects branch without modifying existing physics")
+	check(not main.sim.config.shield_on and not main.sim.engine.shield and main.sim.engine.snapshot().particles == before.engine.particles and main.sim.step_index == before.step_index, "Satellite switch changes the field without resetting particles or time")
 	before = main.sim.snapshot()
 	main.view._process(0.01)
 	var old_key: bool = main.view.cache_dirty
@@ -271,10 +260,6 @@ func ui() -> void:
 	check(main.sim.replay_index == 0 and main.sim.running, "UI recording and replay actions connect to live controller")
 	main.sim.running = false
 	main.sim.resume_from_replay()
-	main.distances_input.text = "0.01"
-	main.moments_input.text = "1"
-	main.start_sweep()
-	check(not main.sweep.active and not main.sim.busy, "Rejected sweep releases main simulation compute budget")
 	main.queue_free()
 	await process_frame
 

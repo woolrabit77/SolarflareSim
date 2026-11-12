@@ -24,8 +24,8 @@ func run() -> void:
 		check(restored.particles[0].born_time_s==1500 and restored.get("expired_tracers")==1,"Recording preserves birth time and expiry count: "+backend)
 	var sim:=preload("res://scripts/controller/simulation.gd").new()
 	var view:=preload("res://scripts/view/continuous_view.gd").new();view.sim=sim
-	sim.on.particles=[tracer(100,0,-5*c.radius_m,2*c.radius_m,0)];view.update_trails()
-	sim.on.particles=[];view.update_trails()
+	sim.engine.particles=[tracer(100,0,-5*c.radius_m,2*c.radius_m,0)];view.update_trails()
+	sim.engine.particles=[];view.update_trails()
 	check(view.trails.is_empty(),"Retired particle loses its whole visible trail immediately, even at same saved time")
 	view.free()
 	IO.write_json("res://docs/validation/particle-retirement-results.json",{"passed":checks.size()-failed,"failed":failed,"checks":checks,"scope":"New particle lifetime/absorption display and snapshot behavior only; previous successful physics suites not repeated"})

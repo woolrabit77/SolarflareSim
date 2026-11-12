@@ -25,11 +25,11 @@ func run() -> void:
 	main.sim.running=false
 	var settled: bool=await settle(main)
 	check(settled and main.view.line_density==32 and not main.view.overlay.coherent_updates,"Pause starts independent replacement geometry through the actual view cache after a pending density change")
-	check(main.physics_runner.published_batches==0 and main.sim.on.time_s==0.0,"The discarded pre-pause numerical state and its geometry do not publish late")
+	check(main.physics_runner.published_batches==0 and main.sim.engine.time_s==0.0,"The discarded pre-pause numerical state and its geometry do not publish late")
 	# A geometry-only publication can have the same numerical epoch.
 	main.sim.running=true;main.sim.speed=0.0
 	main.workspace.line_density.value=48;main.workspace._process(0);main._process(1.0/15.0);main.view._process(0)
-	check(await settle(main) and main.view.line_density==48 and main.sim.on.time_s==0.0,"Same-epoch integrated geometry invalidates the view cache and becomes visible")
+	check(await settle(main) and main.view.line_density==48 and main.sim.engine.time_s==0.0,"Same-epoch integrated geometry invalidates the view cache and becomes visible")
 	main.sim.running=false
 	main.queue_free();await process_frame
 	IO.write_json("res://docs/validation/particle-line-pause.json",{"passed":checks.size()-failures,"failed":failures,"checks":checks,"scope":"New review-found pause and same-epoch view-cache transitions only; prior successful 5/8 playback/display checks not repeated"})

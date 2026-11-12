@@ -51,13 +51,14 @@ func run() -> void:
 	obs.rows[1].utc_s=obs.rows[0].utc_s
 	check(not real.load_data(obs).is_empty(),"Duplicate observation epochs rejected")
 	var player:=Player.new()
-	check(player.open("res://assets/research/mhd-case.json").is_empty(),"Actual author-deposited global 3D MHD case opens")
-	check(player.dataset.shape==Vector3i(65,41,21) and player.dataset.metadata.source_cells==1939456 and player.dataset.metadata.time_basis=="steady_state","Source cells, 3D grid and steady-state provenance kept")
+	var steady:=Dataset.new()
+	check(steady.load_data(fixture()).is_empty() and steady.metadata.time_basis=="steady_state","Steady-state 3D fixture loads with provenance kept")
+	player.dataset=steady
 	player.play()
 	check(not player.running and player.time==0,"Single steady case cannot invent field evolution")
-	player.probe=PackedFloat64Array([-12.0*6.371e6,0,0])
+	player.probe=PackedFloat64Array([1.0,1.0,1.0])
 	check(not player.probe_rows()[0].fields.is_empty(),"3D virtual observer samples real MHD fields")
-	var track: Dictionary={"coordinate":Dataset.COORDINATE,"units":"SI","time_basis":"steady_state","rows":[{"time_s":0.0,"position_m":[-14.0*6.371e6,0,0]},{"time_s":100.0,"position_m":[-5.0*6.371e6,0,0]}]}
+	var track: Dictionary={"coordinate":Dataset.COORDINATE,"units":"SI","time_basis":"steady_state","rows":[{"time_s":0.0,"position_m":[0.2,1.0,1.0]},{"time_s":100.0,"position_m":[1.8,1.0,1.0]}]}
 	IO.write_json("user://research-track-test.json",track)
 	check(player.load_track("user://research-track-test.json").is_empty(),"3D observer trajectory loads with explicit time basis")
 	player.play();player.tick(0.2)

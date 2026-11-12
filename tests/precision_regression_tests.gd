@@ -27,7 +27,7 @@ func run() -> void:
 	var before: Dictionary=sim.snapshot()
 	check(not sim.step() and sim.snapshot()==before,"Paired failure rolls back backend provenance and latitude state together")
 	var invalid: Dictionary=before.duplicate(true)
-	invalid.on.compute_backend_actual=[]
+	invalid.engine.compute_backend_actual=[]
 	check(IO.validate_snapshot(invalid).contains("backend"),"Malformed backend recording metadata is rejected before restore")
 	var app: Control=(load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(app)
@@ -35,7 +35,7 @@ func run() -> void:
 	app.set_process(false)
 	app.view.set_process(false)
 	app.view.reset_view()
-	var inlet: Vector2=app.view.screen(Vector2(app.sim.on.fields.domain().xmin/app.sim.config.radius_m,0))
+	var inlet: Vector2=app.view.screen(Vector2(app.sim.engine.fields.domain().xmin/app.sim.config.radius_m,0))
 	check(inlet.x>=0 and inlet.x<app.view.size.x,"Arrival-start camera includes the first visible source inlet")
 	var snapshot: Dictionary=app.sim.snapshot()
 	# 2026-10-21: density now reaches the view through unified_workspace._process (one frame later).

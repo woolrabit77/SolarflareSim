@@ -22,7 +22,6 @@ func _ready() -> void:
 	var actions:=HFlowContainer.new()
 	add_child(actions)
 	shell.button(actions,"OMNI 사건 보기",open_data.bind("res://assets/research/omni-event.json"))
-	shell.button(actions,"3D MHD 사례 보기",open_data.bind("res://assets/research/mhd-case.json"))
 	shell.button(actions,"재생 JSON 열기",choose_file.bind("dataset"))
 	shell.button(actions,"시험 입자 실험으로",func():shell.set_research_active(false))
 	source_label=shell.note(self,"자료를 선택하면 제품·좌표·시각·품질·출처를 표시합니다.")

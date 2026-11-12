@@ -47,7 +47,7 @@ func run() -> void:
 	app.sim.seek(0)
 	app.view.preview_time_s=999999
 	app.continue_from_frame()
-	check(app.view.preview_time_s==app.sim.on.time_s and app.sim.replay_index<0,"Continue from recorded frame synchronizes the display clock")
+	check(app.view.preview_time_s==app.sim.engine.time_s and app.sim.replay_index<0,"Continue from recorded frame synchronizes the display clock")
 	app.queue_free()
 	await process_frame
 	IO.write_json("res://docs/validation/flow-regression-results.json",{"passed":checks.size()-failed,"failed":failed,"checks":checks,"scope":"2026-10-21 trimmed: rate limits, transit-jump geometry and replay continuation after GPU wind-line retirement"})

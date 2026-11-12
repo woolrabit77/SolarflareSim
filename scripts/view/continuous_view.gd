@@ -6,7 +6,7 @@ const Solar = preload("res://scripts/physics/solar_source.gd")
 const Num = preload("res://scripts/model/number_format.gd")
 const Lang = preload("res://scripts/ui/language.gd")
 var sim: RefCounted
-var layers := {"Wind streams":true,"Field lines":true,"Field map":true,"Particles":false,"Impacts":true,"Boundaries":true,"Indicators":true,"Coordinate grid":true,"Coordinate readout":true,"OFF overlay":false,"Solar flare (illustrative)":false,"Infrared":false,"Visible":false,"Ultraviolet":false,"X-rays":false,"Gamma rays":false}
+var layers := {"Wind streams":true,"Field lines":true,"Field map":true,"Particles":false,"Impacts":true,"Boundaries":true,"Indicators":true,"Coordinate grid":true,"Coordinate readout":true,"Solar flare (illustrative)":false,"Infrared":false,"Visible":false,"Ultraviolet":false,"X-rays":false,"Gamma rays":false}
 var field_layer := "Combined"
 var field_min_t: float = 1e-9
 var field_max_t: float = 1e-4
@@ -50,11 +50,11 @@ func trajectory_visible(id: int) -> bool:
 	return float((id*37)%128)/128.0<fraction
 
 func display_time() -> float:
-	return sim.on.time_s
+	return sim.engine.time_s
 
 func advance_preview(delta: float) -> void:
 	# A stopped integrator never advances a second, unrelated visual clock.
-	preview_time_s=sim.on.time_s
+	preview_time_s=sim.engine.time_s
 
 func _ready() -> void:
 	clip_contents=true
@@ -96,22 +96,22 @@ func reset_view() -> void:
 	invalidate()
 
 func fit_overview() -> void:
-	if sim==null or sim.on==null:
+	if sim==null or sim.engine==null:
 		return
-	var domain: Dictionary=sim.on.fields.domain()
+	var domain: Dictionary=sim.engine.fields.domain()
 	var radius: float=sim.config.radius_m
 	zoom=overview_zoom()
 	center=Vector2(-size.x*0.10/zoom,size.y*0.02/zoom)
 
 func overview_zoom() -> float:
-	if sim==null or sim.on==null: return 1.0
-	var domain: Dictionary=sim.on.fields.domain()
+	if sim==null or sim.engine==null: return 1.0
+	var domain: Dictionary=sim.engine.fields.domain()
 	return maxf(0.08,minf(size.x*0.88/((domain.xmax-domain.xmin)/sim.config.radius_m),size.y*0.88/(1.5*domain.height/sim.config.radius_m)))
 
 func focus_planet() -> void:
 	overview=false
 	auto_planet_camera=true
-	var domain: Dictionary=sim.on.fields.domain()
+	var domain: Dictionary=sim.engine.fields.domain()
 	var left: float=domain.xmin/sim.config.radius_m
 	var right: float=domain.xmax/sim.config.radius_m
 	center=Vector2((left+right)*0.5,0)
@@ -121,9 +121,9 @@ func focus_planet() -> void:
 func focus_satellite() -> void:
 	overview=false
 	auto_planet_camera=false
-	var p: PackedFloat64Array=sim.on.fields.satellite_position(display_time())
+	var p: PackedFloat64Array=sim.engine.fields.satellite_position(display_time())
 	center=Vector2(p[0],p[1])/sim.config.radius_m
-	var balance: float=sim.on.fields.satellite_estimate(display_time())
+	var balance: float=sim.engine.fields.satellite_estimate(display_time())
 	var scale_r: float=maxf(sim.config.sat_radius_m/sim.config.radius_m, balance/sim.config.radius_m if is_finite(balance) else 0.1)
 	zoom=clampf(size.y/(6.0*scale_r),40.0,20000.0)
 	invalidate()
@@ -169,7 +169,7 @@ func _gui_input(event: InputEvent) -> void:
 		invalidate()
 
 func _process(delta: float) -> void:
-	if sim==null or sim.on==null:
+	if sim==null or sim.engine==null:
 		return
 	frame_ms=lerpf(frame_ms,delta*1000.0,0.05)
 	visual_phase=fmod(display_time()*0.06,TAU*100.0)
@@ -191,8 +191,8 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func update_trails() -> void:
-	var t: float=sim.on.time_s
-	var engine: RefCounted=sim.on if sim.config.shield_on else sim.off
+	var t: float=sim.engine.time_s
+	var engine: RefCounted=sim.engine
 	var active: Dictionary={}
 	for p in engine.particles:active[p.id]=true
 	for id in trails.keys():
@@ -256,13 +256,6 @@ func draw_trajectories(engine: RefCounted) -> void:
 			electrons=target
 	trajectory_overlay.segments=ions+electrons
 	trajectory_overlay.queue_redraw()
-	if layers["OFF overlay"] and sim.config.shield_on:
-		var ghosts := PackedVector2Array()
-		for p in sim.off.particles:
-			var pos := screen(Vector2(p.p[0],p.p[1])/sim.config.radius_m)
-			ghosts.append(pos-Vector2(p.v[0],-p.v[1]).normalized()*10.0)
-			ghosts.append(pos)
-		if ghosts.size()>1: draw_multiline(ghosts,Color(0.6,0.7,0.8,0.24),1.0,true)
 
 func draw_boundary(r_m: float, color: Color, caption: String) -> void:
 	if not is_finite(r_m): return
@@ -284,7 +277,7 @@ func _draw() -> void:
 	for star in stars:
 		draw_circle(star[0]*size,0.7,Color(0.7,0.8,1.0,star[1]))
 	draw_coordinates()
-	var engine: RefCounted=sim.on if sim.config.shield_on else sim.off
+	var engine: RefCounted=sim.engine
 	var t: float=display_time()
 	if show_trajectories:draw_trajectories(engine)
 	var estimates: Dictionary=engine.fields.estimates(t)
@@ -350,7 +343,7 @@ func draw_solar_inset(t: float) -> void:
 	var sun:=panel.position+Vector2(36,56)
 	var earth:=panel.position+Vector2(165,56)
 	draw_texture_rect(sun_renderer.texture,Rect2(sun-Vector2(36,36),Vector2(72,72)),false)
-	var progress: float=1.0 if not Solar.enabled(sim.config) else clampf(t/maxf(Solar.first_arrival(sim.config,sim.on.fields.domain().xmin),1.0),0.0,1.0)
+	var progress: float=1.0 if not Solar.enabled(sim.config) else clampf(t/maxf(Solar.first_arrival(sim.config,sim.engine.fields.domain().xmin),1.0),0.0,1.0)
 	for i in range(7):
 		var y: float=float(i-3)*3.0
 		var start:=sun+Vector2(20,y)
@@ -362,7 +355,7 @@ func draw_coordinates() -> void:
 	if layers["Coordinate grid"]:
 		var step: float=pow(10.0,floorf(log(100.0/zoom)/log(10.0)))
 		if step*zoom<45.0: step*=2.0
-		var domain: Dictionary=sim.on.fields.domain()
+		var domain: Dictionary=sim.engine.fields.domain()
 		var left: float=maxf(domain.xmin/sim.config.radius_m,center.x-size.length()/zoom)
 		var right: float=minf(domain.xmax/sim.config.radius_m,center.x+size.length()/zoom)
 		var height: float=domain.height/sim.config.radius_m
@@ -375,7 +368,7 @@ func draw_coordinates() -> void:
 	if layers["Coordinate readout"]:
 		var radius: float=sim.config.radius_m
 		var coordinate_text := "x %s km · y %s km · r %s km" % [Num.number(mouse_world.x*radius/1000,3),Num.number(mouse_world.y*radius/1000,3),Num.number(mouse_world.length()*radius/1000,3)]
-		if overview and mouse_world.x*radius<sim.on.fields.domain().xmin: coordinate_text="전파 구간 · 압축 축 / 국소 영역에서 SI 좌표 표시"
+		if overview and mouse_world.x*radius<sim.engine.fields.domain().xmin: coordinate_text="전파 구간 · 압축 축 / 국소 영역에서 SI 좌표 표시"
 		text_at(Vector2(size.x-420,size.y-35),coordinate_text,Color("799aae"),10)
 		var basis := Vector2(size.x-65,size.y-85)
 		var ex := Vector2(28,0).rotated(-rotation_view)

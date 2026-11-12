@@ -78,19 +78,19 @@ func update(view: Control) -> void:
 	map_material.set_shader_parameter("canvas_size",view.size)
 	map_material.set_shader_parameter("map_enabled",view.layers["Field map"])
 	map_material.set_shader_parameter("pressure_enabled",view.pressure_shape)
-	var estimates: Dictionary=sim.on.fields.estimates(t)
+	var estimates: Dictionary=sim.engine.fields.estimates(t)
 	map_material.set_shader_parameter("pressure_present",is_finite(estimates.magnetopause_m))
 	map_material.set_shader_parameter("boundary_r",estimates.magnetopause_m/c.radius_m if is_finite(estimates.magnetopause_m) else 0.0)
-	var sat: PackedFloat64Array=sim.on.fields.satellite_position(t)
+	var sat: PackedFloat64Array=sim.engine.fields.satellite_position(t)
 	map_material.set_shader_parameter("satellite_position",Vector2(sat[0],sat[1])/c.radius_m)
 	var quiet_front: float=(t*c.speed_m_s+EM.RSUN-c.distance_au*EM.AU)/c.radius_m
 	var storm_front: float=(t-c.storm_start_s)*c.storm_speed_m_s/c.radius_m
-	storm_front+=(EM.RSUN-c.distance_au*EM.AU)/c.radius_m if c.source_mode=="Solar launch" else sim.on.fields.domain().xmin/c.radius_m
+	storm_front+=(EM.RSUN-c.distance_au*EM.AU)/c.radius_m if c.source_mode=="Solar launch" else sim.engine.fields.domain().xmin/c.radius_m
 	map_material.set_shader_parameter("quiet_front_r",quiet_front)
 	map_material.set_shader_parameter("storm_front_r",storm_front)
 	map_material.set_shader_parameter("storm_back_r",storm_front-c.storm_speed_m_s*c.storm_duration_s/c.radius_m)
 	if uniform_revision!=sim.field_revision or uniform_layer!=view.field_layer or uniform_branch!=c.shield_on:
-		configure_map(c,sim.on.fields.domain(),view.field_layer)
+		configure_map(c,sim.engine.fields.domain(),view.field_layer)
 		uniform_revision=sim.field_revision
 		uniform_layer=view.field_layer
 		uniform_branch=c.shield_on
@@ -104,8 +104,8 @@ func update(view: Control) -> void:
 		if task>=0 and WorkerThreadPool.is_task_completed(task):
 			WorkerThreadPool.wait_for_task_completion(task);task=-1;job=null
 		return
-	var state: String=Geometry.state_key(c,t,view.field_layer,sim.on.fields.domain(),sim.field_revision)
-	var key: String=Geometry.cache_key(c,t,view.field_layer,view.line_density,sim.on.fields.domain(),sim.field_revision)
+	var state: String=Geometry.state_key(c,t,view.field_layer,sim.engine.fields.domain(),sim.field_revision)
+	var key: String=Geometry.cache_key(c,t,view.field_layer,view.line_density,sim.engine.fields.domain(),sim.field_revision)
 	if task>=0 and WorkerThreadPool.is_task_completed(task):
 		WorkerThreadPool.wait_for_task_completion(task)
 		task=-1
@@ -119,7 +119,7 @@ func update(view: Control) -> void:
 	if wanted_lines and not coherent_updates and task<0 and key!=completed_key:
 		job=Geometry.new()
 		requested_key=key
-		task=WorkerThreadPool.add_task(job.generate.bind(c.duplicate(true),t,view.field_layer,view.line_density,sim.on.fields.domain().duplicate()),false,"Magnetic field geometry")
+		task=WorkerThreadPool.add_task(job.generate.bind(c.duplicate(true),t,view.field_layer,view.line_density,sim.engine.fields.domain().duplicate()),false,"Magnetic field geometry")
 
 func configure_map(c: Dictionary, domain: Dictionary, layer: String) -> void:
 	var factor: float=EM.MU0/(4.0*PI*pow(c.radius_m,3.0))
