@@ -191,7 +191,6 @@ func _publish() -> void:
 		speeds[i] = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
 		ids[i] = p.id
 	frame = {"points": points, "speeds": speeds, "ids": ids, "row": sim.current_row(),
-		"entry": engine.entry_summary() if sim.config.field_model == "confined" and sim.config.planet_field_enabled else {},
 		"impacts": engine.impact_points, "time_s": engine.time_s, "elapsed_s": engine.time_s - origin_s,
 		"overflow_retired": engine.overflow_retired, "backend": engine.accelerator.backend_label,
 		"shield_on": sim.config.shield_on, "error": sim.last_error}

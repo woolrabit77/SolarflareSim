@@ -29,13 +29,6 @@ const CHANNELS := [
 	{"key": "d_impacts", "label": "행성 충돌 · 구간", "unit": "1", "kind": "interval"},
 	{"key": "satellite_impacts", "label": "위성 충돌 · 누적", "unit": "1", "kind": "cumulative"},
 	{"key": "d_satellite_impacts", "label": "위성 충돌 · 구간", "unit": "1", "kind": "interval"},
-	{"key": "probe_number", "label": "압력 탐침 입자 수 · 가중 누적", "unit": "1", "kind": "cumulative"},
-	{"key": "d_probe_number", "label": "압력 탐침 입자 수 · 구간", "unit": "1", "kind": "interval"},
-	{"key": "probe_momentum", "label": "압력 탐침 운동량 · 누적", "unit": "kg m s^-1", "kind": "cumulative"},
-	{"key": "d_probe_momentum", "label": "압력 탐침 운동량 · 구간", "unit": "kg m s^-1", "kind": "interval"},
-	{"key": "probe_number_flux_m2_s", "label": "압력 탐침 입자 플럭스 · 누적 평균", "unit": "m^-2 s^-1", "kind": "cumulative"},
-	{"key": "probe_momentum_flux_pa", "label": "압력 탐침 운동량 플럭스 · 누적 평균", "unit": "Pa", "kind": "cumulative"},
-	{"key": "interval_probe_momentum_flux_pa", "label": "압력 탐침 운동량 플럭스 · 구간", "unit": "Pa", "kind": "interval"},
 	{"key": "active_tracers", "label": "활성 추적 입자", "unit": "1", "kind": "state"},
 	{"key": "injected_tracers", "label": "주입 추적 입자 · 누적", "unit": "1", "kind": "cumulative"},
 	{"key": "d_injected_tracers", "label": "주입 추적 입자 · 구간", "unit": "1", "kind": "interval"},
@@ -48,8 +41,8 @@ const CHANNELS := [
 ## Default selection for the graph.
 const DEFAULT_CHANNELS := ["interval_particle_flux_m2_s", "particle_flux_m2_s", "active_tracers"]
 ## Cumulative counter -> its per-interval channel.
-const DIFFERENCES := {"number_crossed": "d_number_crossed", "energy_crossed_j": "d_energy_crossed_j", "crossing_tracers": "d_crossing_tracers", "impacts": "d_impacts", "satellite_impacts": "d_satellite_impacts", "probe_number": "d_probe_number", "probe_momentum": "d_probe_momentum", "injected_tracers": "d_injected_tracers", "expired_tracers": "d_expired_tracers"}
-const TELEMETRY_KEYS := ["particle_flux_m2_s", "energy_flux_w_m2", "probe_number_flux_m2_s", "probe_momentum_flux_pa", "active_tracers", "max_gyro_angle_rad", "dynamic_pressure_pa", "overflow_retired"]
+const DIFFERENCES := {"number_crossed": "d_number_crossed", "energy_crossed_j": "d_energy_crossed_j", "crossing_tracers": "d_crossing_tracers", "impacts": "d_impacts", "satellite_impacts": "d_satellite_impacts", "injected_tracers": "d_injected_tracers", "expired_tracers": "d_expired_tracers"}
+const TELEMETRY_KEYS := ["particle_flux_m2_s", "energy_flux_w_m2", "active_tracers", "max_gyro_angle_rad", "dynamic_pressure_pa", "overflow_retired"]
 
 var state: String = "idle" # idle, warmup, recording, done, cancelled, error
 var error: String = ""
@@ -167,11 +160,10 @@ func _begin(sim: RefCounted) -> void:
 	_append_row(sim)
 
 static func _normalization(engine: RefCounted) -> float:
-	if engine.config.get("measurement_kind", "gate") == "planet_exposure": return engine.measured_area_time
 	return engine.measurement_area(engine.time_s) * maxf(engine.time_s - engine.measurement_epoch_s, 0.0)
 
 static func _cumulative(engine: RefCounted) -> Dictionary:
-	return {"number_crossed": engine.measured_number, "energy_crossed_j": engine.measured_energy_j, "crossing_tracers": engine.measured_tracers, "impacts": engine.impacts, "satellite_impacts": engine.satellite_impacts, "probe_number": engine.pressure_probe_number, "probe_momentum": engine.pressure_probe_momentum, "injected_tracers": engine.injected_tracers, "expired_tracers": engine.expired_tracers}
+	return {"number_crossed": engine.measured_number, "energy_crossed_j": engine.measured_energy_j, "crossing_tracers": engine.measured_tracers, "impacts": engine.impacts, "satellite_impacts": engine.satellite_impacts, "injected_tracers": engine.injected_tracers, "expired_tracers": engine.expired_tracers}
 
 func _append_row(sim: RefCounted) -> void:
 	var engine: RefCounted = sim.engine
@@ -181,7 +173,6 @@ func _append_row(sim: RefCounted) -> void:
 	var row := {"time_s": engine.time_s, "elapsed_s": engine.time_s - start_time_s, "shield_on": sim.config.shield_on}
 	var d_norm: float = norm - _previous_norm
 	var first: bool = _k == 0
-	var probe_area_time: float = 2.0 * float(engine.config.get("pressure_probe_halfheight_m", 0.0)) * interval_s
 	for item in CHANNELS:
 		var key: String = item.key
 		var value: float = NAN
@@ -193,8 +184,6 @@ func _append_row(sim: RefCounted) -> void:
 			value = float(now.number_crossed - _previous.number_crossed) / d_norm if d_norm > 0.0 and not first else NAN
 		elif key == "interval_energy_flux_w_m2":
 			value = float(now.energy_crossed_j - _previous.energy_crossed_j) / d_norm if d_norm > 0.0 and not first else NAN
-		elif key == "interval_probe_momentum_flux_pa":
-			value = float(now.probe_momentum - _previous.probe_momentum) / probe_area_time if probe_area_time > 0.0 and not first else NAN
 		else:
 			for base in DIFFERENCES:
 				if DIFFERENCES[base] == key: value = 0.0 if first else float(now[base] - _previous[base])

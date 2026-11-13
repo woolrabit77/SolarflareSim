@@ -1,5 +1,5 @@
 extends RefCounted
-## Analytical shield scaling and physics-regime classification.
+## Analytical shield scaling, influence radii and physics-regime classification.
 ## Order-of-magnitude pressure-balance estimates in SI units. These are not
 ## particle results; they bound what a magnetic obstacle of a given size can do.
 const EM = preload("res://scripts/physics/em.gd")
@@ -28,8 +28,8 @@ static func upstream(c: Dictionary) -> Dictionary:
 		"thermal_speed_m_s": sqrt(EM.KB * t_i / m_i)}
 
 ## Source field needed at the nose: (f·B)²/(2µ0) = P.
-static func balance_field(pressure_pa: float) -> float:
-	return sqrt(2.0 * EM.MU0 * maxf(pressure_pa, 0.0)) / COMPRESSION
+static func balance_field(pressure_pa: float, compression: float = COMPRESSION) -> float:
+	return sqrt(2.0 * EM.MU0 * maxf(pressure_pa, 0.0)) / compression
 
 static func satellite_config(c: Dictionary, moment_scale: float) -> Dictionary:
 	var s := c.duplicate(true)
@@ -48,18 +48,15 @@ static func satellite_config(c: Dictionary, moment_scale: float) -> Dictionary:
 
 ## |B| of the satellite alone at distance r sunward of its center.
 static func sunward_field(c: Dictionary, r: float) -> float:
-	# This solve asks for the uncompressed source alone. Avoid constructing a
-	# second confined-boundary solve at every bisection sample.
-	var raw := c.duplicate(false); raw.field_model = "vacuum"
-	var f := Fields.new(raw)
+	var f := Fields.new(c)
 	var center: PackedFloat64Array = f.satellite_position(0.0)
 	return EM.length(f.satellite_field(EM.vec(center[0] - r, center[1]), 0.0))
 
 ## Distance sunward of the satellite where its field balances the wind. NAN: no bubble.
-static func bubble_radius(c: Dictionary, pressure_pa: float) -> float:
+static func bubble_radius(c: Dictionary, pressure_pa: float, compression: float = COMPRESSION) -> float:
 	if c.geometry == "Toroidal":
 		return NAN
-	var target := balance_field(pressure_pa)
+	var target := balance_field(pressure_pa, compression)
 	var s := satellite_config(c, 1.0)
 	var inner: float = maxf(s.sat_radius_m, 1.0)
 	if target <= 0.0 or sunward_field(s, inner) < target:
@@ -78,6 +75,31 @@ static func bubble_radius(c: Dictionary, pressure_pa: float) -> float:
 		if sunward_field(s, mid) >= target: lo = mid
 		else: hi = mid
 	return sqrt(lo * hi)
+
+## Largest radius shown by the influence estimates; beyond this a source is treated as unbounded.
+const MAX_INFLUENCE_R: float = 400.0
+
+## Distance from a dipole of equatorial surface field b_surface_t and radius radius_m
+## where its magnetic pressure equals pressure_pa: r = R (B^2 / (2 mu0 P))^(1/6).
+static func dipole_influence(b_surface_t: float, radius_m: float, pressure_pa: float) -> float:
+	if b_surface_t <= 0.0 or pressure_pa <= 0.0: return radius_m
+	return maxf(radius_m, radius_m * pow(b_surface_t * b_surface_t / (2.0 * EM.MU0 * pressure_pa), 1.0 / 6.0))
+
+## Influence radii (m) of the planet and the satellite where each field's magnetic pressure
+## equals the wind dynamic pressure (no compression factor). A body without a field
+## influences only its own size; the planet is always at least its radius.
+static func influence(c: Dictionary) -> Dictionary:
+	var pressure: float = upstream(c).dynamic_pressure_pa
+	var cap: float = MAX_INFLUENCE_R * c.radius_m
+	var planet: float = c.radius_m
+	if c.planet_field_enabled and c.planet_b_t > 0.0:
+		planet = minf(dipole_influence(c.planet_b_t, c.radius_m, pressure), cap)
+	var satellite: float = c.sat_radius_m
+	if c.get("satellite_enabled", true):
+		var bubble := bubble_radius(c, pressure, 1.0)
+		if bubble == INF: satellite = cap
+		elif is_finite(bubble): satellite = minf(maxf(bubble, c.sat_radius_m), cap)
+	return {"planet_m": planet, "satellite_m": satellite, "pressure_pa": pressure}
 
 ## Moment (same units as the configured source) that puts the balance point at radius r.
 static func required_moment(c: Dictionary, radius_m: float, pressure_pa: float) -> float:
@@ -100,31 +122,6 @@ static func reference_moment(c: Dictionary) -> float:
 			return largest
 	return c.sat_moment_am2
 
-## Planet magnetopause nose with the same compression-corrected balance.
-static func planet_standoff(c: Dictionary, pressure_pa: float) -> float:
-	if not c.planet_field_enabled or c.planet_b_t <= 0.0:
-		return NAN
-	var f := Fields.new(c)
-	var target := balance_field(pressure_pa)
-	var r: float = c.radius_m
-	if EM.length(f.planet_field(EM.vec(-r, 0.0))) < target:
-		return NAN
-	var lo := r
-	var hi := r * 2.0
-	while EM.length(f.planet_field(EM.vec(-hi, 0.0))) >= target and hi < r * 1e4: hi *= 2.0
-	for i in range(60):
-		var mid := sqrt(lo * hi)
-		if EM.length(f.planet_field(EM.vec(-mid, 0.0))) >= target: lo = mid
-		else: hi = mid
-	return sqrt(lo * hi)
-
-## Farris–Russell gasdynamic nose offset, gamma=5/3; curvature radius ~= Rmp.
-static func bow_shock(c: Dictionary, w: Dictionary, magnetopause_m: float) -> float:
-	var fast2: float = (w.imf_t * w.imf_t / EM.MU0 + GAMMA * w.thermal_pressure_pa) / (w.density_m3 * c.ion_mass_kg)
-	var mach2: float = w.speed_m_s * w.speed_m_s / maxf(fast2, 1e-30)
-	if not is_finite(magnetopause_m) or mach2 <= 1.05 * 1.05: return NAN
-	return magnetopause_m * (1.0 + 0.81 * ((GAMMA - 1) * mach2 + 2.0) / ((GAMMA + 1) * (mach2 - 1.0)))
-
 ## A deflected-flow cavity refills from its edges at about the sound speed.
 static func refill_slope(w: Dictionary) -> float:
 	return w.sound_speed_m_s / maxf(w.speed_m_s, 1.0)
@@ -146,15 +143,11 @@ static func summary(c: Dictionary, protected_half_width_m: float) -> Dictionary:
 	var bubble := bubble_radius(c, p)
 	var need_r := required_radius(w, protected_half_width_m, distance)
 	var need_m := required_moment(c, need_r, p)
-	# The theoretical intrinsic magnetosphere remains visible in satellite-only runs.
-	var planet_c := c.duplicate(true)
-	planet_c.planet_field_enabled = true
-	var planet_mp := planet_standoff(planet_c, p)
 	return {"wind": w, "balance_field_t": balance_field(p), "boundary_field_t": balance_field(p) * COMPRESSION,
 		"distance_m": distance, "bubble_m": bubble, "shadow": shadow(c, w, bubble, distance),
 		"required_radius_m": need_r, "required_moment": need_m, "earth_moment_ratio": need_m / EARTH_MOMENT_AM2 if c.geometry != "Toroidal" else INF,
-		"planet_standoff_m": planet_mp, "bow_shock_m": bow_shock(c, w, planet_mp), "inside_planet_magnetosphere": c.planet_field_enabled and is_finite(planet_mp) and distance < planet_mp,
-		"regime": regime(c, w, bubble, p, distance, planet_mp if c.planet_field_enabled else NAN)}
+		"influence": influence(c),
+		"regime": regime(c, w, bubble, p, distance)}
 
 ## Required moment versus sunward distance for one wind condition (log-spaced).
 static func requirement_curve(c: Dictionary, protected_half_width_m: float, d_min: float, d_max: float, count: int = 40) -> PackedVector2Array:
@@ -175,13 +168,11 @@ static func gyroradius(c: Dictionary, speed: float, b: float) -> float:
 	return c.ion_mass_kg * speed / (c.ion_charge_c * b) if b > 0.0 else INF
 
 ## Which tool can be trusted for a bubble of size L.
-static func regime(c: Dictionary, w: Dictionary, bubble_m: float, pressure_pa: float, distance_m: float, planet_mp_m: float) -> Dictionary:
+static func regime(c: Dictionary, w: Dictionary, bubble_m: float, pressure_pa: float, distance_m: float) -> Dictionary:
 	var d_i := ion_inertial_length(w, c)
 	var r_b := gyroradius(c, w.speed_m_s, balance_field(pressure_pa) * COMPRESSION)
 	var r_up := gyroradius(c, w.speed_m_s, w.imf_t)
 	var notes: Array = ["2D 단면 계산: 측면(새벽·저녁) 우회와 경도 방향 drift가 빠집니다."]
-	if is_finite(planet_mp_m) and distance_m < planet_mp_m:
-		notes.push_front("위성이 행성 자기권계면(%.1f Rp) 안쪽입니다. 실제로는 태양풍에 직접 노출되지 않습니다." % (planet_mp_m / c.radius_m))
 	var result := {"ion_inertial_m": d_i, "boundary_gyroradius_m": r_b, "upstream_gyroradius_m": r_up, "notes": notes}
 	if c.geometry == "Toroidal":
 		result.merge({"id": "none", "title": "외부장 없음", "detail": "이상적 토로이드는 코일 밖 자기장이 0이라 태양풍을 밀어낼 경계가 생기지 않습니다.", "particle": "적합", "theory": "적합"})

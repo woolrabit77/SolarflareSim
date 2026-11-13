@@ -17,13 +17,14 @@ const WIND := {
 	"Extreme": [60e6, 1.8e6, 1e6, 60e-9]
 }
 
+const REMOVED_KEYS := ["field_model", "reconnection_entry", "shadow_pressure_enabled", "pressure_probe_enabled", "pressure_probe_x_m", "pressure_probe_halfheight_m", "planet_effective_pressure_pa", "collect_trapped_candidates"]
+
 static func defaults() -> Dictionary:
 	var c := {
 		"source_mode": "Solar launch",
 		"start_at_arrival": true,
 		"compute_backend": "Auto",
-		"field_model": "vacuum", "measurement_kind": "gate", "reconnection_entry": "off",
-		"shadow_pressure_enabled": false, "pressure_probe_enabled": false, "pressure_probe_x_m": 0.0, "pressure_probe_halfheight_m": 0.0,
+		"measurement_kind": "gate",
 		"planet_field_enabled": true, "satellite_enabled": true, "satellite_absorbing": false, "experiment_mode": false,
 		"planet": "Earth", "radius_m": 6.371e6, "mass_kg": 5.9722e24, "distance_au": 1.0,
 		"planet_b_t": 30e-6, "planet_angle_deg": 79.0, "planet_elevation_deg": 0.0,
@@ -37,6 +38,8 @@ static func defaults() -> Dictionary:
 		"placement": "Fixed axis", "orbit_phase_deg": 180.0, "custom_sources": [],
 		"dt_s": 0.05, "gyro_limit_rad": 0.3, "max_substeps": 2048,
 		"tracers": 160, "seed": 20261015, "domain_upstream_r": 18.0,
+		# Lab-only injection box overrides in planet radii / count; 0 means automatic.
+		"box_halfheight_override_r": 0.0, "box_upstream_override_r": 0.0, "box_downstream_override_r": 0.0, "box_tracers_override": 0,
 		"domain_downstream_r": 10.0, "domain_halfheight_r": 12.0,
 		"measurement_x_r": -1.1, "measurement_halfheight_r": 2.0,
 		"storm_enabled": false, "storm_start_s": 20.0, "storm_duration_s": 80.0,
@@ -47,10 +50,10 @@ static func defaults() -> Dictionary:
 
 static func migrate(c: Dictionary) -> Dictionary:
 	var out := c.duplicate(true)
-	if not out.has("field_model"): out.field_model = "vacuum"
-	if not out.has("measurement_kind"): out.measurement_kind = "gate"
-	if not out.has("reconnection_entry"): out.reconnection_entry = "off"
-	for key in ["shadow_pressure_enabled", "pressure_probe_enabled", "pressure_probe_x_m", "pressure_probe_halfheight_m", "satellite_absorbing", "experiment_mode"]:
+	# Keys of the removed magnetopause/boundary model: dropped; the plain superposed field is the only model.
+	for key in REMOVED_KEYS: out.erase(key)
+	if out.get("measurement_kind", "gate") not in ["gate", "planet_disk"]: out.measurement_kind = "gate"
+	for key in ["measurement_kind", "satellite_absorbing", "experiment_mode", "box_halfheight_override_r", "box_upstream_override_r", "box_downstream_override_r", "box_tracers_override"]:
 		if not out.has(key): out[key] = defaults()[key]
 	# Old saved runs preserve their original locally initialized interpretation.
 	if not out.has("source_mode"):
@@ -88,14 +91,7 @@ static func domain(c: Dictionary) -> Dictionary:
 	return {"xmin": minf(-c.domain_upstream_r * c.radius_m, -satellite_distance(c) - 3.0 * c.radius_m), "xmax": c.domain_downstream_r * c.radius_m, "height": c.domain_halfheight_r * c.radius_m}
 
 static func validate(c: Dictionary) -> String:
-	if c.get("field_model", "vacuum") not in ["vacuum", "confined"]: return "알 수 없는 자기장 모델"
-	if c.get("measurement_kind", "gate") not in ["gate", "planet_disk", "planet_exposure"]: return "알 수 없는 측정량"
-	if c.get("reconnection_entry", "off") not in ["off", "literature"]: return "알 수 없는 재결합 유입 설정"
-	if c.get("reconnection_entry", "off") == "literature" and (not c.planet_field_enabled or c.get("field_model", "vacuum") != "confined"): return "재결합 유입 근사는 행성 장 ON·가둔 모델에서 사용하세요."
-	if c.get("shadow_pressure_enabled", false) and (not c.planet_field_enabled or c.get("field_model", "vacuum") != "confined" or c.get("measurement_kind", "gate") != "planet_exposure"): return "그림자 압력 반복은 행성 장 ON·가둔 자기권 노출 측정에서 사용하세요."
-	if c.get("shadow_pressure_enabled", false) and c.storm_enabled: return "그림자 압력 반복은 정상 상태별로 실행하세요. 시간 변화 폭풍과 함께 쓸 수 없습니다."
-	if c.get("measurement_kind", "gate") == "planet_exposure" and (not c.planet_field_enabled or c.get("field_model", "vacuum") != "confined"): return "자기권 노출은 지구 장 ON·가둔 모델에서 사용하세요."
-	if c.get("measurement_kind", "gate") == "planet_exposure" and c.planet_b_t <= 0.0: return "자기권 노출을 측정하려면 행성 고유 자기장이 필요합니다."
+	if c.get("measurement_kind", "gate") not in ["gate", "planet_disk"]: return "알 수 없는 측정량"
 	if c.get("compute_backend", "GDScript") not in ["Auto","CUDA GPU","Native CPU","GDScript"]: return "Unknown compute backend"
 	var base := defaults()
 	for key in base:
@@ -115,14 +111,15 @@ static func validate(c: Dictionary) -> String:
 		"dt_s": [1e-8, 10.0], "gyro_limit_rad": [0.01, 0.5], "max_substeps": [8, 65536 if c.get("experiment_mode", false) else 8192],
 		"tracers": [16, 2000], "domain_upstream_r": [3.0, 1000.0], "domain_downstream_r": [2.0, 1000.0],
 		"domain_halfheight_r": [3.0, 1000.0], "measurement_x_r": [-999.0, 999.0],
-		"measurement_halfheight_r": [0.01, 1000.0], "storm_start_s": [0.0, 1e9],
+		"measurement_halfheight_r": [0.01, 1000.0],
+		"box_halfheight_override_r": [0.0, 1000.0], "box_upstream_override_r": [0.0, 1000.0], "box_downstream_override_r": [0.0, 1000.0], "box_tracers_override": [0, 2000], "storm_start_s": [0.0, 1e9],
 		"storm_duration_s": [0.01, 1e9], "storm_speed_m_s": [1e3, 5e6],
 		"storm_density_factor": [0.01, 100.0], "storm_b_factor": [0.0, 100.0], "storm_temperature_factor": [0.01, 100.0]
 	}
 	for key in ranges:
 		if c[key] < ranges[key][0] or c[key] > ranges[key][1]:
 			return "Out of supported range: " + key
-	for key in ["tracers", "max_substeps", "seed"]:
+	for key in ["tracers", "max_substeps", "seed", "box_tracers_override"]:
 		if float(c[key]) != floorf(float(c[key])):
 			return "Integer required: " + key
 	if (not PLANETS.has(c.planet) and c.planet != "Custom") or not c.species in ["Protons", "Electrons", "Both"] or not c.geometry in ["Dipole", "Toroidal", "Multipole", "Custom"]:
@@ -146,9 +143,6 @@ static func validate(c: Dictionary) -> String:
 	if c.measurement_halfheight_r > c.domain_halfheight_r:
 		return "Measurement height must fit inside the injection domain"
 	var actual_domain := domain(c)
-	if not c.shadow_pressure_enabled is bool or not c.pressure_probe_enabled is bool: return "Invalid shadow or pressure-probe switch"
-	if c.pressure_probe_enabled and (c.pressure_probe_x_m <= actual_domain.xmin or c.pressure_probe_x_m >= actual_domain.xmax or c.pressure_probe_halfheight_m <= 0.0 or c.pressure_probe_halfheight_m > actual_domain.height): return "압력 탐침은 계산 영역 안에 있어야 합니다."
-	if c.has("planet_effective_pressure_pa") and (not (c.planet_effective_pressure_pa is float or c.planet_effective_pressure_pa is int) or not is_finite(float(c.planet_effective_pressure_pa)) or c.planet_effective_pressure_pa <= 0.0): return "유효 압력은 양의 유한 값이어야 합니다."
 	if c.source_mode == "Solar launch" and c.distance_au * EM.AU + actual_domain.xmin <= EM.RSUN:
 		return "The local injection plane must lie between the solar surface and the planet"
 	if c.measurement_x_r * c.radius_m <= actual_domain.xmin or c.measurement_x_r >= c.domain_downstream_r:

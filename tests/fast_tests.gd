@@ -5,6 +5,8 @@ const Config = preload("res://scripts/model/config.gd")
 const Simulation = preload("res://scripts/controller/simulation.gd")
 const Recorder = preload("res://scripts/shield/recorder.gd")
 const IO = preload("res://scripts/controller/data_io.gd")
+const LabConfig = preload("res://scripts/shield/lab_config.gd")
+const Scaling = preload("res://scripts/shield/scaling.gd")
 var passed: int = 0
 var failed: int = 0
 
@@ -141,6 +143,62 @@ func run() -> void:
 	var png := FileAccess.open(base + ".png", FileAccess.READ)
 	check(png != null and png.get_length() > 1000, "PNG file is not empty")
 	for ext in [".csv", ".json", ".png"]: DirAccess.remove_absolute(base + ext)
+	# 8b. old configs with keys of the removed boundary model still load and run as the superposed model
+	var legacy := fixture(true)
+	legacy.merge({"field_model": "confined", "reconnection_entry": "literature", "shadow_pressure_enabled": true, "pressure_probe_enabled": true, "pressure_probe_x_m": -1.0e6, "pressure_probe_halfheight_m": 1.0e6, "planet_effective_pressure_pa": 1e-9, "measurement_kind": "planet_exposure"}, true)
+	var migrated := Config.migrate(legacy)
+	var dropped := true
+	for key in Config.REMOVED_KEYS: dropped = dropped and not migrated.has(key)
+	check(dropped and migrated.measurement_kind == "gate" and Config.validate(migrated).is_empty(), "migrate drops the removed boundary-model keys and the config validates")
+	var legacy_run := record(legacy, 30.0, 5.0, false)
+	check(legacy_run[1].state == "done" and rows_equal(legacy_run[1].rows, on_a[1].rows), "an old confined config runs exactly as the plain superposed model")
+	check(legacy_run[0].config.get("field_model") == null and not legacy_run[0].engine.fields.has_method("boundary_length_scale"), "no boundary model is left in the running engine")
+	# 8c. automatic injection box
+	var lab := Config.wind_preset(Config.defaults(), "Quiet")
+	lab.planet_field_enabled = true
+	lab.sat_distance_m = 12.0 * lab.radius_m
+	var box := LabConfig.auto_box(LabConfig.prepare(lab))
+	var wind := Scaling.upstream(lab)
+	var expected_planet: float = pow(lab.planet_b_t * lab.planet_b_t / (2.0 * 1.25663706212e-6 * wind.dynamic_pressure_pa), 1.0 / 6.0)
+	check(absf(box.planet_influence_r / expected_planet - 1.0) < 1e-9 and expected_planet > 7.0 and expected_planet < 10.0, "planet influence radius r = R (B^2/(2 mu0 P))^(1/6) = %.2f Rp" % expected_planet)
+	var prepared := LabConfig.prepare(lab)
+	var extent: float = maxf(box.planet_influence_r, box.satellite_influence_r)
+	check(prepared.domain_halfheight_r >= 2.5 * extent - 1e-9 and prepared.domain_downstream_r >= 2.0 * extent - 1e-9, "auto half-height >= 2.5x and downstream >= 2x the influence extent (%.1f / %.1f Rp for %.1f Rp)" % [prepared.domain_halfheight_r, prepared.domain_downstream_r, extent])
+	check(prepared.domain_upstream_r >= 12.0 + box.satellite_influence_r + 4.0 - 1e-9 and prepared.domain_upstream_r >= 1.5 * box.planet_influence_r, "auto upstream length contains the satellite, its influence region and a margin")
+	check(prepared.tracers >= 16 and prepared.tracers <= 2000 and Config.validate(prepared).is_empty() and LabConfig.prepare(prepared) == prepared, "auto tracers are in range, the config validates and prepare() is idempotent")
+	var forced := lab.duplicate(true)
+	forced.merge({"box_halfheight_override_r": 30.0, "box_upstream_override_r": 25.0, "box_downstream_override_r": 9.0, "box_tracers_override": 77}, true)
+	var forced_prepared := LabConfig.prepare(forced)
+	check(forced_prepared.domain_halfheight_r == 30.0 and forced_prepared.domain_upstream_r == 25.0 and forced_prepared.domain_downstream_r == 9.0 and forced_prepared.tracers == 77 and Config.validate(forced_prepared).is_empty(), "box overrides replace the automatic values")
+	var off_config := Config.wind_preset(Config.defaults(), "Quiet")
+	off_config.planet_field_enabled = false
+	var off_planet := LabConfig.prepare(off_config)
+	check(Scaling.influence(off_planet).planet_m == off_planet.radius_m, "without a planet field only the planet body counts")
+	# 8d. particles are injected across the full half-height and the population stays below the cap
+	var weak := Config.wind_preset(lab, "Quiet")
+	weak.sat_distance_m = 235.0 * weak.radius_m
+	var widest := 0
+	for candidate in [lab, weak]:
+		var run_config := LabConfig.prepare(candidate)
+		var long_sim := Simulation.new(run_config)
+		long_sim.set_batch_mode(true)
+		var low := INF
+		var high := -INF
+		var peak := 0
+		var half: float = run_config.domain_halfheight_r * run_config.radius_m
+		var guard_steps := 0
+		while guard_steps < 1600 and long_sim.engine.time_s < INF:
+			if long_sim.in_transit(): long_sim.advance_transit(long_sim.next_source_event()); continue
+			if long_sim.step_batch(64).has("error"): break
+			guard_steps += 64
+			long_sim.engine.flush_batch_particles()
+			peak = maxi(peak, long_sim.engine.active_particle_count())
+			for particle in long_sim.engine.particles:
+				low = minf(low, particle.source_y_m); high = maxf(high, particle.source_y_m)
+		widest = maxi(widest, peak)
+		check(low >= -half and high <= half and (candidate != lab or (low < -0.85 * half and high > 0.85 * half)), "injected y spans the box: %.2f .. %.2f of +-%.2f Rp (sat %.0f Rp)" % [low / run_config.radius_m, high / run_config.radius_m, run_config.domain_halfheight_r, run_config.sat_distance_m / run_config.radius_m])
+		check(peak <= LabConfig.population_bound(run_config) and peak < 10000, "population %d stays under 3x tracers (%d) and the 10000 cap" % [peak, run_config.tracers])
+	print("auto box (quiet, planet ON, 12 Rp): halfheight %.1f upstream %.1f downstream %.1f Rp, tracers %d; peak population %d" % [prepared.domain_halfheight_r, prepared.domain_upstream_r, prepared.domain_downstream_r, prepared.tracers, widest])
 	# 9. every script still parses
 	var broken := 0
 	for folder in ["res://scripts/shield", "res://scripts/controller", "res://scripts/view", "res://scripts/ui", "res://scripts/model", "res://scripts/physics", "res://scripts/diagnostics"]:

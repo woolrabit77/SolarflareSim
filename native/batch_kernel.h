@@ -37,7 +37,7 @@ static void advance_many(const double *constants,const double *sources,double *b
    int code=(int)p[15];
    if(code>1){error=code;break;}
    if(p[22]>max_gyro)max_gyro=p[22];
-   if(code||p[17]||p[38]||p[20]||p[29]||p[33]||p[35]>0){
+   if(code||p[17]||p[38]||p[20]){
     if(event_n>=event_capacity){error=101;break;}
     double *e=events+(size_t)event_n*BATCH_EVENT_STRIDE;e[0]=t;
     memcpy(e+1,p,BATCH_PARTICLE_STRIDE*sizeof(double));event_n++;

@@ -2,13 +2,14 @@ extends Control
 const EM = preload("res://scripts/physics/em.gd")
 const Fields = preload("res://scripts/physics/fields.gd")
 const Geometry = preload("res://scripts/view/field_geometry.gd")
+const Config = preload("res://scripts/model/config.gd")
 const Format = preload("res://scripts/shield/format.gd")
 const Lang = preload("res://scripts/ui/language.gd")
 signal observation_changed(point: Vector2)
 var config: Dictionary = {}
 var summary: Dictionary = {}
 var frame: Dictionary = {}
-var layers := {"map": true, "lines": true, "particles": true, "tails": true, "impacts": true, "gate": true, "bubble": true, "shadow": true, "magnetopause": true, "grid": true, "axis": true}
+var layers := {"map": true, "lines": true, "particles": true, "tails": true, "impacts": true, "gate": true, "box": true, "grid": true, "axis": true}
 var center := Vector2(-5, 0)
 var pixels_per_r: float = 25.0
 var camera_angle: float = 0.0
@@ -139,12 +140,17 @@ func screen_to_world(p: Vector2) -> Vector2:
 	var d := (p - size * 0.5) / pixels_per_r
 	return center + Vector2(d.x, -d.y).rotated(-camera_angle)
 
+## Frames the whole injection box (planet, satellite and the swept region).
 func focus_all() -> void:
 	if config.is_empty(): return
-	var distance: float = config.sat_distance_m / config.radius_m
-	center = Vector2(-distance * 0.5, 0)
+	var box := Config.domain(config)
+	var radius: float = config.radius_m
+	var x_min: float = box.xmin / radius
+	var x_max: float = box.xmax / radius
+	var half: float = box.height / radius
+	center = Vector2((x_min + x_max) * 0.5, 0)
 	camera_angle = 0
-	pixels_per_r = minf(size.x / (distance + 8.0), size.y / maxf(12, config.measurement_halfheight_r * 3))
+	pixels_per_r = clampf(minf(size.x / ((x_max - x_min) * 1.06), size.y / (half * 2.12)), 0.05, 20000)
 	_invalidate()
 
 func focus_planet() -> void:
@@ -155,7 +161,7 @@ func focus_planet() -> void:
 func focus_satellite() -> void:
 	if config.is_empty(): return
 	center = Vector2(-config.sat_distance_m / config.radius_m, 0)
-	var radius: float = summary.get("bubble_m", NAN) / config.radius_m
+	var radius: float = summary.get("influence", {}).get("satellite_m", NAN) / config.radius_m
 	pixels_per_r = minf(size.x, size.y) / maxf(4, radius * 3.5 if is_finite(radius) else 4)
 	_invalidate()
 
@@ -215,6 +221,18 @@ func _draw_grid() -> void:
 		_text(world_to_screen(Vector2(center.x, y)) + Vector2(4, -4), Format.number(y, 3), Color("6b859f"), 10)
 		y += step
 
+## Injection (computation) box: upstream inlet, outflow side and half-height.
+func _draw_box() -> void:
+	var box := Config.domain(config)
+	var radius: float = config.radius_m
+	var x0: float = box.xmin / radius
+	var x1: float = box.xmax / radius
+	var h: float = box.height / radius
+	var color := Color(0.55, 0.65, 0.78, 0.55)
+	for edge in [[Vector2(x0, -h), Vector2(x1, -h)], [Vector2(x0, h), Vector2(x1, h)], [Vector2(x0, -h), Vector2(x0, h)], [Vector2(x1, -h), Vector2(x1, h)]]:
+		_world_line(edge[0], edge[1], color, true)
+	_text(world_to_screen(Vector2(x0, h)) + Vector2(6, 14), "주입 영역  %.0f × %.0f Rp" % [x1 - x0, 2.0 * h], Color("8aa2bd"), 11)
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("0a1423"))
 	if _map != null and layers.map: draw_texture_rect(_map, Rect2(Vector2.ZERO, size), false)
@@ -227,35 +245,13 @@ func _draw() -> void:
 		for i in range(0, _vertices.size() - 1, 2):
 			_world_line(Vector2(_vertices[i].x, _vertices[i].y), Vector2(_vertices[i + 1].x, _vertices[i + 1].y), Color(0.32, 0.67, 0.8, 0.33))
 	var satellite := Vector2(-config.sat_distance_m / config.radius_m, config.sat_y_m / config.radius_m)
-	var bubble: float = summary.get("bubble_m", NAN) / config.radius_m
 	var shield_on: bool = config.get("shield_on", true)
-	if shield_on and is_finite(bubble) and bubble > 0:
-		if layers.shadow:
-			var length_r: float = summary.shadow.length_m / config.radius_m
-			var polygon := PackedVector2Array([world_to_screen(satellite + Vector2(0, bubble)), world_to_screen(satellite + Vector2(length_r, 0)), world_to_screen(satellite - Vector2(0, bubble))])
-			draw_colored_polygon(polygon, Color(0.26, 0.81, 0.73, 0.08))
-			_world_line(satellite + Vector2(0, bubble), satellite + Vector2(length_r, 0), Color("367a7c"), true)
-			_world_line(satellite - Vector2(0, bubble), satellite + Vector2(length_r, 0), Color("367a7c"), true)
-		if layers.bubble: _ring(satellite, bubble, Color("62bda9"))
-	var mp: float = summary.get("planet_standoff_m", NAN) / config.radius_m
-	if layers.magnetopause and is_finite(mp):
-		var alpha: float = 0.58 if config.get("field_model", "vacuum") == "confined" else 0.5
-		for i in range(64):
-			var a: float = -2.2 + 4.4 * i / 64.0
-			var b: float = -2.2 + 4.4 * (i + 0.6) / 64.0
-			_world_line(Vector2(-cos(a), sin(a)) * mp * pow(2.0 / (1 + cos(a)), alpha), Vector2(-cos(b), sin(b)) * mp * pow(2.0 / (1 + cos(b)), alpha), Color("8f82b5"))
-		if not config.planet_field_enabled: _text(world_to_screen(Vector2(-mp, 0)) + Vector2(7, 18), "가상 경계 · 행성장 ON 가정", Color("b1a4d3"))
+	if layers.box: _draw_box()
 	if layers.gate:
-		if config.get("measurement_kind", "gate") == "planet_exposure" and is_finite(mp):
-			for i in range(64):
-				var a: float = -PI / 2 + PI * i / 64; var b: float = -PI / 2 + PI * (i + 0.65) / 64
-				_world_line(Vector2(-cos(a), sin(a)) * (mp * pow(2 / (1 + cos(a)), 0.58) + 0.3), Vector2(-cos(b), sin(b)) * (mp * pow(2 / (1 + cos(b)), 0.58) + 0.3), GOLD)
-			_text(world_to_screen(Vector2(-mp - 0.3, 0)) + Vector2(7, -8), "행성 자기권 노출면 +0.3 Rp", GOLD)
-		else:
-			var gate: float = config.measurement_x_r
-			_world_line(Vector2(gate, -config.measurement_halfheight_r), Vector2(gate, config.measurement_halfheight_r), GOLD, true)
-			var label := "원반 측정면  x=%.2f Rp" % gate if config.get("measurement_kind", "gate") == "planet_disk" else "측정면  x=%.1f Rp" % gate
-			_text(world_to_screen(Vector2(gate, config.measurement_halfheight_r)) + Vector2(7, -8), label, GOLD)
+		var gate: float = config.measurement_x_r
+		_world_line(Vector2(gate, -config.measurement_halfheight_r), Vector2(gate, config.measurement_halfheight_r), GOLD, true)
+		var label := "원반 측정면  x=%.2f Rp" % gate if config.get("measurement_kind", "gate") == "planet_disk" else "측정면  x=%.1f Rp" % gate
+		_text(world_to_screen(Vector2(gate, config.measurement_halfheight_r)) + Vector2(7, -8), label, GOLD)
 	if layers.tails:
 		for id in trails:
 			var tail: Array = trails[id]
@@ -294,7 +290,7 @@ func _draw() -> void:
 		var end := origin + Vector2(d.x, -d.y) * 27
 		draw_line(origin, end, GOLD, 1.5)
 		_text(end + Vector2(3, -3), item[1], GOLD, 10)
-	_text(Vector2(12, size.y - 11), "Rp · %.0f°   |   점선: 해석적 추정   |   색지도: 정상상태 log|B|" % rad_to_deg(camera_angle), Color("7893ae"), 10)
+	_text(Vector2(12, size.y - 11), "Rp · %.0f°   |   색지도: 정상상태 log|B|   |   자기력선: 면내 투영" % rad_to_deg(camera_angle), Color("7893ae"), 10)
 
 func observation_values() -> Dictionary:
 	if config.is_empty(): return {}

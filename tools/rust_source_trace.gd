@@ -17,5 +17,4 @@ func sample_particle(x:float, initial:bool, species:String)->Dictionary:
 	return p
 func advance_particle(input:Dictionary,dt:float)->Dictionary:
 	return {"particle":input.duplicate(true),"alive":true,"hit":false,"satellite_hit":false,"elapsed":dt,
-		"number":0.0,"energy":0.0,"count":0,"deflection":0.0,"gyro":0.0,
-		"entry_event":{},"exposure_event":false,"probe_number":0.0,"probe_momentum":0.0,"probe_count":0}
+		"number":0.0,"energy":0.0,"count":0,"deflection":0.0,"gyro":0.0}
