@@ -13,6 +13,8 @@ const CALLS := 8
 ## Macro steps per native call (the batch kernel runs up to 64).
 const BATCH_STEPS := 16
 const FIXTURES := {
+	# Planet dipole with a weak satellite dipole at 12 Rp: the lab default.
+	"vacuum_dipole": {"planet_field_enabled": true, "geometry": "Dipole", "sat_rp": 12.0, "sat_radius_m": 2.0e5, "sat_moment_am2": 1.0e16, "skip": 30},
 	# Strong satellite dipole close to a planet with its own field.
 	"vacuum_satellite_strong": {"planet_field_enabled": true, "geometry": "Dipole", "sat_rp": 4.0, "sat_radius_m": 2.0e5, "sat_moment_am2": 3.0e17, "skip": 30},
 	# Multipole satellite (two opposed shifted dipoles) that absorbs particles.

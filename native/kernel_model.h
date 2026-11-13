@@ -20,8 +20,9 @@ F V mul(V a,double b){return v3(a.x*b,a.y*b,a.z*b);}
 F double dot(V a,V b){return a.x*b.x+a.y*b.y+a.z*b.z;}
 F double norm(V a){return sqrt(dot(a,a));}
 F V cross(V a,V b){return v3(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);}
-/* KERNEL_FAST_POW (default off) swaps pow(x,3) for multiplications; this can change last bits. */
-#ifdef KERNEL_FAST_POW
+/* pow(x,3) is computed by multiplication. Define KERNEL_EXACT_POW to get the libm pow back
+ * (differs in the last bits, up to about 1e-8 relative on stored results). */
+#ifndef KERNEL_EXACT_POW
 F double pw3(double x){return x*x*x;}
 #else
 F double pw3(double x){return pow(x,3);}
