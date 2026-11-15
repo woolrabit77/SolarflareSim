@@ -16,7 +16,7 @@ var camera_angle: float = 0.0
 var observation := Vector2(-1.1, 0)
 ## Batched particle drawing: one MultiMesh draw for the dots and one draw_multiline per
 ## trail age (<= TRAIL_FRAMES), all inside _draw so the z-order with planet/labels is kept.
-const DOT_RADIUS_PX := 2.3
+const DOT_RADIUS_PX := 2.5
 const TRAIL_FRAMES := 23
 const TRAIL_ALPHA := 0.4
 const DOT_STRIDE := 12 # 2D transform (8 floats) + colour (4 floats)
@@ -33,8 +33,14 @@ var _field_job: RefCounted
 var _map: Texture2D
 var _vertices := PackedVector3Array()
 var _dragging: bool = false
-const GOLD := Color("efc873")
-const CYAN := Color("65d5e2")
+## The view stays dark in both UI themes (dim neutral background, bright overlays).
+const GOLD := Color("ffc857")
+const CYAN := Color("5cd0ea")
+const BACKGROUND := Color("0f1115")
+const AXIS_TEXT := Color("c2a36b")
+const LABEL := Color("aab3bf")
+const LABEL_DIM := Color("7e8795")
+const LINES := Color(0.62, 0.74, 0.9, 0.5)
 
 class FieldJob extends RefCounted:
 	var c: Dictionary
@@ -60,8 +66,8 @@ class FieldJob extends RefCounted:
 					var world := camera_center + Vector2(offset.x, -offset.y).rotated(-angle)
 					var b := EM.length(f.magnetic(EM.vec(world.x * c.radius_m, world.y * c.radius_m), epoch, shield))
 					var v := clampf((log(maxf(b, 1e-12)) / log(10.0) + 10.0) / 7.0, 0, 1)
-					var color := Color("101d30").lerp(Color("165e78"), minf(v * 2.0, 1.0))
-					if v > 0.5: color = color.lerp(Color("966b8b"), (v - 0.5) * 2.0)
+					var color := Color("101216").lerp(Color("1c3556"), minf(v * 2.0, 1.0))
+					if v > 0.5: color = color.lerp(Color("5b4a7d"), (v - 0.5) * 2.0)
 					image.set_pixel(x, y, color)
 		var vertices := PackedVector3Array()
 		if lines_enabled:
@@ -231,7 +237,7 @@ func _draw_trails() -> void:
 		var segments: PackedVector2Array = _trail_frames[j]
 		if segments.is_empty(): continue
 		var age: int = m - 1 - j
-		draw_multiline(segments, Color(0.25, 0.76, 0.86, TRAIL_ALPHA * float(TRAIL_FRAMES - age) / float(TRAIL_FRAMES + 1)), width, false)
+		draw_multiline(segments, Color(0.36, 0.82, 0.92, TRAIL_ALPHA * float(TRAIL_FRAMES - age) / float(TRAIL_FRAMES + 1)), width, false)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 ## Frames the whole injection box (planet, satellite and the swept region).
@@ -284,7 +290,7 @@ func _gui_input(event: InputEvent) -> void:
 		center += screen_to_world(Vector2.ZERO) - screen_to_world(event.relative)
 		_invalidate()
 
-func _text(at: Vector2, value: String, color: Color = Color("a4b8d2"), font_size: int = 12) -> void:
+func _text(at: Vector2, value: String, color: Color = LABEL, font_size: int = 12) -> void:
 	draw_string(get_theme_default_font(), at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 func _world_line(a: Vector2, b: Vector2, color: Color, dashed: bool = false) -> void:
@@ -305,14 +311,14 @@ func _draw_grid() -> void:
 	var step := base * (1.0 if raw / base < 2 else (2.0 if raw / base < 5 else 5.0))
 	var x := ceilf(bounds.position.x / step) * step
 	while x < bounds.end.x:
-		_world_line(Vector2(x, bounds.position.y), Vector2(x, bounds.end.y), Color(0.34, 0.49, 0.65, 0.15))
+		_world_line(Vector2(x, bounds.position.y), Vector2(x, bounds.end.y), Color(0.5, 0.57, 0.68, 0.13))
 		var at := world_to_screen(Vector2(x, center.y))
-		_text(at + Vector2(3, 14), Format.number(x, 3), Color("6b859f"), 10)
+		_text(at + Vector2(3, 14), Format.number(x, 3), LABEL_DIM, 12)
 		x += step
 	var y := ceilf(bounds.position.y / step) * step
 	while y < bounds.end.y:
-		_world_line(Vector2(bounds.position.x, y), Vector2(bounds.end.x, y), Color(0.34, 0.49, 0.65, 0.15))
-		_text(world_to_screen(Vector2(center.x, y)) + Vector2(4, -4), Format.number(y, 3), Color("6b859f"), 10)
+		_world_line(Vector2(bounds.position.x, y), Vector2(bounds.end.x, y), Color(0.5, 0.57, 0.68, 0.13))
+		_text(world_to_screen(Vector2(center.x, y)) + Vector2(4, -4), Format.number(y, 3), LABEL_DIM, 12)
 		y += step
 
 ## Injection (computation) box: upstream inlet, outflow side and half-height.
@@ -322,61 +328,61 @@ func _draw_box() -> void:
 	var x0: float = box.xmin / radius
 	var x1: float = box.xmax / radius
 	var h: float = box.height / radius
-	var color := Color(0.55, 0.65, 0.78, 0.55)
+	var color := Color(0.66, 0.72, 0.82, 0.6)
 	for edge in [[Vector2(x0, -h), Vector2(x1, -h)], [Vector2(x0, h), Vector2(x1, h)], [Vector2(x0, -h), Vector2(x0, h)], [Vector2(x1, -h), Vector2(x1, h)]]:
 		_world_line(edge[0], edge[1], color, true)
-	_text(world_to_screen(Vector2(x0, h)) + Vector2(6, 14), "주입 영역  %.0f × %.0f Rp" % [x1 - x0, 2.0 * h], Color("8aa2bd"), 11)
+	_text(world_to_screen(Vector2(x0, h)) + Vector2(6, 14), "주입 영역  %.0f × %.0f Rp" % [x1 - x0, 2.0 * h], LABEL, 12)
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("0a1423"))
+	draw_rect(Rect2(Vector2.ZERO, size), BACKGROUND)
 	if _map != null and layers.map: draw_texture_rect(_map, Rect2(Vector2.ZERO, size), false)
 	if config.is_empty(): return
 	if layers.grid: _draw_grid()
 	if layers.axis:
-		_world_line(Vector2(-2000, 0), Vector2(2000, 0), Color(0.95, 0.58, 0.22, 0.5))
-		_text(Vector2(16, 24), "← 태양 방향     태양–행성 축  +x →", Color("e4b06e"))
+		_world_line(Vector2(-2000, 0), Vector2(2000, 0), Color(0.9, 0.62, 0.3, 0.45))
+		_text(Vector2(14, 22), "← 태양 방향      태양–행성 축  +x →", AXIS_TEXT)
 	if layers.lines:
 		for i in range(0, _vertices.size() - 1, 2):
-			_world_line(Vector2(_vertices[i].x, _vertices[i].y), Vector2(_vertices[i + 1].x, _vertices[i + 1].y), Color(0.32, 0.67, 0.8, 0.33))
+			_world_line(Vector2(_vertices[i].x, _vertices[i].y), Vector2(_vertices[i + 1].x, _vertices[i + 1].y), LINES)
 	var satellite := Vector2(-config.sat_distance_m / config.radius_m, config.sat_y_m / config.radius_m)
 	var shield_on: bool = config.get("shield_on", true)
 	if layers.box: _draw_box()
 	if layers.gate:
 		var gate: float = config.measurement_x_r
 		_world_line(Vector2(gate, -config.measurement_halfheight_r), Vector2(gate, config.measurement_halfheight_r), GOLD, true)
-		var label := "원반 측정면  x=%.2f Rp" % gate if config.get("measurement_kind", "gate") == "planet_disk" else "측정면  x=%.1f Rp" % gate
+		var label := "원반 측정면 x=%.2f Rp" % gate if config.get("measurement_kind", "gate") == "planet_disk" else "측정면 x=%.1f Rp" % gate
 		_text(world_to_screen(Vector2(gate, config.measurement_halfheight_r)) + Vector2(7, -8), label, GOLD)
 	if layers.tails: _draw_trails()
 	if layers.particles and build_batch() > 0: draw_multimesh(_dots, null)
 	var planet := world_to_screen(Vector2.ZERO)
 	var planet_size := maxf(pixels_per_r, 3)
-	draw_circle(planet, planet_size + 3, Color(0.26, 0.65, 0.95, 0.13), true, -1, true)
-	draw_circle(planet, planet_size, Color("3379ae"), true, -1, true)
+	draw_circle(planet, planet_size + 3, Color(0.36, 0.62, 0.95, 0.14), true, -1, true)
+	draw_circle(planet, planet_size, Color("3b7dc0"), true, -1, true)
 	var shadow_points := PackedVector2Array([planet])
 	for i in range(25):
 		var p := Vector2.from_angle(-PI * 0.5 + PI * i / 24.0).rotated(camera_angle)
 		shadow_points.append(planet + Vector2(p.x, -p.y) * planet_size)
-	draw_colored_polygon(shadow_points, Color(0.02, 0.07, 0.14, 0.65))
-	draw_arc(planet, planet_size + 1, 0, TAU, 64, Color("6eacd2"), 1, true)
-	_text(planet + Vector2(planet_size + 6, 18), Lang.text(config.get("planet", "Earth")), Color("9fc0da"))
+	draw_colored_polygon(shadow_points, Color(0.02, 0.03, 0.06, 0.62))
+	draw_arc(planet, planet_size + 1, 0, TAU, 64, Color("8fbbe6"), 1, true)
+	_text(planet + Vector2(planet_size + 6, 18), Lang.text(config.get("planet", "Earth")), Color("a9c8ea"))
 	var sat := world_to_screen(satellite)
 	var glyph := PackedVector2Array([sat + Vector2(0, -7), sat + Vector2(7, 0), sat + Vector2(0, 7), sat + Vector2(-7, 0)])
-	draw_colored_polygon(glyph, GOLD if shield_on else Color("77899e"))
-	_text(sat + Vector2(12, -10), "방패 위성 %s · %.1f Rp" % ["ON" if shield_on else "OFF", -satellite.x], GOLD if shield_on else Color("77899e"))
+	draw_colored_polygon(glyph, GOLD if shield_on else Color("8a93a1"))
+	_text(sat + Vector2(12, -10), "방패 위성 %s · %.1f Rp" % ["ON" if shield_on else "OFF", -satellite.x], GOLD if shield_on else Color("8a93a1"))
 	if layers.impacts:
-		for p in frame.get("impacts", []): draw_circle(world_to_screen(Vector2(p[0], p[1]) / config.radius_m), 2.5, Color("f99877"))
+		for p in frame.get("impacts", []): draw_circle(world_to_screen(Vector2(p[0], p[1]) / config.radius_m), 2.5, Color("ff9a7a"))
 	var probe := world_to_screen(observation)
 	draw_line(probe - Vector2(6, 0), probe + Vector2(6, 0), Color.WHITE)
 	draw_line(probe - Vector2(0, 6), probe + Vector2(0, 6), Color.WHITE)
 	var origin := Vector2(33, size.y - 42)
-	draw_line(origin, origin + Vector2(30, 0), Color("6984a2"))
-	draw_line(origin, origin - Vector2(0, 30), Color("6984a2"))
+	draw_line(origin, origin + Vector2(30, 0), LABEL_DIM)
+	draw_line(origin, origin - Vector2(0, 30), LABEL_DIM)
 	for item in [[Vector2.RIGHT, "+x"], [Vector2(0, 1), "+y"]]:
 		var d: Vector2 = item[0].rotated(camera_angle)
 		var end := origin + Vector2(d.x, -d.y) * 27
 		draw_line(origin, end, GOLD, 1.5)
-		_text(end + Vector2(3, -3), item[1], GOLD, 10)
-	_text(Vector2(12, size.y - 11), "Rp · %.0f°   |   색지도: 정상상태 log|B|   |   자기력선: 면내 투영" % rad_to_deg(camera_angle), Color("7893ae"), 10)
+		_text(end + Vector2(3, -3), item[1], GOLD, 12)
+	_text(Vector2(12, size.y - 11), "Rp · %.0f° · 색: 정상상태 log|B| · 선: 자기력선" % rad_to_deg(camera_angle), LABEL_DIM, 12)
 
 func observation_values() -> Dictionary:
 	if config.is_empty(): return {}

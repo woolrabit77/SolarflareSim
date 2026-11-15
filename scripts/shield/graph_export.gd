@@ -2,9 +2,11 @@ extends RefCounted
 ## CPU raster export works in headless and desktop builds and does not depend
 ## on a captured window. Labels use the application's bundled Korean font.
 const Lang = preload("res://scripts/shield/lang.gd")
-const INK := Color("dce8f5")
-const GRID := Color("32465f")
-const BACKGROUND := Color("101d2d")
+const LabTheme = preload("res://scripts/shield/lab_theme.gd")
+## PNG export always uses the light palette (presentations, print), whatever the UI theme is.
+const INK := Color("2b3440")
+const GRID := Color("dde1e7")
+const BACKGROUND := Color("ffffff")
 
 static func save_csv(chart: Control, path: String) -> String:
 	var file := FileAccess.open(path, FileAccess.WRITE)
@@ -126,10 +128,10 @@ static func render(chart: Control) -> Image:
 			if f < 0 or f > 1: continue
 			var a := plot.position + Vector2(f * plot.size.x, 0) if axis == 0 else Vector2(plot.position.x, plot.end.y - f * plot.size.y)
 			var b := Vector2(a.x, plot.end.y) if axis == 0 else Vector2(plot.end.x, a.y)
-			var color: Color = reference.get("color", Color("dbad68"))
+			var color: Color = LabTheme.adapt(reference.get("color", Color("dbad68")), true)
 			_line(image, a, b, color, 1, true); _text(image, str(reference.get("label", "")), roundi(a.x) + 4, roundi(a.y) + 18, 14, color, width - 20, font)
 		for series in chart.series:
-			var color: Color = series.get("color", INK); var previous := Vector2.ZERO; var connected := false
+			var color: Color = LabTheme.adapt(series.get("color", INK), true); var previous := Vector2.ZERO; var connected := false
 			for point in series.points:
 				var p := Vector2(point.x, point.y)
 				if not chart._valid(p): connected = false; continue
@@ -146,6 +148,6 @@ static func render(chart: Control) -> Image:
 				previous = q; connected = true
 	for i in range(chart.series.size()):
 		var series: Dictionary = chart.series[i]; var y := 615 + i * 26
-		_line(image, Vector2(24, y - 6), Vector2(55, y - 6), series.get("color", INK), 2)
+		_line(image, Vector2(24, y - 6), Vector2(55, y - 6), LabTheme.adapt(series.get("color", INK), true), 2)
 		_text(image, str(series.get("name", "")), 65, y, 17, INK, width - 20, font)
 	return image
