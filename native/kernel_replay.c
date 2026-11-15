@@ -1,5 +1,5 @@
 /* Standalone bit-exact replay of captured advance_many calls (no Godot).
- *   kernel_replay [--stats] [--bench N] <fixture_dir>...
+ *   kernel_replay [--stats] [--threads N] [--bench N] <fixture_dir>...
  * --stats keeps going after a mismatch and reports how many values differ and the
  * largest relative difference (for experiments that may change last bits).
  * Each fixture dir holds call%03d_{constants,sources,input,output}.f64 written
@@ -32,10 +32,11 @@ int main(int argc,char **argv){
  int bench=0,ai=1,failures=0,checked=0,stats=0;
  for(;ai<argc;){
   if(strcmp(argv[ai],"--stats")==0){stats=1;ai++;}
+  else if(strcmp(argv[ai],"--threads")==0&&ai+1<argc){batch_set_threads(atoi(argv[ai+1]));ai+=2;}
   else if(strcmp(argv[ai],"--bench")==0&&ai+1<argc){bench=atoi(argv[ai+1]);ai+=2;}
   else break;
  }
- if(ai>=argc){fprintf(stderr,"usage: kernel_replay [--bench N] <fixture_dir>...\n");return 2;}
+ if(ai>=argc){fprintf(stderr,"usage: kernel_replay [--stats] [--threads N] [--bench N] <fixture_dir>...\n");return 2;}
  for(;ai<argc;ai++){
   const char *dir=argv[ai];Call *calls=NULL;int n=0;
   for(;;){

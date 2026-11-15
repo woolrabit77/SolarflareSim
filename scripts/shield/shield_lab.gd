@@ -7,9 +7,8 @@ const Recorder = preload("res://scripts/shield/recorder.gd")
 const ShieldView = preload("res://scripts/shield/shield_view.gd")
 const Chart = preload("res://scripts/shield/chart.gd")
 const IO = preload("res://scripts/controller/data_io.gd")
-const Lang = preload("res://scripts/ui/language.gd")
+const Lang = preload("res://scripts/shield/lang.gd")
 const Format = preload("res://scripts/shield/format.gd")
-const Confined = preload("res://scripts/shield/confined_field.gd")
 const Omni = preload("res://scripts/shield/omni_storm.gd")
 const GraphExport = preload("res://scripts/shield/graph_export.gd")
 const LEVELS := ["Quiet", "Moderate", "Severe", "Extreme", "Storm2015"]
@@ -24,8 +23,6 @@ var preset: OptionButton
 var wind_option: OptionButton
 var geometry_option: OptionButton
 var planet_option: OptionButton
-var model_option: OptionButton
-var reconnection_option: OptionButton
 var measurement_option: OptionButton
 var shield_switch: CheckButton
 var play_button: Button
@@ -38,9 +35,8 @@ var regime_title: Label
 var regime_values: Label
 var regime_detail: Label
 var live_detail: Label
-var entry_events_tree: Tree
-var entry_events_signature: int = 0
 var probe_label: Label
+var box_label: Label
 var theory_detail: Label
 var theory_chart: Control
 var coefficient: SpinBox
@@ -61,6 +57,12 @@ var record_label: Label
 var channel_list: ItemList
 var chart_box: VBoxContainer
 var charts: Dictionary = {}
+var loaded: Array = [] # loaded recordings for the comparison: Recorder.load_json result + {color}
+var compare_toggle: Button
+var compare_content: VBoxContainer
+var compare_list: VBoxContainer
+var compare_status: Label
+var file_dialog: FileDialog
 var _debounce: Timer
 var _sync: bool = false
 var _status_clock: float = 0.0
@@ -69,13 +71,9 @@ var _graph_events: int = -1
 var _graph_dirty: bool = true
 
 func _ready() -> void:
-	if "--classic" in OS.get_cmdline_user_args():
-		get_tree().change_scene_to_file.call_deferred("res://scenes/main.tscn")
-		return
 	config = Config.wind_preset(Config.defaults(), "Quiet")
-	config.planet_field_enabled = false
+	config.planet_field_enabled = true
 	config.sat_distance_m = 12.0 * config.radius_m
-	config.tracers = 120
 	runner = Runner.new(); add_child(runner)
 	_theme()
 	_build()
@@ -87,7 +85,7 @@ func _ready() -> void:
 	_sync_inputs()
 	reset_simulation()
 	view.focus_all.call_deferred()
-	_message("단일 계산 · 위성 스위치로 켜고 끕니다. 재생하면 입자가 유입됩니다. 점선과 색지도는 이론·정상상태 표시입니다.")
+	_message("단일 계산 · 위성 스위치로 켜고 끕니다. 재생하면 입자가 유입됩니다. 색지도와 자기력선은 정상상태 자기장(위성 스위치에 따름)이며, 주입 영역 전체를 보여 줍니다.")
 	resized.connect(_responsive)
 	_responsive.call_deferred()
 
@@ -227,7 +225,7 @@ func _build_inputs(parent: VBoxContainer) -> void:
 	planet_option = OptionButton.new(); planet_settings.add_child(planet_option)
 	for label in ["지구 · 1 AU", "화성 · 1.52 AU", "금성 · 0.72 AU", "사용자 정의"]: planet_option.add_item(label)
 	planet_option.item_selected.connect(select_planet)
-	_label(planet_settings, "행성 선택 시 고유 자기장은 꺼집니다.\n위성 거리의 Rp 숫자는 유지되며 실제 거리는 새 반지름에 맞춰 바뀝니다.", 11)
+	_label(planet_settings, "지구는 고유 자기장을 켜고 화성·금성은 끕니다.\n위성 거리의 Rp 숫자는 유지되며 실제 거리는 새 반지름에 맞춰 바뀝니다.", 11)
 	_number(planet_settings, "사용자 반지름 · km", "radius_m", 1, 1000000, 1, config.radius_m / 1000, 1000, true)
 	_number(planet_settings, "사용자 질량 · 10²⁴ kg", "mass_kg", 1e-9, 1e6, 0.000001, config.mass_kg / 1e24, 1e24, true)
 	_number(planet_settings, "사용자 태양 거리 · AU", "distance_au", 0.1, 100, 0.001, config.distance_au)
@@ -274,30 +272,25 @@ func _build_inputs(parent: VBoxContainer) -> void:
 	_number(satellite, "축 방향 · °", "sat_angle_deg", -180, 180, 1, config.sat_angle_deg, 1, false, true)
 	_number(satellite, "위성 반지름 · km", "sat_radius_m", 1, 5000, 1, config.sat_radius_m / 1000, 1000, true, true)
 	var gate := _section(parent, "보호 대상 · 측정")
-	model_option = OptionButton.new(); model_option.add_item("진공 자기장"); model_option.add_item("가둔 자기장 · Shue 함수형 가정")
-	gate.add_child(model_option)
-	model_option.item_selected.connect(func(index: int):
-		if not _sync: set_parameter("field_model", "vacuum" if index == 0 else "confined"))
-	reconnection_option = OptionButton.new()
-	reconnection_option.add_item("재결합 유입 근사 끔")
-	reconnection_option.add_item("재결합 유입 · 문헌 기반 근사")
-	reconnection_option.tooltip_text = "정규화 재결합률과 태양 방향 ±30°의 문헌 분석 범위를 이용한 정적 법선장 근사입니다. 실제 재결합을 직접 계산하지 않습니다."
-	gate.add_child(reconnection_option)
-	reconnection_option.item_selected.connect(func(index: int):
-		if not _sync: set_parameter("reconnection_entry", "off" if index == 0 else "literature"))
-	measurement_option = OptionButton.new(); measurement_option.add_item("위성 단독 측정면 · x=−1.1 Rp"); measurement_option.add_item("지구 자기권 노출 · 경계 +0.3 Rp"); measurement_option.add_item("행성 원반 · x=−1.05 Rp, 반폭 1 Rp")
+	measurement_option = OptionButton.new(); measurement_option.add_item("위성 단독 측정면 · x=−1.1 Rp"); measurement_option.add_item("행성 원반 · x=−1.05 Rp, 반폭 1 Rp")
 	gate.add_child(measurement_option)
 	measurement_option.item_selected.connect(func(index: int):
-		if not _sync: set_parameter("measurement_kind", ["gate", "planet_exposure", "planet_disk"][index]))
+		if not _sync: set_parameter("measurement_kind", ["gate", "planet_disk"][index]))
 	_number(gate, "측정면 반폭 · Rp", "measurement_halfheight_r", 0.1, 30, 0.1, 2)
 	var planet := CheckBox.new(); planet.text = "행성 고유 자기장 포함"; gate.add_child(planet); inputs.planet_field_enabled = planet
 	planet.toggled.connect(func(value: bool):
 		if not _sync: set_parameter("planet_field_enabled", value))
 	planet_warning = _label(gate, "", 11); planet_warning.modulate = Color("edb874")
-	_number(gate, "추적 입자 수", "tracers", 16, 2000, 1, config.tracers)
 	_number(gate, "난수 seed", "seed", 0, 2147483647, 1, config.seed)
+	var box := _section(parent, "주입 영역 · 0 = 자동")
+	box_label = _label(box, "", 11)
+	_number(box, "반높이 · Rp (측정면 반폭보다 작아지지 않음)", "box_halfheight_override_r", 0, 1000, 0.5, 0)
+	_number(box, "상류 길이 · Rp (태양 쪽)", "box_upstream_override_r", 0, 1000, 0.5, 0)
+	_number(box, "하류 길이 · Rp", "box_downstream_override_r", 0, 1000, 0.5, 0)
+	_number(box, "추적 입자 수", "box_tracers_override", 0, 2000, 1, 0)
+	_button(box, "자동으로 되돌리기", reset_box_overrides)
 	var display := _section(parent, "표시 레이어")
-	for pair in [["map", "자기장 세기 · 정상상태 log|B|"], ["lines", "자기력선"], ["particles", "입자"], ["tails", "궤적 꼬리 · 최근 24점"], ["impacts", "표면 충돌점"], ["gate", "측정면"], ["bubble", "이론 자기 거품"], ["shadow", "그림자 · 음속 재충전 근사"], ["magnetopause", "행성 자기권계면 이론"], ["grid", "좌표 격자"], ["axis", "태양–행성 축"]]:
+	for pair in [["map", "자기장 세기 · 정상상태 log|B|"], ["lines", "자기력선"], ["particles", "입자"], ["tails", "궤적 꼬리 · 최근 24점"], ["impacts", "표면 충돌점"], ["gate", "측정면"], ["box", "주입 영역 경계"], ["grid", "좌표 격자"], ["axis", "태양–행성 축"]]:
 		var check := CheckBox.new(); check.text = pair[1]; check.button_pressed = true; display.add_child(check)
 		check.toggled.connect(func(value: bool): view.set_layer(pair[0], value))
 	var files := _section(parent, "설정 파일 경로")
@@ -305,22 +298,18 @@ func _build_inputs(parent: VBoxContainer) -> void:
 	_label(files, "상단의 저장·불러오기는 이 경로를 사용합니다.", 11)
 
 func _build_results(parent: VBoxContainer) -> void:
-	var card := PanelContainer.new(); parent.add_child(card)
+	tabs = TabContainer.new(); tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL; parent.add_child(tabs)
+	_build_recording(_scroll(tabs, "기록"))
+	var live := _scroll(tabs, "실시간")
+	live_detail = _label(live, "기준 통과를 기다립니다.", 12)
+	probe_label = _label(live, "화면을 클릭하여 관측점을 선택하세요.", 12)
+	var theory_box := _scroll(tabs, "이론")
+	var card := PanelContainer.new(); theory_box.add_child(card)
 	var applicability := VBoxContainer.new(); card.add_child(applicability)
 	_label(applicability, "물리 적용 범위", 13)
 	regime_title = _label(applicability, "", 17)
 	regime_values = _label(applicability, "", 11)
 	regime_detail = _label(applicability, "", 11)
-	tabs = TabContainer.new(); tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL; parent.add_child(tabs)
-	_build_recording(_scroll(tabs, "기록"))
-	var live := _scroll(tabs, "실시간")
-	live_detail = _label(live, "기준 통과를 기다립니다.", 12)
-	_label(live, "내부 유입 입자별 최초 경계 통과", 12)
-	entry_events_tree = Tree.new(); entry_events_tree.columns = 5; entry_events_tree.hide_root = true; entry_events_tree.column_titles_visible = true; entry_events_tree.custom_minimum_size.y = 140; live.add_child(entry_events_tree)
-	var event_titles := ["위성", "경계각 °", "|Bn|/|B|", "자기위도 °", "낮/밤"]
-	for i in range(event_titles.size()): entry_events_tree.set_column_title(i, event_titles[i]); entry_events_tree.set_column_custom_minimum_width(i, 70)
-	probe_label = _label(live, "화면을 클릭하여 관측점을 선택하세요.", 12)
-	var theory_box := _scroll(tabs, "이론")
 	_label(theory_box, "Chapman–Ferraro 근사 · 압축 계수 2", 12)
 	theory_chart = Chart.new(); theory_chart.log_x = true; theory_chart.log_y = true; theory_chart.x_title = "태양 방향 거리 · Rp"; theory_chart.y_title = "필요 모멘트 · A·m²"; theory_box.add_child(theory_chart)
 	_graph_controls(theory_box, theory_chart, "theory")
@@ -334,9 +323,9 @@ func _record_number(parent: Node, title: String, minimum: float, maximum: float,
 
 func _build_recording(parent: VBoxContainer) -> void:
 	_label(parent, "데이터 기록 · 계산 시간(시뮬레이션 초) 기준", 13)
-	record_duration = _record_number(parent, "기록 시간", 0.5, 1000000, 0.5, 60)
-	record_interval = _record_number(parent, "표본 간격 (dt의 배수)", 0.5, 100000, 0.5, 1.0)
-	record_warmup = _record_number(parent, "준비 구간 · 기록 전 계산", 0, 1000000, 0.5, 0)
+	record_duration = _record_number(parent, "기록 시간", 0.5, 1000000, 0.5, 600)
+	record_interval = _record_number(parent, "표본 간격 (dt의 배수)", 0.5, 100000, 0.5, 5.0)
+	record_warmup = _record_number(parent, "준비 구간 · 태양풍이 도달할 때까지", 0, 1000000, 0.5, 400)
 	record_fast = CheckBox.new(); record_fast.text = "고속 모드 · 화면 없이 최대한 빠르게 계산"; parent.add_child(record_fast)
 	record_fast.tooltip_text = "작업 스레드에서 네이티브 다단계 계산으로 실행합니다. 끝나기 전까지 화면의 입자는 갱신되지 않고 그래프만 진행됩니다."
 	var buttons := HBoxContainer.new(); parent.add_child(buttons)
@@ -346,15 +335,93 @@ func _build_recording(parent: VBoxContainer) -> void:
 	record_progress = ProgressBar.new(); record_progress.custom_minimum_size.y = 16; parent.add_child(record_progress)
 	record_label = _label(parent, "기록 대기 중 · 위성 스위치를 기록 중에 바꾸면 그래프에 표시됩니다.", 12)
 	_label(parent, "채널 선택 (여러 개 선택: Ctrl/Shift)", 12)
-	channel_list = ItemList.new(); channel_list.select_mode = ItemList.SELECT_MULTI; channel_list.custom_minimum_size.y = 170
+	channel_list = ItemList.new(); channel_list.select_mode = ItemList.SELECT_MULTI; channel_list.custom_minimum_size.y = 96
 	channel_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; parent.add_child(channel_list)
 	for item in Recorder.CHANNELS:
 		channel_list.add_item("%s [%s]" % [item.label, item.unit])
 		if item.key in Recorder.DEFAULT_CHANNELS: channel_list.select(channel_list.item_count - 1, false)
 	channel_list.multi_selected.connect(func(_index: int, _selected: bool): _graph_dirty = true)
-	_label(parent, "시간 그래프 · 초록/빨강 세로선은 위성 켜짐/꺼짐 시점", 11)
+	_build_compare(parent)
+	_label(parent, "시간 그래프 · 초록/빨강 세로선은 현재 기록의 위성 켜짐/꺼짐 시점 (불러온 기록은 자기 색의 점선)", 11)
 	chart_box = VBoxContainer.new(); chart_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; parent.add_child(chart_box)
 	_button(parent, "내보내기 · CSV + JSON + PNG", export_results)
+
+# ---------- comparison with exported recordings ----------
+
+func _build_compare(parent: VBoxContainer) -> void:
+	var box := VBoxContainer.new(); parent.add_child(box)
+	compare_toggle = Button.new(); compare_toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT; compare_toggle.toggle_mode = true; compare_toggle.button_pressed = false
+	box.add_child(compare_toggle)
+	compare_content = VBoxContainer.new(); compare_content.visible = false; box.add_child(compare_content)
+	compare_toggle.toggled.connect(func(open: bool): compare_content.visible = open; _compare_title())
+	var row := HBoxContainer.new(); compare_content.add_child(row)
+	_button(row, "기록 불러오기", func(): file_dialog.popup_centered_ratio(0.7))
+	_button(row, "모두 지우기", clear_loaded)
+	_button(row, "비교 PNG 저장", export_compare_png)
+	_label(compare_content, "내보낸 record-*.json을 겹쳐 봅니다. 현재 기록이 없어도 비교할 수 있습니다. 이름 칸을 고치면 범례가 바뀝니다.", 11)
+	compare_status = _label(compare_content, "", 11); compare_status.modulate = Color("edb874")
+	compare_list = VBoxContainer.new(); compare_content.add_child(compare_list)
+	file_dialog = FileDialog.new(); file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES; file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	file_dialog.title = "기록 JSON 선택"; file_dialog.filters = PackedStringArray(["*.json ; 기록 JSON"]); file_dialog.current_dir = IO.directory()
+	file_dialog.files_selected.connect(load_recordings)
+	add_child(file_dialog)
+	_compare_title()
+
+func _compare_title() -> void:
+	var open: bool = compare_content.visible
+	compare_toggle.text = "%s  기록 비교 · 불러온 기록 %d개" % ["▾" if open else "▸", loaded.size()]
+
+## Loads exported recording JSON files; bad files are skipped with a Korean message. Returns the messages.
+func load_recordings(paths: PackedStringArray) -> PackedStringArray:
+	var messages := PackedStringArray()
+	for path in paths:
+		var known := false
+		for item in loaded: known = known or item.path == path
+		if known: messages.append("%s: 이미 불러온 기록입니다." % path.get_file()); continue
+		if loaded.size() >= Recorder.MAX_LOADED: messages.append("%s: 한 번에 비교할 수 있는 기록은 최대 %d개입니다." % [path.get_file(), Recorder.MAX_LOADED]); continue
+		var rec := Recorder.load_json(path)
+		if rec.has("error"): messages.append(rec.error); continue
+		var used: Array = []
+		for item in loaded: used.append(item.color)
+		rec["color"] = Recorder.CURRENT_COLOR
+		for color in Recorder.COMPARE_COLORS:
+			if not color in used: rec["color"] = color; break
+		loaded.append(rec)
+	compare_status.text = "
+".join(messages)
+	if not messages.is_empty(): _message(messages[0])
+	_compare_changed()
+	return messages
+
+func remove_loaded(index: int) -> void:
+	if index < 0 or index >= loaded.size(): return
+	loaded.remove_at(index)
+	_compare_changed()
+
+func clear_loaded() -> void:
+	loaded.clear()
+	compare_status.text = ""
+	_compare_changed()
+
+func _compare_changed() -> void:
+	_graph_dirty = true
+	_compare_title()
+	for child in compare_list.get_children(): compare_list.remove_child(child); child.queue_free()
+	for i in range(loaded.size()):
+		var item: Dictionary = loaded[i]
+		var card := VBoxContainer.new(); compare_list.add_child(card)
+		var row := HBoxContainer.new(); card.add_child(row)
+		var swatch := ColorRect.new(); swatch.color = item.color; swatch.custom_minimum_size = Vector2(14, 14); swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(swatch)
+		var name_edit := LineEdit.new(); name_edit.text = item.name; name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL; name_edit.tooltip_text = item.path; row.add_child(name_edit)
+		name_edit.text_changed.connect(func(text: String): item.name = text if not text.strip_edges().is_empty() else item.path.get_file().get_basename(); _graph_dirty = true)
+		_button(row, "✕", func(): remove_loaded(loaded.find(item))).tooltip_text = "이 기록 제거"
+		var info := _label(card, Recorder.describe(item, config), 11); info.modulate = Color("9db3cc")
+
+func export_compare_png() -> void:
+	var keys := selected_channels()
+	var path := IO.directory().path_join("compare-" + IO.stamp() + ".png")
+	var error: String = runner.recorder.save_png(path, keys if not keys.is_empty() else Recorder.DEFAULT_CHANNELS, loaded)
+	_message(error if not error.is_empty() else "비교 그래프 저장: " + path)
 
 func _responsive() -> void:
 	if left_scroll == null: return
@@ -392,9 +459,7 @@ func _sync_inputs() -> void:
 		slider.set_value_no_signal(log(maxf(value, 1e-30)) / log(10.0) if control.get_meta("logarithmic") else value)
 	geometry_option.select(maxi(["Dipole", "Toroidal", "Multipole"].find(config.geometry), 0))
 	planet_option.select(maxi(PLANET_CHOICES.find(config.planet), 0))
-	model_option.select(1 if config.field_model == "confined" else 0)
-	reconnection_option.select(1 if config.reconnection_entry == "literature" else 0)
-	measurement_option.select(maxi(["gate", "planet_exposure", "planet_disk"].find(config.measurement_kind), 0))
+	measurement_option.select(maxi(["gate", "planet_disk"].find(config.measurement_kind), 0))
 	var wind_index := LEVELS.size()
 	for i in range(LEVELS.size() - 1):
 		var w: Array = Config.WIND[LEVELS[i]]
@@ -414,13 +479,8 @@ func set_parameter(key: String, value: Variant, live: bool = false) -> void:
 	candidate[key] = value
 	if key == "radius_m": candidate.sat_distance_m = config.sat_distance_m / config.radius_m * float(value)
 	if key in ["speed_m_s", "density_1au_m3", "temperature_1au_k", "imf_1au_t", "imf_angle_deg", "imf_elevation_deg"]: candidate.erase("omni_utc_s")
-	if key == "reconnection_entry" and value == "literature": candidate.field_model = "confined"; candidate.planet_field_enabled = true
-	if key == "measurement_kind" and value == "planet_exposure": candidate.field_model = "confined"; candidate.planet_field_enabled = true
 	if key == "measurement_kind" and value == "planet_disk": candidate.measurement_x_r = -1.05; candidate.measurement_halfheight_r = 1.0
-	if (key == "field_model" and value == "vacuum") or (key == "planet_field_enabled" and not value):
-		if candidate.measurement_kind == "planet_exposure": candidate.measurement_kind = "gate"
-		candidate.reconnection_entry = "off"
-	if key in ["seed", "tracers"]: candidate[key] = int(value)
+	if key in ["seed", "box_tracers_override"]: candidate[key] = int(value)
 	if key in ["sat_moment_am2", "sat_radius_m", "geometry"]:
 		candidate.sat_ampere_turns = candidate.sat_moment_am2 / (PI * candidate.sat_radius_m * candidate.sat_radius_m)
 	var prepared := _prepared(candidate)
@@ -436,9 +496,15 @@ func set_parameter(key: String, value: Variant, live: bool = false) -> void:
 	config = candidate
 	_sync_inputs()
 	if key in ["density_1au_m3", "speed_m_s", "temperature_1au_k", "imf_1au_t"]: wind_option.select(LEVELS.size())
-	preset.select(5)
+	preset.select(3)
 	_update_theory()
 
+
+func reset_box_overrides() -> void:
+	if runner.recording_busy(): _message("기록 중에는 설정을 바꿀 수 없습니다."); return
+	for key in ["box_halfheight_override_r", "box_upstream_override_r", "box_downstream_override_r", "box_tracers_override"]: config[key] = 0 if key == "box_tracers_override" else 0.0
+	_sync_inputs(); _update_theory(); _debounce.start()
+	_message("주입 영역을 자동값으로 되돌렸습니다.")
 
 func select_planet(index: int) -> void:
 	if runner.recording_busy():
@@ -447,15 +513,13 @@ func select_planet(index: int) -> void:
 	var distance_rp: float = config.sat_distance_m / config.radius_m
 	var candidate := Config.planet(config, PLANET_CHOICES[index])
 	candidate.sat_distance_m = distance_rp * candidate.radius_m
-	candidate.placement = "Fixed axis"; candidate.sat_y_m = 0.0; candidate.planet_field_enabled = false
-	candidate.reconnection_entry = "off"
-	if candidate.measurement_kind == "planet_exposure": candidate.measurement_kind = "planet_disk"; candidate.measurement_x_r = -1.05; candidate.measurement_halfheight_r = 1.0
+	candidate.placement = "Fixed axis"; candidate.sat_y_m = 0.0; candidate.planet_field_enabled = candidate.planet == "Earth"
 	if candidate.planet != "Earth": candidate.erase("omni_utc_s")
 	var error := Config.validate(_prepared(candidate))
 	if not error.is_empty(): _message(error); _sync_inputs(); return
 	config = candidate
 	_sync_inputs(); _update_theory(); _debounce.start()
-	preset.select(5)
+	preset.select(3)
 
 func _prepared(c: Dictionary) -> Dictionary:
 	return LabConfig.prepare(c)
@@ -488,7 +552,7 @@ func reset_simulation() -> void:
 	config = _prepared(config)
 	var error: String = runner.configure(config)
 	if not error.is_empty(): _message(error); return
-	view.trails.clear()
+	view.clear_trails()
 	_update_theory(); _sync_inputs()
 	runner.set_playing(was_playing)
 	play_button.text = "⏸ 정지" if was_playing else "▶ 재생"
@@ -507,18 +571,14 @@ func _update_theory() -> void:
 	regime_title.modulate = Color("f0bb78") if regime.id in ["fluid", "transition"] else Color("72d5c6")
 	regime_values.text = "시험 입자: %s  ·  이론: %s\n거품 %s km · dᵢ %s km · rɡ %s km" % [regime.particle, regime.theory, _fmt(theory.bubble_m / 1000), _fmt(regime.ion_inertial_m / 1000), _fmt(regime.boundary_gyroradius_m / 1000)]
 	regime_detail.text = regime.detail + "\n" + "\n".join(regime.notes)
-	regime_detail.text += "\n" + {"fluid": "유체 영역: 가둔 모델을 우선 해석합니다.", "kinetic": "비자화 산란: 진공 모델은 한쪽 경계입니다. 전자–이온 분리 전기장이 빠집니다.", "transition": "전이 영역: 두 모델의 값을 범위로만 해석합니다."}.get(regime.id, "이상적 외부장 가정을 확인하세요.")
+	regime_detail.text += "\n" + {"fluid": "유체 영역: 시험 입자 계산보다 압력 균형 이론이 더 믿을 만합니다.", "kinetic": "비자화 산란: 전자–이온 분리 전기장이 빠져 있습니다.", "transition": "전이 영역: 결과를 범위로만 해석합니다."}.get(regime.id, "이상적 외부장 가정을 확인하세요.")
 	if not config.planet_field_enabled: regime_detail.text += "\n화성·금성의 전리층 유도 자기권은 제외되어 OFF 기준 노출이 실제보다 클 수 있습니다."
-	if config.field_model == "confined": regime_detail.text += "\nShue 함수형 가정 · α=0.58 · 곡면 영상 전류 근사"
 	pressure_label.text = "동압 %s nPa · 총압 %s nPa" % [_fmt(theory.wind.dynamic_pressure_pa * 1e9), _fmt(theory.wind.total_pressure_pa * 1e9)]
-	planet_warning.text = ("행성 경계 바깥 노출 및 1.5 Rp 유입 측정 · 내부 E=0" if config.measurement_kind == "planet_exposure" else "행성 장 ON: 내부 유입은 별도로 측정하고 표본·적용 범위를 확인하세요.") if config.planet_field_enabled else "위성 단독 조건 · 행성 몸체의 흡수는 유지"
-	if config.reconnection_entry == "literature": planet_warning.text += "\n재결합 근사: 정적 법선장 대용값 · 실제 재결합을 직접 풀지 않음"
-	if theory.inside_planet_magnetosphere: planet_warning.text += "\n위성 중심은 이론 자기권계면 내부"
-	if config.field_model == "confined" and config.planet_field_enabled:
-		var model := Confined.new(config)
-		var epoch: float = runner.frame.get("time_s", 0.0)
-		if model.nested(model.satellite_position(epoch), model.radii_at(epoch)): planet_warning.text += "\n위성 코가 행성 내부 · 내부 위성 장은 진공 규칙"
-	view.set_config(config, theory)
+	planet_warning.text = "행성 장 ON: 행성 쌍극자와 위성 장, IMF를 단순히 겹친 자기장입니다." if config.planet_field_enabled else "위성 단독 조건 · 행성 몸체의 흡수는 유지"
+	var prepared := _prepared(config)
+	var box := LabConfig.auto_box(prepared)
+	box_label.text = "자동 주입 영역: 반높이 %s · 상류 %s · 하류 %s Rp\n영향 반경(자기압=동압): 행성 %s Rp · 위성 %s Rp\n현재 적용: %s × %s Rp · 추적 입자 %d개 (정상 상태 최대 약 %d개)" % [_fmt(box.halfheight_r), _fmt(box.upstream_r), _fmt(box.downstream_r), _fmt(box.planet_influence_r), _fmt(box.satellite_influence_r), _fmt(prepared.domain_upstream_r + prepared.domain_downstream_r), _fmt(2.0 * prepared.domain_halfheight_r), prepared.tracers, LabConfig.population_bound(prepared)]
+	view.set_config(prepared, theory)
 	var curves: Array = []
 	for i in range(LEVELS.size()):
 		var condition: Dictionary
@@ -534,9 +594,7 @@ func _update_theory() -> void:
 	var references: Array = [{"axis": 1, "value": 8e22, "label": "지구 m"}]
 	if config.planet == "Earth": references.append_array([{"axis": 0, "value": 6.6, "label": "GEO"}, {"axis": 0, "value": 1.5e9 / config.radius_m, "label": "L1"}])
 	theory_chart.set_data(curves, references)
-	var boundary_label := "보정 자기권계면" if config.planet_field_enabled else "가상 자기권계면 · 행성장 ON 가정"
-	var position_label := ("이론 자기권계면 내부" if theory.inside_planet_magnetosphere else "이론 자기권계면 외부") if config.planet_field_enabled else "행성 고유 자기장 OFF"
-	theory_detail.text = "압력 균형 · (2B)²/(2µ₀)=P\n필요 원천장 B: %s nT\n압축 경계장 2B: %s nT\n현재 거품 반경: %s Rp\n그림자 길이: %s Rp\n행성에서 남은 그림자 반폭: %s Rp\n보호 단면에 필요한 반경: %s Rp\n필요 모멘트: %s A·m²\n지구 모멘트 대비: %s 배\n%s: %s Rp\n위치: %s\n재충전 기울기 cₛ/U = %.4f\n이상적 토로이드는 코일 밖 B=0입니다." % [_fmt(theory.balance_field_t * 1e9), _fmt(theory.boundary_field_t * 1e9), _fmt(theory.bubble_m / config.radius_m), _fmt(theory.shadow.length_m / config.radius_m), _fmt(theory.shadow.half_width_at_planet_m / config.radius_m), _fmt(theory.required_radius_m / config.radius_m), _fmt(theory.required_moment), _fmt(theory.earth_moment_ratio), boundary_label, _fmt(theory.planet_standoff_m / config.radius_m), position_label, theory.shadow.slope]
+	theory_detail.text = "압력 균형 · (2B)²/(2µ₀)=P\n필요 원천장 B: %s nT\n압축 경계장 2B: %s nT\n현재 거품 반경: %s Rp\n그림자 길이: %s Rp\n행성에서 남은 그림자 반폭: %s Rp\n보호 단면에 필요한 반경: %s Rp\n필요 모멘트: %s A·m²\n지구 모멘트 대비: %s 배\n재충전 기울기 cₛ/U = %.4f\n이상적 토로이드는 코일 밖 B=0입니다." % [_fmt(theory.balance_field_t * 1e9), _fmt(theory.boundary_field_t * 1e9), _fmt(theory.bubble_m / config.radius_m), _fmt(theory.shadow.length_m / config.radius_m), _fmt(theory.shadow.half_width_at_planet_m / config.radius_m), _fmt(theory.required_radius_m / config.radius_m), _fmt(theory.required_moment), _fmt(theory.earth_moment_ratio), theory.shadow.slope]
 	_update_probe()
 	if not runner.frame.is_empty(): _published()
 
@@ -553,27 +611,9 @@ func _published() -> void:
 	time_label.text = "Δt %s s" % _fmt(frame.elapsed_s)
 	time_label.tooltip_text = "태양 방출 기준 절대 시각: %.3f s" % frame.time_s
 	var row: Dictionary = frame.row
-	var boundary_label := "보정 자기권계면" if config.planet_field_enabled else "가상 자기권계면 · 행성장 ON 가정"
-	var shock_label := "충격파 코" if config.planet_field_enabled else "가상 충격파 코 · 행성장 ON 가정"
-	live_detail.text = "위성 %s\n플럭스(누적 평균): %s m⁻²s⁻¹\n에너지 플럭스: %s W/m²\n통과 추적 입자: %d\n동압: %s nPa\n%s: %s Rp\n%s: %s Rp (Farris–Russell 근사)\n위성 거품: %s km\n수치 한도 퇴역: %d" % ["ON" if frame.shield_on else "OFF", _fmt(row.particle_flux_m2_s), _fmt(row.energy_flux_w_m2), row.crossing_tracers, _fmt(row.dynamic_pressure_pa * 1e9), boundary_label, _fmt(theory.get("planet_standoff_m", NAN) / config.radius_m), shock_label, _fmt(theory.get("bow_shock_m", NAN) / config.radius_m), _fmt(theory.get("bubble_m", NAN) / 1000), frame.overflow_retired]
-	var entry: Dictionary = frame.entry
-	if not entry.is_empty():
-		live_detail.text += "\n1.5 Rp 유입 비율: %s%%\n내부 통과 표본: %d" % [_fmt(entry.ratio * 100.0), entry.shell_tracers]
-		for region in [["polar", "극"], ["mid", "중위도"], ["low", "저위도"]]:
-			live_detail.text += "\n%s 낮/밤: %d/%d" % [region[1], entry.regions[region[0] + "_day"].count, entry.regions[region[0] + "_night"].count]
-	_update_entry_events(entry.get("events", []), frame.shield_on)
+	live_detail.text = "위성 %s\n플럭스(누적 평균): %s m⁻²s⁻¹\n에너지 플럭스: %s W/m²\n통과 추적 입자: %d\n동압: %s nPa\n활성 추적 입자: %d\n위성 영향 반경: %s Rp\n수치 한도 퇴역: %d" % ["ON" if frame.shield_on else "OFF", _fmt(row.particle_flux_m2_s), _fmt(row.energy_flux_w_m2), row.crossing_tracers, _fmt(row.dynamic_pressure_pa * 1e9), row.active_tracers, _fmt(theory.get("influence", {}).get("satellite_m", NAN) / config.radius_m), frame.overflow_retired]
 	if frame.overflow_retired > 0.05 * maxi(row.crossing_tracers, 1): live_detail.text += "\n주의: 수치 한도 퇴역이 측정 통과의 5% 초과"
 	_update_probe()
-
-func _update_entry_events(events: Array, shield_on: bool) -> void:
-	var signature := hash([events, shield_on])
-	if signature == entry_events_signature: return
-	entry_events_signature = signature
-	entry_events_tree.clear(); var root := entry_events_tree.create_item()
-	for event in events:
-		var item := entry_events_tree.create_item(root)
-		var values := ["ON" if shield_on else "OFF", _fmt(event.get("boundary_theta_deg", NAN)), _fmt(event.get("boundary_bn_ratio", NAN)), _fmt(event.get("latitude_deg", NAN)), "낮" if event.get("day", false) else "밤"]
-		for i in range(values.size()): item.set_text(i, values[i]); item.set_tooltip_text(i, values[i])
 
 func _update_probe() -> void:
 	if probe_label == null or view == null: return
@@ -633,12 +673,12 @@ func _update_graph() -> void:
 			var chart: Control = Chart.new(); chart.x_title = "기록 경과 시간 · s"; chart.y_title = Recorder.label_of(key)
 			chart.custom_minimum_size = Vector2(220, 170); chart.empty_text = "기록을 시작하면 표시됩니다"
 			chart_box.add_child(chart); charts[key] = chart
-		charts[key].set_data(Recorder.series_for(key, all_rows, Recorder.COLORS[i % Recorder.COLORS.size()]), Recorder.event_markers(all_events))
+		charts[key].set_data(Recorder.compare_series(key, all_rows, loaded, Recorder.COLORS[i % Recorder.COLORS.size()]), Recorder.compare_markers(all_events, loaded))
 		chart_box.move_child(charts[key], i)
 
 func export_results() -> void:
 	var keys := selected_channels()
-	var result: Dictionary = runner.export_recording(keys if not keys.is_empty() else Recorder.DEFAULT_CHANNELS)
+	var result: Dictionary = runner.export_recording(keys if not keys.is_empty() else Recorder.DEFAULT_CHANNELS, loaded)
 	_message(result.get("error", "기록 저장: " + result.get("csv", "") + " (+ .json, .png)"))
 
 func save_settings() -> void:

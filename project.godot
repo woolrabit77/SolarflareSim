@@ -5,7 +5,7 @@ config_version=5
 config/name="Solar Wind Lab"
 run/main_scene="res://scenes/shield_lab.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
-config/description="Solar wind laboratory: test particles, matched observations and 3D MHD"
+config/description="Single-case test-particle shield lab: solar wind, planet field, satellite switch and data recorder"
 
 [display]
 window/size/viewport_width=1500

@@ -1,19 +1,30 @@
 extends Control
 const EM = preload("res://scripts/physics/em.gd")
 const Fields = preload("res://scripts/physics/fields.gd")
-const Geometry = preload("res://scripts/view/field_geometry.gd")
+const Geometry = preload("res://scripts/shield/field_lines.gd")
+const Config = preload("res://scripts/model/config.gd")
 const Format = preload("res://scripts/shield/format.gd")
-const Lang = preload("res://scripts/ui/language.gd")
+const Lang = preload("res://scripts/shield/lang.gd")
 signal observation_changed(point: Vector2)
 var config: Dictionary = {}
 var summary: Dictionary = {}
 var frame: Dictionary = {}
-var layers := {"map": true, "lines": true, "particles": true, "tails": true, "impacts": true, "gate": true, "bubble": true, "shadow": true, "magnetopause": true, "grid": true, "axis": true}
+var layers := {"map": true, "lines": true, "particles": true, "tails": true, "impacts": true, "gate": true, "box": true, "grid": true, "axis": true}
 var center := Vector2(-5, 0)
 var pixels_per_r: float = 25.0
 var camera_angle: float = 0.0
 var observation := Vector2(-1.1, 0)
-var trails: Dictionary = {}
+## Batched particle drawing: one MultiMesh draw for the dots and one draw_multiline per
+## trail age (<= TRAIL_FRAMES), all inside _draw so the z-order with planet/labels is kept.
+const DOT_RADIUS_PX := 2.3
+const TRAIL_FRAMES := 23
+const TRAIL_ALPHA := 0.4
+const DOT_STRIDE := 12 # 2D transform (8 floats) + colour (4 floats)
+var _trail_frames: Array = [] # per frame: PackedVector2Array of segment endpoints (world, Rp), oldest first
+var _trail_previous: Dictionary = {} # particle id -> position in the previous frame
+var _dots: MultiMesh
+var _dot_buffer := PackedFloat32Array()
+var last_batch_us: int = 0
 var _last_time: float = -1.0
 var _revision: int = 0
 var _dirty: bool = true
@@ -75,20 +86,30 @@ func set_frame(value: Dictionary) -> void:
 	frame = value
 	var epoch: float = frame.get("time_s", 0.0)
 	if epoch != _last_time:
-		if epoch < _last_time: trails.clear()
-		var alive := {}
-		var points: PackedVector2Array = frame.get("points", PackedVector2Array())
-		var ids: PackedInt32Array = frame.get("ids", PackedInt32Array())
-		for i in range(ids.size()):
-			var id: int = ids[i]
-			alive[id] = true
-			if not trails.has(id): trails[id] = []
-			trails[id].append(points[i])
-			if trails[id].size() > 24: trails[id].pop_front()
-		for id in trails.keys():
-			if not alive.has(id): trails.erase(id)
+		if epoch < _last_time: clear_trails()
+		_push_trail_frame(frame.get("points", PackedVector2Array()), frame.get("ids", PackedInt32Array()))
 		_last_time = epoch
 	queue_redraw()
+
+func clear_trails() -> void:
+	_trail_frames.clear()
+	_trail_previous.clear()
+
+## Segments from each particle's previous position to the current one (matched by id).
+func _push_trail_frame(points: PackedVector2Array, ids: PackedInt32Array) -> void:
+	var segments := PackedVector2Array()
+	var current := {}
+	var count: int = mini(points.size(), ids.size())
+	for i in range(count):
+		var id: int = ids[i]
+		var at: Vector2 = points[i]
+		current[id] = at
+		if _trail_previous.has(id):
+			segments.append(_trail_previous[id])
+			segments.append(at)
+	_trail_previous = current
+	_trail_frames.append(segments)
+	if _trail_frames.size() > TRAIL_FRAMES: _trail_frames.pop_front()
 
 func set_layer(key: String, enabled: bool) -> void:
 	layers[key] = enabled
@@ -139,12 +160,91 @@ func screen_to_world(p: Vector2) -> Vector2:
 	var d := (p - size * 0.5) / pixels_per_r
 	return center + Vector2(d.x, -d.y).rotated(-camera_angle)
 
+## Affine map equal to world_to_screen (for drawing world-space geometry in one call).
+func world_matrix() -> Transform2D:
+	var c := cos(camera_angle) * pixels_per_r
+	var s := sin(camera_angle) * pixels_per_r
+	var linear := Transform2D(Vector2(c, -s), Vector2(-s, -c), Vector2.ZERO)
+	linear.origin = size * 0.5 - linear.basis_xform(center)
+	return linear
+
+## Fills the dot MultiMesh from frame.points / frame.speeds and returns the instance count.
+func build_batch() -> int:
+	var started := Time.get_ticks_usec()
+	var points: PackedVector2Array = frame.get("points", PackedVector2Array())
+	var speeds: PackedFloat32Array = frame.get("speeds", PackedFloat32Array())
+	var count: int = mini(points.size(), speeds.size())
+	if _dots == null:
+		_dots = MultiMesh.new()
+		_dots.transform_format = MultiMesh.TRANSFORM_2D
+		_dots.use_colors = true
+		_dots.mesh = _disc_mesh()
+	if count > _dots.instance_count:
+		var capacity: int = maxi(256, maxi(count, _dots.instance_count * 3 / 2))
+		_dots.instance_count = capacity
+		_dot_buffer.resize(capacity * DOT_STRIDE)
+		_dot_buffer.fill(0.0)
+	if count > 0:
+		var cos_a := cos(camera_angle) * pixels_per_r
+		var sin_a := sin(camera_angle) * pixels_per_r
+		var origin := size * 0.5 - Vector2(cos_a * center.x - sin_a * center.y, -(sin_a * center.x + cos_a * center.y))
+		var wind: float = maxf(config.get("speed_m_s", 1.0), 1e-9)
+		var buffer := _dot_buffer
+		var k := 0
+		for i in range(count):
+			var p: Vector2 = points[i]
+			var t: float = clampf(speeds[i] / wind - 0.8, 0.0, 1.0)
+			buffer[k] = DOT_RADIUS_PX; buffer[k + 1] = 0.0; buffer[k + 2] = 0.0; buffer[k + 3] = origin.x + cos_a * p.x - sin_a * p.y
+			buffer[k + 4] = 0.0; buffer[k + 5] = DOT_RADIUS_PX; buffer[k + 6] = 0.0; buffer[k + 7] = origin.y - (sin_a * p.x + cos_a * p.y)
+			buffer[k + 8] = CYAN.r + (GOLD.r - CYAN.r) * t; buffer[k + 9] = CYAN.g + (GOLD.g - CYAN.g) * t; buffer[k + 10] = CYAN.b + (GOLD.b - CYAN.b) * t; buffer[k + 11] = 1.0
+			k += DOT_STRIDE
+		_dot_buffer = buffer
+		_dots.buffer = _dot_buffer
+	_dots.visible_instance_count = count
+	last_batch_us = Time.get_ticks_usec() - started
+	return count
+
+func batch_count() -> int:
+	return 0 if _dots == null else _dots.visible_instance_count
+
+static func _disc_mesh() -> ArrayMesh:
+	var segments := 12
+	var vertices := PackedVector2Array([Vector2.ZERO])
+	var indices := PackedInt32Array()
+	for i in range(segments):
+		vertices.append(Vector2.from_angle(TAU * i / segments))
+		indices.append_array(PackedInt32Array([0, 1 + i, 1 + (i + 1) % segments]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+func _draw_trails() -> void:
+	var m := _trail_frames.size()
+	if m == 0: return
+	draw_set_transform_matrix(world_matrix())
+	var width := 1.0 / pixels_per_r
+	for j in range(m):
+		var segments: PackedVector2Array = _trail_frames[j]
+		if segments.is_empty(): continue
+		var age: int = m - 1 - j
+		draw_multiline(segments, Color(0.25, 0.76, 0.86, TRAIL_ALPHA * float(TRAIL_FRAMES - age) / float(TRAIL_FRAMES + 1)), width, false)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+## Frames the whole injection box (planet, satellite and the swept region).
 func focus_all() -> void:
 	if config.is_empty(): return
-	var distance: float = config.sat_distance_m / config.radius_m
-	center = Vector2(-distance * 0.5, 0)
+	var box := Config.domain(config)
+	var radius: float = config.radius_m
+	var x_min: float = box.xmin / radius
+	var x_max: float = box.xmax / radius
+	var half: float = box.height / radius
+	center = Vector2((x_min + x_max) * 0.5, 0)
 	camera_angle = 0
-	pixels_per_r = minf(size.x / (distance + 8.0), size.y / maxf(12, config.measurement_halfheight_r * 3))
+	pixels_per_r = clampf(minf(size.x / ((x_max - x_min) * 1.06), size.y / (half * 2.12)), 0.05, 20000)
 	_invalidate()
 
 func focus_planet() -> void:
@@ -155,7 +255,7 @@ func focus_planet() -> void:
 func focus_satellite() -> void:
 	if config.is_empty(): return
 	center = Vector2(-config.sat_distance_m / config.radius_m, 0)
-	var radius: float = summary.get("bubble_m", NAN) / config.radius_m
+	var radius: float = summary.get("influence", {}).get("satellite_m", NAN) / config.radius_m
 	pixels_per_r = minf(size.x, size.y) / maxf(4, radius * 3.5 if is_finite(radius) else 4)
 	_invalidate()
 
@@ -215,6 +315,18 @@ func _draw_grid() -> void:
 		_text(world_to_screen(Vector2(center.x, y)) + Vector2(4, -4), Format.number(y, 3), Color("6b859f"), 10)
 		y += step
 
+## Injection (computation) box: upstream inlet, outflow side and half-height.
+func _draw_box() -> void:
+	var box := Config.domain(config)
+	var radius: float = config.radius_m
+	var x0: float = box.xmin / radius
+	var x1: float = box.xmax / radius
+	var h: float = box.height / radius
+	var color := Color(0.55, 0.65, 0.78, 0.55)
+	for edge in [[Vector2(x0, -h), Vector2(x1, -h)], [Vector2(x0, h), Vector2(x1, h)], [Vector2(x0, -h), Vector2(x0, h)], [Vector2(x1, -h), Vector2(x1, h)]]:
+		_world_line(edge[0], edge[1], color, true)
+	_text(world_to_screen(Vector2(x0, h)) + Vector2(6, 14), "주입 영역  %.0f × %.0f Rp" % [x1 - x0, 2.0 * h], Color("8aa2bd"), 11)
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("0a1423"))
 	if _map != null and layers.map: draw_texture_rect(_map, Rect2(Vector2.ZERO, size), false)
@@ -227,45 +339,15 @@ func _draw() -> void:
 		for i in range(0, _vertices.size() - 1, 2):
 			_world_line(Vector2(_vertices[i].x, _vertices[i].y), Vector2(_vertices[i + 1].x, _vertices[i + 1].y), Color(0.32, 0.67, 0.8, 0.33))
 	var satellite := Vector2(-config.sat_distance_m / config.radius_m, config.sat_y_m / config.radius_m)
-	var bubble: float = summary.get("bubble_m", NAN) / config.radius_m
 	var shield_on: bool = config.get("shield_on", true)
-	if shield_on and is_finite(bubble) and bubble > 0:
-		if layers.shadow:
-			var length_r: float = summary.shadow.length_m / config.radius_m
-			var polygon := PackedVector2Array([world_to_screen(satellite + Vector2(0, bubble)), world_to_screen(satellite + Vector2(length_r, 0)), world_to_screen(satellite - Vector2(0, bubble))])
-			draw_colored_polygon(polygon, Color(0.26, 0.81, 0.73, 0.08))
-			_world_line(satellite + Vector2(0, bubble), satellite + Vector2(length_r, 0), Color("367a7c"), true)
-			_world_line(satellite - Vector2(0, bubble), satellite + Vector2(length_r, 0), Color("367a7c"), true)
-		if layers.bubble: _ring(satellite, bubble, Color("62bda9"))
-	var mp: float = summary.get("planet_standoff_m", NAN) / config.radius_m
-	if layers.magnetopause and is_finite(mp):
-		var alpha: float = 0.58 if config.get("field_model", "vacuum") == "confined" else 0.5
-		for i in range(64):
-			var a: float = -2.2 + 4.4 * i / 64.0
-			var b: float = -2.2 + 4.4 * (i + 0.6) / 64.0
-			_world_line(Vector2(-cos(a), sin(a)) * mp * pow(2.0 / (1 + cos(a)), alpha), Vector2(-cos(b), sin(b)) * mp * pow(2.0 / (1 + cos(b)), alpha), Color("8f82b5"))
-		if not config.planet_field_enabled: _text(world_to_screen(Vector2(-mp, 0)) + Vector2(7, 18), "가상 경계 · 행성장 ON 가정", Color("b1a4d3"))
+	if layers.box: _draw_box()
 	if layers.gate:
-		if config.get("measurement_kind", "gate") == "planet_exposure" and is_finite(mp):
-			for i in range(64):
-				var a: float = -PI / 2 + PI * i / 64; var b: float = -PI / 2 + PI * (i + 0.65) / 64
-				_world_line(Vector2(-cos(a), sin(a)) * (mp * pow(2 / (1 + cos(a)), 0.58) + 0.3), Vector2(-cos(b), sin(b)) * (mp * pow(2 / (1 + cos(b)), 0.58) + 0.3), GOLD)
-			_text(world_to_screen(Vector2(-mp - 0.3, 0)) + Vector2(7, -8), "행성 자기권 노출면 +0.3 Rp", GOLD)
-		else:
-			var gate: float = config.measurement_x_r
-			_world_line(Vector2(gate, -config.measurement_halfheight_r), Vector2(gate, config.measurement_halfheight_r), GOLD, true)
-			var label := "원반 측정면  x=%.2f Rp" % gate if config.get("measurement_kind", "gate") == "planet_disk" else "측정면  x=%.1f Rp" % gate
-			_text(world_to_screen(Vector2(gate, config.measurement_halfheight_r)) + Vector2(7, -8), label, GOLD)
-	if layers.tails:
-		for id in trails:
-			var tail: Array = trails[id]
-			for i in range(1, tail.size()): _world_line(tail[i - 1], tail[i], Color(0.25, 0.76, 0.86, 0.4 * i / tail.size()))
-	if layers.particles:
-		var points: PackedVector2Array = frame.get("points", PackedVector2Array())
-		var speeds: PackedFloat32Array = frame.get("speeds", PackedFloat32Array())
-		for i in range(points.size()):
-			var color := CYAN.lerp(GOLD, clampf(speeds[i] / config.speed_m_s - 0.8, 0, 1))
-			draw_circle(world_to_screen(points[i]), 2.3, color, true, -1, true)
+		var gate: float = config.measurement_x_r
+		_world_line(Vector2(gate, -config.measurement_halfheight_r), Vector2(gate, config.measurement_halfheight_r), GOLD, true)
+		var label := "원반 측정면  x=%.2f Rp" % gate if config.get("measurement_kind", "gate") == "planet_disk" else "측정면  x=%.1f Rp" % gate
+		_text(world_to_screen(Vector2(gate, config.measurement_halfheight_r)) + Vector2(7, -8), label, GOLD)
+	if layers.tails: _draw_trails()
+	if layers.particles and build_batch() > 0: draw_multimesh(_dots, null)
 	var planet := world_to_screen(Vector2.ZERO)
 	var planet_size := maxf(pixels_per_r, 3)
 	draw_circle(planet, planet_size + 3, Color(0.26, 0.65, 0.95, 0.13), true, -1, true)
@@ -294,7 +376,7 @@ func _draw() -> void:
 		var end := origin + Vector2(d.x, -d.y) * 27
 		draw_line(origin, end, GOLD, 1.5)
 		_text(end + Vector2(3, -3), item[1], GOLD, 10)
-	_text(Vector2(12, size.y - 11), "Rp · %.0f°   |   점선: 해석적 추정   |   색지도: 정상상태 log|B|" % rad_to_deg(camera_angle), Color("7893ae"), 10)
+	_text(Vector2(12, size.y - 11), "Rp · %.0f°   |   색지도: 정상상태 log|B|   |   자기력선: 면내 투영" % rad_to_deg(camera_angle), Color("7893ae"), 10)
 
 func observation_values() -> Dictionary:
 	if config.is_empty(): return {}

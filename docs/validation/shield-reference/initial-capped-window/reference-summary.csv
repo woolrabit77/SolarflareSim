@@ -1,3 +1,0 @@
-geometry,distance_m,level,moment,field_model,measurement_kind,planet_field_enabled,comparison,off_crossings,on_crossings,excluded_numerical_cells,error_cells,expected_seeds,preview,seeds,mean_pct,ci_low_pct,ci_high_pct,counting_ci_low_pct,counting_ci_high_pct,display_ci_low_pct,display_ci_high_pct,eligible_minimum,ci_method
-Dipole,76452000.0,Quiet,100000000000000000000.0,confined,gate,false,true,1606,287,0,0,5.0,false,4,82.2784606033023,79.3909311208877,85.1659900857168,80.0366092146404,84.5203119919642,79.3909311208877,85.1659900857168,false,Student t over seeds
-Dipole,76452000.0,Quiet,100000000000000000000.0,vacuum,gate,false,true,0,0,3,0,5.0,false,0,,,,,,,,false,counting (Poisson) approximation

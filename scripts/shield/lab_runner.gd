@@ -20,6 +20,7 @@ var _job_ms: float = 0.0
 var _advanced_s: float = 0.0
 var _debt_s: float = 0.0
 var _dt_s: float = 0.5
+var _live_batch: bool = true
 var _was_active: bool = false
 
 func configure(c: Dictionary) -> String:
@@ -53,15 +54,28 @@ func _advance(target: float, single: bool) -> void:
 	var origin: float = sim.engine.time_s
 	if recorder.active():
 		# The recorder owns stepping so samples land exactly on the interval grid.
-		recorder.advance(sim, 40000, false, target)
+		sim.set_batch_mode(true)
+		recorder.advance(sim, 40000, true, target)
+		sim.engine.flush_batch_particles()
 	else:
 		while sim.engine.time_s < target and Time.get_ticks_usec() - started < 40000:
 			if sim.in_transit():
 				sim.advance_transit(minf(target, sim.next_source_event()))
 			else:
 				if not single and sim.engine.time_s + sim.config.dt_s > target + 1e-9: break
-				if not sim.step(): break
+				# Several steps per native call: the kernel threads them and skips the per-step
+				# GDScript round trip. A failed batch is not rolled back; the run stops with its error.
+				var need: int = 1 if single else int(floor((target - sim.engine.time_s) / sim.config.dt_s + 1e-9))
+				var batched := false
+				if _live_batch and need >= 2 and not sim.config.get("storm_enabled", false):
+					sim.set_batch_mode(true)
+					var result: Dictionary = sim.step_batch(mini(need, 16))
+					if result.has("error"): break
+					if result.get("fallback", false): _live_batch = false
+					else: batched = true
+				if not batched and not sim.step(): break
 			if single: break
+		sim.engine.flush_batch_particles()
 	_job_ms = float(Time.get_ticks_usec() - started) / 1000.0
 	_advanced_s = sim.engine.time_s - origin
 
@@ -166,10 +180,10 @@ func _finish_fast() -> void:
 func recording_busy() -> bool:
 	return recorder.active() or fast_task_id >= 0
 
-func export_recording(keys: Array = Recorder.DEFAULT_CHANNELS) -> Dictionary:
+func export_recording(keys: Array = Recorder.DEFAULT_CHANNELS, loaded: Array = []) -> Dictionary:
 	finish_task()
 	if fast_task_id >= 0: return {"error": "고속 기록이 끝난 뒤 내보내세요."}
-	return recorder.export_all(keys)
+	return recorder.export_all(keys, "record", loaded)
 
 # ---------- publish ----------
 
@@ -191,7 +205,6 @@ func _publish() -> void:
 		speeds[i] = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
 		ids[i] = p.id
 	frame = {"points": points, "speeds": speeds, "ids": ids, "row": sim.current_row(),
-		"entry": engine.entry_summary() if sim.config.field_model == "confined" and sim.config.planet_field_enabled else {},
 		"impacts": engine.impact_points, "time_s": engine.time_s, "elapsed_s": engine.time_s - origin_s,
 		"overflow_retired": engine.overflow_retired, "backend": engine.accelerator.backend_label,
 		"shield_on": sim.config.shield_on, "error": sim.last_error}

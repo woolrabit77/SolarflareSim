@@ -28,28 +28,7 @@ Native binary uses MinGW-w64 runtime; see MinGW-COPYING.txt.
 NVIDIA NVRTC redistributables: see NVIDIA-NVRTC-License.txt.
 Noto Sans KR: see OFL-NotoSansKR.txt.
 
-MHD data: Gong, F., Yu, Y., Cao, J., Wei, Y., Gao, J., Li, H., Zhang, B.
-Simulating the Solar Wind-Magnetosphere Interaction During the Matuyama-Brunhes Paleomagnetic Reversal.
-Dataset v1: https://doi.org/10.5281/zenodo.4628624 (CC BY 4.0).
-License: https://creativecommons.org/licenses/by/4.0/
-Changes: one steady 765 ka case extracted, SI/proper-rotation conversion, containing-brick trilinear display resampling.
-No author endorsement, modern-event validation or artificial-field recalculation implied.
-
 OMNI subset distributed by SWMFsoftware/SWMF_data, revision 7a1c437369a600bd248bcf8846b66b286e7109c1.
 Original OMNI: NASA GSFC/SPDF; this repository subset is five-minute data.
 SWMF repository notice: see SWMF-data-LICENSE.txt and Apache-2.0.txt.
 Changes: selected 2015-03-17 event, SI and coordinate conversion, explicit missing intervals.
-
-Modern event MHD data: Burkholder et al., 2023-04-24 GAMERA simulation.
-Dataset: https://doi.org/10.5281/zenodo.10479736 (CC BY 4.0).
-Paper: https://doi.org/10.1029/2024GL108311.
-Changes: partial source byte selection, original containing-hexahedron cell sampling,
-SM-to-GSM-to-local SI conversion, three-frame display resampling and derived-current diagnostics.
-No author endorsement or independent verification of the complete original HDF5 checksums implied.
-Observed magnetic field and definitive orbit: NASA MMS1 FGM L2, LASP MMS SDC public archive.
-
-Direct MHD solver: SWMFsoftware BATSRUS, share, util and srcBATL.
-Copyright (C) Regents of the University of Michigan, portions used with permission.
-See MHD-*-LICENSE.txt for the preserved upstream Apache-2.0 notices.
-Pinned revisions, Windows/serial build adaptations and binary hashes: mhd/provenance.json.
-MinGW runtime for these binaries: MHD-MinGW-runtime.txt.

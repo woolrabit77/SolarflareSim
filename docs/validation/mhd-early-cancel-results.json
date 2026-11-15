@@ -1,9 +1,0 @@
-{
-  "passed": true,
-  "scope": "New cancellation-before-child-create race only, also covers guard between fast conversion processes; prior passing lifecycle suite not repeated",
-  "status": {
-    "state": "cancelled",
-    "exit_code": 125,
-    "frames": 0
-  }
-}

@@ -5,6 +5,8 @@ const Config = preload("res://scripts/model/config.gd")
 const Simulation = preload("res://scripts/controller/simulation.gd")
 const Recorder = preload("res://scripts/shield/recorder.gd")
 const IO = preload("res://scripts/controller/data_io.gd")
+const LabConfig = preload("res://scripts/shield/lab_config.gd")
+const Scaling = preload("res://scripts/shield/scaling.gd")
 var passed: int = 0
 var failed: int = 0
 
@@ -97,6 +99,13 @@ func run() -> void:
 	var snapshot: Dictionary = guarded.snapshot()
 	check(not guarded.step() and not guarded.last_error.is_empty(), "extreme field makes a step fail")
 	check(guarded.snapshot() == snapshot and guarded.step_index == 0, "failed step leaves the state as before")
+	# 4b. with the lab's "retire" policy a particle that leaves the nonrelativistic
+	# model (v > 0.1 c near a field null in extreme wind) is retired; the run goes on.
+	var extreme := LabConfig.prepare(Config.wind_preset(Config.defaults(), "Extreme"))
+	var limit_fast := record(extreme, 130.0, 10.0, true)
+	var limit_live := record(extreme, 130.0, 10.0, false)
+	check(limit_fast[1].state == "done" and limit_live[1].state == "done" and limit_fast[1].error.is_empty(), "extreme wind recording finishes instead of stopping at the validity limit (%s)" % limit_fast[1].error)
+	check(limit_fast[0].engine.overflow_retired > 0 and rows_equal(limit_fast[1].rows, limit_live[1].rows), "validity-limit particles are counted as retired, fast and live rows agree")
 	# 5. recorder stops at duration
 	var result := record(fixture(), 20.0, 2.0, false)
 	var recorder: RefCounted = result[1]
@@ -141,9 +150,126 @@ func run() -> void:
 	var png := FileAccess.open(base + ".png", FileAccess.READ)
 	check(png != null and png.get_length() > 1000, "PNG file is not empty")
 	for ext in [".csv", ".json", ".png"]: DirAccess.remove_absolute(base + ext)
+	# 8b. old configs with keys of the removed boundary model still load and run as the superposed model
+	var legacy := fixture(true)
+	legacy.merge({"field_model": "confined", "reconnection_entry": "literature", "shadow_pressure_enabled": true, "pressure_probe_enabled": true, "pressure_probe_x_m": -1.0e6, "pressure_probe_halfheight_m": 1.0e6, "planet_effective_pressure_pa": 1e-9, "measurement_kind": "planet_exposure"}, true)
+	var migrated := Config.migrate(legacy)
+	var dropped := true
+	for key in Config.REMOVED_KEYS: dropped = dropped and not migrated.has(key)
+	check(dropped and migrated.measurement_kind == "gate" and Config.validate(migrated).is_empty(), "migrate drops the removed boundary-model keys and the config validates")
+	var legacy_run := record(legacy, 30.0, 5.0, false)
+	check(legacy_run[1].state == "done" and rows_equal(legacy_run[1].rows, on_a[1].rows), "an old confined config runs exactly as the plain superposed model")
+	check(legacy_run[0].config.get("field_model") == null and not legacy_run[0].engine.fields.has_method("boundary_length_scale"), "no boundary model is left in the running engine")
+	# 8c. automatic injection box
+	var lab := Config.wind_preset(Config.defaults(), "Quiet")
+	lab.planet_field_enabled = true
+	lab.sat_distance_m = 12.0 * lab.radius_m
+	var box := LabConfig.auto_box(LabConfig.prepare(lab))
+	var wind := Scaling.upstream(lab)
+	var expected_planet: float = pow(lab.planet_b_t * lab.planet_b_t / (2.0 * 1.25663706212e-6 * wind.dynamic_pressure_pa), 1.0 / 6.0)
+	check(absf(box.planet_influence_r / expected_planet - 1.0) < 1e-9 and expected_planet > 7.0 and expected_planet < 10.0, "planet influence radius r = R (B^2/(2 mu0 P))^(1/6) = %.2f Rp" % expected_planet)
+	var prepared := LabConfig.prepare(lab)
+	var extent: float = maxf(box.planet_influence_r, box.satellite_influence_r)
+	check(prepared.domain_halfheight_r >= 2.5 * extent - 1e-9 and prepared.domain_downstream_r >= 2.0 * extent - 1e-9, "auto half-height >= 2.5x and downstream >= 2x the influence extent (%.1f / %.1f Rp for %.1f Rp)" % [prepared.domain_halfheight_r, prepared.domain_downstream_r, extent])
+	check(prepared.domain_upstream_r >= 12.0 + box.satellite_influence_r + 4.0 - 1e-9 and prepared.domain_upstream_r >= 1.5 * box.planet_influence_r, "auto upstream length contains the satellite, its influence region and a margin")
+	check(prepared.tracers >= 16 and prepared.tracers <= 2000 and Config.validate(prepared).is_empty() and LabConfig.prepare(prepared) == prepared, "auto tracers are in range, the config validates and prepare() is idempotent")
+	var forced := lab.duplicate(true)
+	forced.merge({"box_halfheight_override_r": 30.0, "box_upstream_override_r": 25.0, "box_downstream_override_r": 9.0, "box_tracers_override": 77}, true)
+	var forced_prepared := LabConfig.prepare(forced)
+	check(forced_prepared.domain_halfheight_r == 30.0 and forced_prepared.domain_upstream_r == 25.0 and forced_prepared.domain_downstream_r == 9.0 and forced_prepared.tracers == 77 and Config.validate(forced_prepared).is_empty(), "box overrides replace the automatic values")
+	var off_config := Config.wind_preset(Config.defaults(), "Quiet")
+	off_config.planet_field_enabled = false
+	var off_planet := LabConfig.prepare(off_config)
+	check(Scaling.influence(off_planet).planet_m == off_planet.radius_m, "without a planet field only the planet body counts")
+	# 8d. particles are injected across the full half-height and the population stays below the cap
+	var weak := Config.wind_preset(lab, "Quiet")
+	weak.sat_distance_m = 235.0 * weak.radius_m
+	var widest := 0
+	for candidate in [lab, weak]:
+		var run_config := LabConfig.prepare(candidate)
+		var long_sim := Simulation.new(run_config)
+		long_sim.set_batch_mode(true)
+		var low := INF
+		var high := -INF
+		var peak := 0
+		var half: float = run_config.domain_halfheight_r * run_config.radius_m
+		var guard_steps := 0
+		while guard_steps < 1600 and long_sim.engine.time_s < INF:
+			if long_sim.in_transit(): long_sim.advance_transit(long_sim.next_source_event()); continue
+			if long_sim.step_batch(64).has("error"): break
+			guard_steps += 64
+			long_sim.engine.flush_batch_particles()
+			peak = maxi(peak, long_sim.engine.active_particle_count())
+			for particle in long_sim.engine.particles:
+				low = minf(low, particle.source_y_m); high = maxf(high, particle.source_y_m)
+		widest = maxi(widest, peak)
+		check(low >= -half and high <= half and (candidate != lab or (low < -0.85 * half and high > 0.85 * half)), "injected y spans the box: %.2f .. %.2f of +-%.2f Rp (sat %.0f Rp)" % [low / run_config.radius_m, high / run_config.radius_m, run_config.domain_halfheight_r, run_config.sat_distance_m / run_config.radius_m])
+		check(peak <= LabConfig.population_bound(run_config) and peak < 10000, "population %d stays under 3x tracers (%d) and the 10000 cap" % [peak, run_config.tracers])
+	print("auto box (quiet, planet ON, 12 Rp): halfheight %.1f upstream %.1f downstream %.1f Rp, tracers %d; peak population %d" % [prepared.domain_halfheight_r, prepared.domain_upstream_r, prepared.domain_downstream_r, prepared.tracers, widest])
+	# 8e. exported recordings load back (comparison)
+	var rt_path := IO.directory().path_join("fast-roundtrip-" + str(Time.get_ticks_msec()) + ".json")
+	check(toggled.save_json(rt_path).is_empty(), "round-trip fixture JSON written")
+	var rt := Recorder.load_json(rt_path)
+	check(not rt.has("error") and rt.rows.size() == toggled.rows.size() and rt.sample_count == toggled.rows.size() and rt.events.size() == 1 and rt.events[0].shield_on == false and absf(rt.events[0].elapsed_s - toggled.events[0].elapsed_s) < 1e-9, "load_json keeps rows and the satellite event")
+	check(rt.channels.has("particle_flux_m2_s") and rt.channels.has("elapsed_s") and rt.name.begins_with("fast-roundtrip-") and absf(rt.interval_s - 1.0) < 1e-12 and absf(rt.duration_s - 10.0) < 1e-12 and rt.start_shield_on == true, "load_json keeps channels, name, duration, interval and the initial satellite state")
+	var values_ok := true
+	for i in range(rt.rows.size()):
+		for item in Recorder.CHANNELS:
+			var original: float = toggled.rows[i][item.key]
+			var loaded_value: float = rt.rows[i][item.key]
+			values_ok = values_ok and ((is_nan(original) and is_nan(loaded_value)) or absf(original - loaded_value) <= 1e-9 * maxf(absf(original), 1.0))
+	check(values_ok and is_nan(rt.rows[0].interval_particle_flux_m2_s) and rt.rows.back().shield_on == false and rt.rows[0].shield_on == true, "load_json round-trips every channel value; null cells become NaN; shield_on stays boolean")
+	check(Recorder.satellite_summary(rt).contains("ON → OFF") and Recorder.config_diff(rt.config, rt.config) == "현재 설정과 동일", "satellite and config-difference labels")
+	var other: Dictionary = rt.config.duplicate(true)
+	other.sat_moment_am2 = 3e19
+	other.sat_distance_m = 8.0e6
+	var diff := Recorder.config_diff(other, rt.config)
+	check(diff.contains("m=") and diff.contains("거리 8") and not diff.contains("태양풍"), "config_diff names the changed moment and distance only (%s)" % diff)
+	var bad_dir := IO.directory()
+	var bad_cases := {
+		"wrong-schema": {"schema": "something-else", "version": 1, "channels": [{"key": "elapsed_s"}, {"key": "particle_flux_m2_s"}], "rows": [{"elapsed_s": 0.0}]},
+		"wrong-version": {"schema": "solar-wind-recording", "version": 2, "channels": [{"key": "elapsed_s"}, {"key": "particle_flux_m2_s"}], "rows": [{"elapsed_s": 0.0}]},
+		"no-channels": {"schema": "solar-wind-recording", "version": 1, "rows": [{"elapsed_s": 0.0, "particle_flux_m2_s": 1.0}]},
+		"no-time-channel": {"schema": "solar-wind-recording", "version": 1, "channels": [{"key": "particle_flux_m2_s"}], "rows": [{"particle_flux_m2_s": 1.0}]},
+		"unknown-channels": {"schema": "solar-wind-recording", "version": 1, "channels": [{"key": "elapsed_s"}, {"key": "bogus"}], "rows": [{"elapsed_s": 0.0}]},
+		"no-rows": {"schema": "solar-wind-recording", "version": 1, "channels": [{"key": "elapsed_s"}, {"key": "particle_flux_m2_s"}], "rows": []},
+	}
+	var rejected := true
+	var messages: PackedStringArray = []
+	for name in bad_cases:
+		var path: String = bad_dir.path_join("fast-bad-%s-%d.json" % [name, Time.get_ticks_msec()])
+		IO.write_json(path, bad_cases[name])
+		var result_bad := Recorder.load_json(path)
+		rejected = rejected and result_bad.has("error") and not str(result_bad.error).is_empty() and not result_bad.has("rows")
+		messages.append(str(result_bad.get("error", "?")))
+		DirAccess.remove_absolute(path)
+	var garbage := bad_dir.path_join("fast-garbage-%d.json" % Time.get_ticks_msec())
+	var garbage_file := FileAccess.open(garbage, FileAccess.WRITE); garbage_file.store_string("{ not json"); garbage_file.close()
+	rejected = rejected and Recorder.load_json(garbage).has("error") and Recorder.load_json(bad_dir.path_join("missing-%d.json" % Time.get_ticks_msec())).has("error")
+	DirAccess.remove_absolute(garbage)
+	check(rejected, "load_json rejects wrong schema/version, missing channel list or time channel, unknown channels, empty rows, bad JSON and missing files")
+	print("load_json errors: ", " | ".join(messages))
+	var gap_path := bad_dir.path_join("fast-gaps-%d.json" % Time.get_ticks_msec())
+	IO.write_json(gap_path, {"schema": "solar-wind-recording", "version": 1, "channels": [{"key": "elapsed_s"}, {"key": "particle_flux_m2_s"}], "rows": [{"elapsed_s": 0.0, "particle_flux_m2_s": 1.0}, {"elapsed_s": 1.0, "particle_flux_m2_s": null}, {"elapsed_s": null, "particle_flux_m2_s": 5.0}, {"elapsed_s": 3.0, "particle_flux_m2_s": 3.0}]})
+	var gaps := Recorder.load_json(gap_path)
+	DirAccess.remove_absolute(gap_path)
+	check(not gaps.has("error") and gaps.rows.size() == 3 and is_nan(gaps.rows[1].particle_flux_m2_s), "null values become gaps and a row without a time is dropped")
+	# series assembly for the comparison
+	var entry_a: Dictionary = rt.duplicate(); entry_a["color"] = Recorder.COMPARE_COLORS[0]
+	var entry_b: Dictionary = gaps.duplicate(); entry_b["color"] = Recorder.COMPARE_COLORS[1]; entry_b["name"] = "빈틈"
+	var none: Array = Recorder.compare_series("particle_flux_m2_s", toggled.rows, [], Color.WHITE)
+	var both: Array = Recorder.compare_series("particle_flux_m2_s", toggled.rows, [entry_a, entry_b], Color.WHITE)
+	var only_loaded: Array = Recorder.compare_series("particle_flux_m2_s", [], [entry_a, entry_b], Color.WHITE)
+	check(none.size() == 1 and both.size() == 3 and only_loaded.size() == 2 and both[0].name == "현재 기록" and both[2].name == "빈틈" and both[1].color != both[2].color, "series: current + each loaded recording, loaded alone works")
+	check(Recorder.compare_markers(toggled.events_copy(), [entry_a]).size() == 2 and Recorder.compare_markers([], []).is_empty(), "satellite markers: current plus loaded")
+	var gap_charts: Control = Recorder.make_chart("particle_flux_m2_s", toggled.rows, toggled.events_copy(), Color.WHITE, [entry_a, entry_b])
+	check(gap_charts.series.size() == 3, "chart gets one series per recording")
+	gap_charts.free()
+	DirAccess.remove_absolute(rt_path)
 	# 9. every script still parses
 	var broken := 0
 	for folder in ["res://scripts/shield", "res://scripts/controller", "res://scripts/view", "res://scripts/ui", "res://scripts/model", "res://scripts/physics", "res://scripts/diagnostics"]:
+		if not DirAccess.dir_exists_absolute(folder): continue
 		for file in DirAccess.get_files_at(folder):
 			if file.ends_with(".gd") and load(folder.path_join(file)) == null:
 				broken += 1

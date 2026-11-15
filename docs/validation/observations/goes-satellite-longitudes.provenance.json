@@ -1,6 +1,0 @@
-{
-  "source_url": "https://services.swpc.noaa.gov/json/goes/satellite-longitudes.json",
-  "sha256": "a18bf35055ec79b8f896824290bae74678ed09a1f2747125206f8e5d06a7e5db",
-  "retrieved_at_utc": "2026-10-17T08:14:32.021660+00:00",
-  "bytes": 307
-}
