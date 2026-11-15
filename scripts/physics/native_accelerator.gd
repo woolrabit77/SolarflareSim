@@ -92,7 +92,7 @@ func advance_many(c: Dictionary, domain: Dictionary, particles: Variant, injecti
 		var at := event_start + i * BATCH_EVENT_STRIDE
 		var offset := at + 1
 		var p := unpack_batch_particle(output, offset)
-		var overflow := int(output[offset + 15]) == 1
+		var overflow := int(output[offset + 15]) != 0 # per-particle numerical limit (codes 1..3): retired
 		events.append({"time_s": output[at], "particle": p, "overflow": overflow, "alive": bool(output[offset + 16]) and not overflow, "hit": bool(output[offset + 17]), "satellite_hit": bool(output[offset + 38]), "elapsed": output[offset + 23], "number": output[offset + 18], "energy": output[offset + 19], "count": int(output[offset + 20]), "deflection": output[offset + 21], "gyro": output[offset + 22]})
 	return {"packed_particles": survivors, "events": events, "expired": int(output[8]), "injected": int(output[9]), "particle_steps": int(output[10]), "max_gyro": output[11], "time_s": output[12]}
 
@@ -154,7 +154,9 @@ func advance(c: Dictionary,domain: Dictionary,particles: Array,time: float) -> A
 	for i in range(particles.size()):
 		var offset: int=i*PARTICLE_STRIDE
 		var error: int=int(output[offset+15])
-		var overflow: bool=error==1 and c.get("substep_overflow","error")=="retire"
+		# With the "retire" policy every per-particle numerical limit (substep budget,
+		# step underflow, validity limit) removes that particle instead of stopping the run.
+		var overflow: bool=error>=1 and error<=3 and c.get("substep_overflow","error")=="retire"
 		if error!=0 and not overflow:
 			var messages: Array=["","Substep budget exceeded","Numerical step underflow","Nonrelativistic validity limit/non-finite state","CUDA batch failed: "+backend_label]
 			return [{"error":messages[clampi(error,1,4)]+". State was rolled back."}]

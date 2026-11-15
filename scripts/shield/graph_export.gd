@@ -1,7 +1,7 @@
 extends RefCounted
 ## CPU raster export works in headless and desktop builds and does not depend
 ## on a captured window. Labels use the application's bundled Korean font.
-const Lang = preload("res://scripts/ui/language.gd")
+const Lang = preload("res://scripts/shield/lang.gd")
 const INK := Color("dce8f5")
 const GRID := Color("32465f")
 const BACKGROUND := Color("101d2d")

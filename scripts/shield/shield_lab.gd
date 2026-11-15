@@ -7,7 +7,7 @@ const Recorder = preload("res://scripts/shield/recorder.gd")
 const ShieldView = preload("res://scripts/shield/shield_view.gd")
 const Chart = preload("res://scripts/shield/chart.gd")
 const IO = preload("res://scripts/controller/data_io.gd")
-const Lang = preload("res://scripts/ui/language.gd")
+const Lang = preload("res://scripts/shield/lang.gd")
 const Format = preload("res://scripts/shield/format.gd")
 const Omni = preload("res://scripts/shield/omni_storm.gd")
 const GraphExport = preload("res://scripts/shield/graph_export.gd")
@@ -57,6 +57,12 @@ var record_label: Label
 var channel_list: ItemList
 var chart_box: VBoxContainer
 var charts: Dictionary = {}
+var loaded: Array = [] # loaded recordings for the comparison: Recorder.load_json result + {color}
+var compare_toggle: Button
+var compare_content: VBoxContainer
+var compare_list: VBoxContainer
+var compare_status: Label
+var file_dialog: FileDialog
 var _debounce: Timer
 var _sync: bool = false
 var _status_clock: float = 0.0
@@ -65,9 +71,6 @@ var _graph_events: int = -1
 var _graph_dirty: bool = true
 
 func _ready() -> void:
-	if "--classic" in OS.get_cmdline_user_args():
-		get_tree().change_scene_to_file.call_deferred("res://scenes/main.tscn")
-		return
 	config = Config.wind_preset(Config.defaults(), "Quiet")
 	config.planet_field_enabled = true
 	config.sat_distance_m = 12.0 * config.radius_m
@@ -338,9 +341,87 @@ func _build_recording(parent: VBoxContainer) -> void:
 		channel_list.add_item("%s [%s]" % [item.label, item.unit])
 		if item.key in Recorder.DEFAULT_CHANNELS: channel_list.select(channel_list.item_count - 1, false)
 	channel_list.multi_selected.connect(func(_index: int, _selected: bool): _graph_dirty = true)
-	_label(parent, "시간 그래프 · 초록/빨강 세로선은 위성 켜짐/꺼짐 시점", 11)
+	_build_compare(parent)
+	_label(parent, "시간 그래프 · 초록/빨강 세로선은 현재 기록의 위성 켜짐/꺼짐 시점 (불러온 기록은 자기 색의 점선)", 11)
 	chart_box = VBoxContainer.new(); chart_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; parent.add_child(chart_box)
 	_button(parent, "내보내기 · CSV + JSON + PNG", export_results)
+
+# ---------- comparison with exported recordings ----------
+
+func _build_compare(parent: VBoxContainer) -> void:
+	var box := VBoxContainer.new(); parent.add_child(box)
+	compare_toggle = Button.new(); compare_toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT; compare_toggle.toggle_mode = true; compare_toggle.button_pressed = false
+	box.add_child(compare_toggle)
+	compare_content = VBoxContainer.new(); compare_content.visible = false; box.add_child(compare_content)
+	compare_toggle.toggled.connect(func(open: bool): compare_content.visible = open; _compare_title())
+	var row := HBoxContainer.new(); compare_content.add_child(row)
+	_button(row, "기록 불러오기", func(): file_dialog.popup_centered_ratio(0.7))
+	_button(row, "모두 지우기", clear_loaded)
+	_button(row, "비교 PNG 저장", export_compare_png)
+	_label(compare_content, "내보낸 record-*.json을 겹쳐 봅니다. 현재 기록이 없어도 비교할 수 있습니다. 이름 칸을 고치면 범례가 바뀝니다.", 11)
+	compare_status = _label(compare_content, "", 11); compare_status.modulate = Color("edb874")
+	compare_list = VBoxContainer.new(); compare_content.add_child(compare_list)
+	file_dialog = FileDialog.new(); file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES; file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	file_dialog.title = "기록 JSON 선택"; file_dialog.filters = PackedStringArray(["*.json ; 기록 JSON"]); file_dialog.current_dir = IO.directory()
+	file_dialog.files_selected.connect(load_recordings)
+	add_child(file_dialog)
+	_compare_title()
+
+func _compare_title() -> void:
+	var open: bool = compare_content.visible
+	compare_toggle.text = "%s  기록 비교 · 불러온 기록 %d개" % ["▾" if open else "▸", loaded.size()]
+
+## Loads exported recording JSON files; bad files are skipped with a Korean message. Returns the messages.
+func load_recordings(paths: PackedStringArray) -> PackedStringArray:
+	var messages := PackedStringArray()
+	for path in paths:
+		var known := false
+		for item in loaded: known = known or item.path == path
+		if known: messages.append("%s: 이미 불러온 기록입니다." % path.get_file()); continue
+		if loaded.size() >= Recorder.MAX_LOADED: messages.append("%s: 한 번에 비교할 수 있는 기록은 최대 %d개입니다." % [path.get_file(), Recorder.MAX_LOADED]); continue
+		var rec := Recorder.load_json(path)
+		if rec.has("error"): messages.append(rec.error); continue
+		var used: Array = []
+		for item in loaded: used.append(item.color)
+		rec["color"] = Recorder.CURRENT_COLOR
+		for color in Recorder.COMPARE_COLORS:
+			if not color in used: rec["color"] = color; break
+		loaded.append(rec)
+	compare_status.text = "
+".join(messages)
+	if not messages.is_empty(): _message(messages[0])
+	_compare_changed()
+	return messages
+
+func remove_loaded(index: int) -> void:
+	if index < 0 or index >= loaded.size(): return
+	loaded.remove_at(index)
+	_compare_changed()
+
+func clear_loaded() -> void:
+	loaded.clear()
+	compare_status.text = ""
+	_compare_changed()
+
+func _compare_changed() -> void:
+	_graph_dirty = true
+	_compare_title()
+	for child in compare_list.get_children(): compare_list.remove_child(child); child.queue_free()
+	for i in range(loaded.size()):
+		var item: Dictionary = loaded[i]
+		var card := VBoxContainer.new(); compare_list.add_child(card)
+		var row := HBoxContainer.new(); card.add_child(row)
+		var swatch := ColorRect.new(); swatch.color = item.color; swatch.custom_minimum_size = Vector2(14, 14); swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(swatch)
+		var name_edit := LineEdit.new(); name_edit.text = item.name; name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL; name_edit.tooltip_text = item.path; row.add_child(name_edit)
+		name_edit.text_changed.connect(func(text: String): item.name = text if not text.strip_edges().is_empty() else item.path.get_file().get_basename(); _graph_dirty = true)
+		_button(row, "✕", func(): remove_loaded(loaded.find(item))).tooltip_text = "이 기록 제거"
+		var info := _label(card, Recorder.describe(item, config), 11); info.modulate = Color("9db3cc")
+
+func export_compare_png() -> void:
+	var keys := selected_channels()
+	var path := IO.directory().path_join("compare-" + IO.stamp() + ".png")
+	var error: String = runner.recorder.save_png(path, keys if not keys.is_empty() else Recorder.DEFAULT_CHANNELS, loaded)
+	_message(error if not error.is_empty() else "비교 그래프 저장: " + path)
 
 func _responsive() -> void:
 	if left_scroll == null: return
@@ -471,7 +552,7 @@ func reset_simulation() -> void:
 	config = _prepared(config)
 	var error: String = runner.configure(config)
 	if not error.is_empty(): _message(error); return
-	view.trails.clear()
+	view.clear_trails()
 	_update_theory(); _sync_inputs()
 	runner.set_playing(was_playing)
 	play_button.text = "⏸ 정지" if was_playing else "▶ 재생"
@@ -592,12 +673,12 @@ func _update_graph() -> void:
 			var chart: Control = Chart.new(); chart.x_title = "기록 경과 시간 · s"; chart.y_title = Recorder.label_of(key)
 			chart.custom_minimum_size = Vector2(220, 170); chart.empty_text = "기록을 시작하면 표시됩니다"
 			chart_box.add_child(chart); charts[key] = chart
-		charts[key].set_data(Recorder.series_for(key, all_rows, Recorder.COLORS[i % Recorder.COLORS.size()]), Recorder.event_markers(all_events))
+		charts[key].set_data(Recorder.compare_series(key, all_rows, loaded, Recorder.COLORS[i % Recorder.COLORS.size()]), Recorder.compare_markers(all_events, loaded))
 		chart_box.move_child(charts[key], i)
 
 func export_results() -> void:
 	var keys := selected_channels()
-	var result: Dictionary = runner.export_recording(keys if not keys.is_empty() else Recorder.DEFAULT_CHANNELS)
+	var result: Dictionary = runner.export_recording(keys if not keys.is_empty() else Recorder.DEFAULT_CHANNELS, loaded)
 	_message(result.get("error", "기록 저장: " + result.get("csv", "") + " (+ .json, .png)"))
 
 func save_settings() -> void:

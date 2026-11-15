@@ -40,27 +40,6 @@ try {
     foreach ($notice in @('Apache-2.0.txt','SWMF-data-LICENSE.txt')) {
         Copy-Item -LiteralPath (Join-Path $root ('native\licenses\' + $notice)) -Destination $licenseDir -Force
     }
-    $mhdDestination = Join-Path $build 'mhd'
-    New-Item -ItemType Directory -Path $mhdDestination -Force | Out-Null
-    foreach ($program in @('mhd_launcher.exe','BATSRUS.exe','PostIDL.exe')) {
-        Copy-Item -LiteralPath (Join-Path $root ('native\mhd\' + $program)) -Destination $mhdDestination -Force
-    }
-    Copy-Item -LiteralPath (Join-Path $root '.runtime\toolchain\w64devkit\COPYING.MinGW-w64-runtime.txt') -Destination (Join-Path $licenseDir 'MHD-MinGW-runtime.txt') -Force
-    foreach ($repo in @('BATSRUS','BATSRUS\share','BATSRUS\util','BATSRUS\srcBATL')) {
-        $licenseName = 'MHD-' + ($repo.Replace('\','-')) + '-LICENSE.txt'
-        Copy-Item -LiteralPath (Join-Path $root ('.runtime\solvers\' + $repo + '\LICENSE.txt')) -Destination (Join-Path $licenseDir $licenseName) -Force
-    }
-    Copy-Item -LiteralPath (Join-Path $root 'native\mhd\provenance.json') -Destination $mhdDestination -Force
-    $researchDestination = Join-Path $build 'data\research'
-    New-Item -ItemType Directory -Path $researchDestination -Force | Out-Null
-    foreach ($dataset in @('omni-event.json','example-observer-track.json','matched-20230424.json','mms1-20230424-track.json','earth-pressure-pulse.in','event-driver-20230424.json','event-driver-20230424.manifest.json','event-mms1-trajectory.json','earth-event-20230424.in','event-observations-20230424.json','event-constant-observer-20230424.json','event-comparison-20230424.json')) {
-        Copy-Item -LiteralPath (Join-Path $root ('assets\research\' + $dataset)) -Destination $researchDestination -Force
-    }
-    Copy-Item -LiteralPath (Join-Path $root 'GLOSSARY.md') -Destination $build -Force
-    $comparisonReport = Join-Path $root 'reports\fidelity-20261017\.data-app-offline\exports\fidelity-report.html'
-    if (Test-Path -LiteralPath $comparisonReport) {
-        Copy-Item -LiteralPath $comparisonReport -Destination (Join-Path $build '실측-비교-보고서.html') -Force
-    }
     Write-Output "Built: $(Join-Path $build 'SolarWindLab.exe')"
 } finally {
     [IO.File]::WriteAllText($presetPath, $original, [Text.UTF8Encoding]::new($false))

@@ -1,4 +1,4 @@
-"""Workspace-local compiler/NVRTC setup. Scientific data: import_research_data.py."""
+"""Workspace-local compiler/NVRTC setup. """
 import concurrent.futures, hashlib, json, pathlib, urllib.request, zipfile
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 DEST=ROOT/'.runtime'/'toolchain'

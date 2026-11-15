@@ -1,6 +1,0 @@
-geometry,distance_m,level,target_pct,field_model,measurement_kind,planet_field_enabled,comparison,excluded_points,min_moment_ci,min_moment_mean,max_tested,status,theory_required_moment,overflow_warning
-Dipole,76452000.0,Quiet,50.0,confined,gate,false,false,1,25118864315095720000.0,6109249488787007488.0,15848931924611109000000.0,도달 · 1점 제외(수치/표본/미리보기),3273727009156216900000.0,true
-Dipole,76452000.0,Quiet,50.0,confined,gate,false,true,2,100000000000000000000.0,100000000000000000000.0,30000000000000000000000.0,도달 · 2점 제외(수치/표본/미리보기),3273727009156216900000.0,true
-Dipole,76452000.0,Quiet,50.0,confined,planet_exposure,true,false,0,15848931924611109000000.0,11933411275367969000000.0,15848931924611109000000.0,도달,3273727009156216900000.0,false
-Dipole,76452000.0,Quiet,50.0,vacuum,gate,false,false,4,,,398107170553498550000000.0,시험 범위에서 미도달 · 4점 제외(수치/표본/미리보기),3273727009156216900000.0,true
-Dipole,76452000.0,Quiet,50.0,vacuum,gate,false,true,3,,,30000000000000000000000.0,기준 통과 없음 · N/A · 3점 제외(수치/표본/미리보기),3273727009156216900000.0,true

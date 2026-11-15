@@ -95,6 +95,6 @@ func run() -> void:
 			for i in range(30):
 				if not engine.step():check(false,"Benchmark step: "+engine.last_error);break
 			timings[mode]=float(Time.get_ticks_usec()-started)/1000.0
-	IO.write_json("res://docs/validation/native-acceleration-results.json",{"passed":cases.size()-failed,"failed":failed,"checks":cases,"gpu_backend":backend_seen,"maximum_position_error_m":maximum_position_error_m,"maximum_velocity_error_m_s":maximum_velocity_error_m_s,"timing_30_steps_160_tracers_ms":timings,"scope":"new native/CUDA Float64 kernel and actual latitude accumulation; no claim of MHD or observational equivalence"})
+	IO.write_json("user://native-acceleration-results.json",{"passed":cases.size()-failed,"failed":failed,"checks":cases,"gpu_backend":backend_seen,"maximum_position_error_m":maximum_position_error_m,"maximum_velocity_error_m_s":maximum_velocity_error_m_s,"timing_30_steps_160_tracers_ms":timings,"scope":"new native/CUDA Float64 kernel and actual latitude accumulation; no claim of MHD or observational equivalence"})
 	print("VERIFICATION: %d passed, %d failed" % [cases.size()-failed,failed])
 	quit(0 if failed==0 else 1)

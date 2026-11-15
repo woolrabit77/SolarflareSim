@@ -7,9 +7,15 @@ const IO = preload("res://scripts/controller/data_io.gd")
 const Chart = preload("res://scripts/shield/chart.gd")
 const GraphExport = preload("res://scripts/shield/graph_export.gd")
 const Solar = preload("res://scripts/physics/solar_source.gd")
+const Config = preload("res://scripts/model/config.gd")
+const Format = preload("res://scripts/shield/format.gd")
 const SCHEMA := "solar-wind-recording"
 const SCHEMA_VERSION := 1
 const MAX_ROWS := 200000
+## Colours of loaded recordings in the comparison (the current recording is CURRENT_COLOR).
+const COMPARE_COLORS := [Color("f0c05a"), Color("f58f9b"), Color("98d98e"), Color("b3a0ef"), Color("65d2df"), Color("e98b4e"), Color("8fabef")]
+const CURRENT_COLOR := Color("e6eef8")
+const MAX_LOADED := 7
 const COLORS := [Color("65d2df"), Color("e9b978"), Color("f58f9b"), Color("8fabef"), Color("b3a0ef"), Color("98d98e")]
 
 ## kind: "state" = value at the sample time, "cumulative" = since recording start,
@@ -293,19 +299,44 @@ static func event_markers(event_list: Array) -> Array:
 		marks.append({"axis": 0, "value": item.elapsed_s, "label": "위성 ON" if on else "위성 OFF", "color": Color("6fdc9a") if on else Color("f08d86")})
 	return marks
 
+## Series for the comparison: the current recording (if it has rows) plus every
+## loaded recording {name, rows, events, color}. Without loaded recordings this is
+## the plain single series in `base_color`.
+static func compare_series(key: String, current_rows: Array, loaded: Array, base_color: Color, max_points: int = 1500) -> Array:
+	if loaded.is_empty(): return series_for(key, current_rows, base_color, max_points)
+	var all: Array = []
+	if not current_rows.is_empty():
+		var current: Array = series_for(key, current_rows, CURRENT_COLOR, max_points)
+		current[0].name = "현재 기록"
+		all.append(current[0])
+	for item in loaded:
+		var one: Array = series_for(key, item.rows, item.color, max_points)
+		one[0].name = item.name
+		all.append(one[0])
+	return all
+
+## Satellite on/off markers: the current recording in green/red, loaded ones in their own colour.
+static func compare_markers(event_list: Array, loaded: Array) -> Array:
+	var marks: Array = event_markers(event_list)
+	for item in loaded:
+		for event in item.events:
+			var on: bool = event.get("shield_on", true)
+			marks.append({"axis": 0, "value": event.elapsed_s, "label": "ON" if on else "OFF", "color": item.color})
+	return marks
+
 ## One chart per selected channel (units differ), stacked in the UI and in the PNG.
-static func make_chart(key: String, row_list: Array, event_list: Array, color: Color) -> Control:
+static func make_chart(key: String, row_list: Array, event_list: Array, color: Color, loaded: Array = []) -> Control:
 	var chart: Control = Chart.new()
 	chart.x_title = "기록 경과 시간 · s"
 	chart.y_title = label_of(key)
-	chart.set_data(series_for(key, row_list, color), event_markers(event_list))
+	chart.set_data(compare_series(key, row_list, loaded, color), compare_markers(event_list, loaded))
 	return chart
 
-func charts_for(keys: Array) -> Array:
+func charts_for(keys: Array, loaded: Array = []) -> Array:
 	var all_rows := rows_since(0)
 	var all_events := events_copy()
 	var charts: Array = []
-	for i in range(keys.size()): charts.append(make_chart(keys[i], all_rows, all_events, COLORS[i % COLORS.size()]))
+	for i in range(keys.size()): charts.append(make_chart(keys[i], all_rows, all_events, COLORS[i % COLORS.size()], loaded))
 	return charts
 
 # ---------- export ----------
@@ -345,19 +376,20 @@ func save_json(path: String) -> String:
 	data["rows"] = rows_since(0)
 	return IO.write_json(path, data)
 
-func save_png(path: String, keys: Array = DEFAULT_CHANNELS) -> String:
-	var charts := charts_for(keys)
+func save_png(path: String, keys: Array = DEFAULT_CHANNELS, loaded: Array = []) -> String:
+	var charts := charts_for(keys, loaded)
 	var result := GraphExport.save_png_stack(charts, path)
 	for chart in charts: chart.free()
 	return result
 
 ## Writes <prefix>-<stamp>.csv/.json/.png into the app export directory.
-func export_all(keys: Array = DEFAULT_CHANNELS, prefix: String = "record") -> Dictionary:
+## CSV and JSON hold the current recording only; the PNG also shows `loaded` recordings.
+func export_all(keys: Array = DEFAULT_CHANNELS, prefix: String = "record", loaded: Array = []) -> Dictionary:
 	if row_count() == 0: return {"error": "내보낼 기록이 없습니다."}
 	var base := IO.directory().path_join(prefix + "-" + IO.stamp())
 	var failure := save_csv(base + ".csv")
 	if failure.is_empty(): failure = save_json(base + ".json")
-	if failure.is_empty(): failure = save_png(base + ".png", keys)
+	if failure.is_empty(): failure = save_png(base + ".png", keys, loaded)
 	return {"error": failure} if not failure.is_empty() else {"csv": base + ".csv", "json": base + ".json", "png": base + ".png"}
 
 ## Parses a CSV written by save_csv: {keys, units, rows: [ {key: value or NAN} ]}.
@@ -379,3 +411,90 @@ static func read_csv(path: String) -> Dictionary:
 		for i in range(keys.size()): row[keys[i]] = cells[i].to_float() if not cells[i].is_empty() else NAN
 		parsed.append(row)
 	return {"keys": keys, "units": units, "rows": parsed}
+
+# ---------- loading exported recordings ----------
+
+static func _number(value: Variant) -> float:
+	return float(value) if (value is float or value is int) else NAN
+
+## Reads and validates a JSON written by save_json. Returns {error} (Korean message) or
+## {name, path, state, duration_s, interval_s, dt_s, warmup_s, sample_count, config, channels, rows, events, start_shield_on}.
+## null/NaN cells become NAN (gaps in the charts); rows without a finite elapsed_s are dropped.
+static func load_json(path: String) -> Dictionary:
+	var file_name := path.get_file()
+	if not FileAccess.file_exists(path): return {"error": "%s: 파일을 열 수 없습니다." % file_name}
+	# Not IO.read_json: a recording's own metadata has an "error" key.
+	var parser := JSON.new()
+	if parser.parse(FileAccess.get_file_as_string(path)) != OK or not parser.data is Dictionary: return {"error": "%s: JSON 형식이 올바르지 않습니다. (%s)" % [file_name, parser.get_error_message()]}
+	var data: Dictionary = parser.data
+	if str(data.get("schema", "")) != SCHEMA: return {"error": "%s: 기록 파일이 아닙니다(schema가 %s이(가) 아님)." % [file_name, SCHEMA]}
+	var version: Variant = data.get("version")
+	if not (version is float or version is int) or int(version) != SCHEMA_VERSION: return {"error": "%s: 지원하지 않는 기록 버전입니다(%s, 지원: %d)." % [file_name, str(version), SCHEMA_VERSION]}
+	var meta_channels: Variant = data.get("channels")
+	if not meta_channels is Array or meta_channels.is_empty(): return {"error": "%s: 채널 목록(channels)이 없습니다." % file_name}
+	var keys: Array = []
+	for item in meta_channels:
+		if not item is Dictionary or not item.get("key") is String: return {"error": "%s: 채널 목록의 형식이 올바르지 않습니다." % file_name}
+		keys.append(item.key)
+	if not "elapsed_s" in keys: return {"error": "%s: 채널 목록에 elapsed_s(기록 경과 시간)가 없습니다." % file_name}
+	var known := 0
+	for item in CHANNELS: if item.key in keys: known += 1
+	if known == 0: return {"error": "%s: 알려진 측정 채널이 하나도 없습니다." % file_name}
+	var raw_rows: Variant = data.get("rows")
+	if not raw_rows is Array: return {"error": "%s: 표본(rows)이 없습니다." % file_name}
+	var parsed: Array = []
+	for raw in raw_rows:
+		if not raw is Dictionary: continue
+		var row := {}
+		for key in keys:
+			var value: Variant = raw.get(key)
+			row[key] = value if value is bool else _number(value)
+		if not is_finite(row.elapsed_s): continue
+		parsed.append(row)
+	if parsed.is_empty(): return {"error": "%s: 사용할 수 있는 표본이 없습니다." % file_name}
+	var parsed_events: Array = []
+	var raw_events: Variant = data.get("events", [])
+	if raw_events is Array:
+		for raw in raw_events:
+			if not raw is Dictionary or not is_finite(_number(raw.get("elapsed_s"))): continue
+			parsed_events.append({"elapsed_s": float(raw.elapsed_s), "shield_on": bool(raw.get("shield_on", true)), "kind": str(raw.get("kind", "shield"))})
+	var start_on: bool = parsed[0].get("shield_on", true) if parsed[0].get("shield_on") is bool else true
+	if parsed[0].get("shield_on") is float: start_on = parsed[0].shield_on >= 0.5
+	var config: Variant = data.get("config", {})
+	return {"name": path.get_file().get_basename(), "path": path, "state": str(data.get("state", "")),
+		"duration_s": _number(data.get("duration_s")), "interval_s": _number(data.get("interval_s")), "dt_s": _number(data.get("dt_s")), "warmup_s": _number(data.get("warmup_s")),
+		"sample_count": parsed.size(), "config": config if config is Dictionary else {}, "channels": keys, "rows": parsed, "events": parsed_events, "start_shield_on": start_on}
+
+## "위성 ON → OFF 1회 전환" style summary of a recording.
+static func satellite_summary(rec: Dictionary) -> String:
+	var n: int = rec.events.size()
+	var start: String = "ON" if rec.start_shield_on else "OFF"
+	if n == 0: return "위성 %s 유지" % start
+	var last: Dictionary = rec.events.back()
+	return "위성 %s → %s · 전환 %d회" % [start, "ON" if last.shield_on else "OFF", n]
+
+static func wind_level(c: Dictionary) -> String:
+	for level in Config.WIND:
+		var w: Array = Config.WIND[level]
+		if c.get("density_1au_m3") == w[0] and c.get("speed_m_s") == w[1] and c.get("temperature_1au_k") == w[2] and c.get("imf_1au_t") == w[3]: return str(level)
+	return ""
+
+## Short label of the configuration values of `c` that differ from `current`.
+static func config_diff(c: Dictionary, current: Dictionary) -> String:
+	if c.is_empty(): return "설정 정보 없음"
+	var parts: PackedStringArray = []
+	var radius: float = float(c.get("radius_m", 1.0))
+	var current_radius: float = float(current.get("radius_m", radius))
+	if c.get("sat_moment_am2") != current.get("sat_moment_am2") and c.has("sat_moment_am2"): parts.append("m=%s A·m²" % Format.number(float(c.sat_moment_am2), 3))
+	if c.has("sat_distance_m") and absf(float(c.sat_distance_m) / radius - float(current.get("sat_distance_m", 0.0)) / current_radius) > 1e-9: parts.append("거리 %s Rp" % Format.number(float(c.sat_distance_m) / radius, 3))
+	var level := wind_level(c)
+	var wind_differs := false
+	for key in ["density_1au_m3", "speed_m_s", "temperature_1au_k", "imf_1au_t"]:
+		if c.has(key) and c.get(key) != current.get(key): wind_differs = true
+	if wind_differs: parts.append("태양풍 " + (level if not level.is_empty() else "사용자 %s km/s" % Format.number(float(c.get("speed_m_s", 0.0)) / 1000.0, 3)))
+	for pair in [["geometry", "형상"], ["sat_radius_m", "위성 반지름 m"], ["sat_angle_deg", "축 방향 °"], ["planet", "행성"], ["seed", "seed"]]:
+		if c.has(pair[0]) and c.get(pair[0]) != current.get(pair[0]): parts.append("%s %s" % [pair[1], str(c[pair[0]])])
+	return ", ".join(parts) if not parts.is_empty() else "현재 설정과 동일"
+
+static func describe(rec: Dictionary, current: Dictionary) -> String:
+	return "%s s · 간격 %s s · 표본 %d · %s\n%s" % [Format.number(rec.duration_s, 4), Format.number(rec.interval_s, 4), rec.sample_count, satellite_summary(rec), config_diff(rec.config, current)]

@@ -90,33 +90,3 @@ func magnetic(p: PackedFloat64Array, t: float, shield: bool = true, layer: Strin
 		b = EM.add(b, satellite_field(p, t))
 	return b
 
-func estimates(t: float) -> Dictionary:
-	var w := wind(t)
-	if w.density <= 0.0:
-		return {"magnetopause_m": NAN, "bow_shock_m": NAN, "mach_fast_upper": NAN, "collapsed": false}
-	var pressure: float = w.dynamic_pressure + w.thermal_pressure + EM.magnetic_pressure(EM.length(w.b))
-	# Centered vacuum dipole, evaluated along the upstream axis. No current enhancement.
-	var surface_b := EM.length(planet_field(EM.vec(-config.radius_m, 0.0)))
-	var rm: float = config.radius_m * pow(EM.magnetic_pressure(surface_b) / maxf(pressure, 1e-30), 1.0 / 6.0)
-	var va2: float = pow(EM.length(w.b), 2.0) / (EM.MU0 * w.density * config.ion_mass_kg)
-	var cs2: float = (5.0 / 3.0) * w.thermal_pressure / (w.density * config.ion_mass_kg)
-	var mach: float = w.speed / sqrt(maxf(va2 + cs2, 1e-30))
-	var rb := NAN
-	# Farris/Russell gasdynamic nose-offset approximation, gamma=5/3, curvature=rm.
-	if rm >= config.radius_m and mach > 1.05:
-		var gamma := 5.0 / 3.0
-		rb = rm * (1.0 + 0.81 * ((gamma - 1.0) * mach * mach + 2.0) / ((gamma + 1.0) * (mach * mach - 1.0)))
-	return {"magnetopause_m": rm if rm >= config.radius_m else NAN, "bow_shock_m": rb, "mach_fast_upper": mach, "collapsed": rm > 0.0 and rm < config.radius_m}
-
-func satellite_estimate(t: float) -> float:
-	if not config.get("satellite_enabled", true) or config.geometry!="Dipole":
-		return NAN
-	var pos := satellite_position(t)
-	var w := wind(t,pos[0])
-	if not w.present:
-		return NAN
-	var pressure: float=w.dynamic_pressure+w.thermal_pressure+EM.magnetic_pressure(EM.length(w.b))
-	var sample := EM.add(pos,EM.vec(-config.sat_radius_m,0))
-	var b := satellite_field(sample,t)
-	var distance: float=config.sat_radius_m*pow(EM.magnetic_pressure(EM.length(b))/maxf(pressure,1e-30),1.0/6.0)
-	return distance if distance>=config.sat_radius_m else NAN

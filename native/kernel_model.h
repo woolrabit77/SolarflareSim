@@ -20,11 +20,13 @@ F V mul(V a,double b){return v3(a.x*b,a.y*b,a.z*b);}
 F double dot(V a,V b){return a.x*b.x+a.y*b.y+a.z*b.z;}
 F double norm(V a){return sqrt(dot(a,a));}
 F V cross(V a,V b){return v3(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);}
-/* pow(x,3) is computed by multiplication. Define KERNEL_EXACT_POW to get the libm pow back
- * (differs in the last bits, up to about 1e-8 relative on stored results). */
+/* pow(x,2) and pow(x,3) are computed by multiplication. Define KERNEL_EXACT_POW to get the
+ * libm pow back (differs in the last bits, up to about 1e-8 relative on stored results). */
 #ifndef KERNEL_EXACT_POW
+F double pw2(double x){return x*x;}
 F double pw3(double x){return x*x*x;}
 #else
+F double pw2(double x){return pow(x,2);}
 F double pw3(double x){return pow(x,3);}
 #endif
 F double mn(double a,double b){return a<b?a:b;}
@@ -53,7 +55,7 @@ F V satellite(const double*c,const double*s,const ModelPrep*pr,V p,V sat){
  V r=add(p,mul(sat,-1)),a=pr->sat_a,m=pr->sat_m;
  if(c[25]==0)return dipole(r,m,c[18]);
  if(c[25]==2){V o=pr->sat_o;return add(dipole(add(r,o),m,c[18]*0.5),dipole(add(r,mul(o,-1)),mul(m,-1),c[18]*0.5));}
- if(c[25]==1){double axial=dot(r,a);V radial=add(r,mul(a,-axial));double rho=norm(radial);if(rho<1e-20||pow(rho-c[18],2)+axial*axial>pow(c[18]*0.25,2))return v3(0,0,0);return mul(cross(a,radial),1.25663706212e-6*c[19]/(6.28318530717958647692*rho*rho));}
+ if(c[25]==1){double axial=dot(r,a);V radial=add(r,mul(a,-axial));double rho=norm(radial);if(rho<1e-20||pw2(rho-c[18])+axial*axial>pw2(c[18]*0.25))return v3(0,0,0);return mul(cross(a,radial),1.25663706212e-6*c[19]/(6.28318530717958647692*rho*rho));}
  V result=v3(0,0,0);for(int i=0;i<(int)c[49];i++){const double*q=s+i*6;result=add(result,dipole(add(r,v3(-q[0],-q[1],0)),pr->src_m[i],q[2]));}return result;
 }
 F void wind(const double*c,const ModelPrep*pr,double t,double x,V*b,V*e){
@@ -100,15 +102,15 @@ F void advance_one(const double*c,const double*s,double*p){
   double check_radius=c[0],minimum=1e300,fraction=2;
   if(!((old.x>check_radius&&np.x>check_radius)||(old.x< -check_radius&&np.x< -check_radius)||(old.y>check_radius&&np.y>check_radius)||(old.y< -check_radius&&np.y< -check_radius))){
    double nearest=clampd(-(old.x*dx+old.y*dy)/mx(denom,1e-30),0,1);
-   minimum=sqrt(pow(old.x+nearest*dx,2)+pow(old.y+nearest*dy,2));
+   minimum=sqrt(pw2(old.x+nearest*dx)+pw2(old.y+nearest*dy));
   }
-  if(minimum<=c[0]){double qb=2*(old.x*dx+old.y*dy),qc=pow(norm(old),2)-c[0]*c[0];fraction=clampd((-qb-sqrt(mx(qb*qb-4*denom*qc,0)))/mx(2*denom,1e-30),0,1);}
+  if(minimum<=c[0]){double qb=2*(old.x*dx+old.y*dy),qc=pw2(norm(old))-c[0]*c[0];fraction=clampd((-qb-sqrt(mx(qb*qb-4*denom*qc,0)))/mx(2*denom,1e-30),0,1);}
   double planet_fraction=fraction,satellite_fraction=2;
   if(c[27]&&c[SHIELD_SATELLITE_ABSORBING]){
    V a=add(old,mul(tn.sat,-1)),b=add(np,mul(satpos(c,now+h),-1)),d=add(b,mul(a,-1));
    if(!((a.x>c[18]&&b.x>c[18])||(a.x< -c[18]&&b.x< -c[18])||(a.y>c[18]&&b.y>c[18])||(a.y< -c[18]&&b.y< -c[18]))){
     double dd=d.x*d.x+d.y*d.y,nearest_fraction=clampd(-(a.x*d.x+a.y*d.y)/mx(dd,1e-30),0,1);
-    double closest=sqrt(pow(a.x+nearest_fraction*d.x,2)+pow(a.y+nearest_fraction*d.y,2));
+    double closest=sqrt(pw2(a.x+nearest_fraction*d.x)+pw2(a.y+nearest_fraction*d.y));
     if(closest<=c[18]){double qb=2*(a.x*d.x+a.y*d.y),qc=a.x*a.x+a.y*a.y-c[18]*c[18];satellite_fraction=clampd((-qb-sqrt(mx(qb*qb-4*dd*qc,0)))/mx(2*dd,1e-30),0,1);}
    }
    fraction=mn(fraction,satellite_fraction);

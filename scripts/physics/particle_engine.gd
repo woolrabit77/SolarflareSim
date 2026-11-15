@@ -185,14 +185,18 @@ func advance_particle(input: Dictionary, dt: float) -> Dictionary:
 			if midgyro * h <= config.gyro_limit_rad * 1.001:
 				break
 			h = minf(h * 0.5, config.gyro_limit_rad / maxf(midgyro, 1e-30))
+		var retire_limits: bool = config.get("substep_overflow", "error") == "retire"
 		if h < 1e-16 or not is_finite(h):
-			return {"error": "Numerical step underflow. State was rolled back."}
+			if retire_limits: return {"particle": p, "alive": false, "hit": false, "satellite_hit": false, "overflow": true, "elapsed": elapsed, "number": event_number, "energy": event_energy, "count": event_count, "deflection": event_deflection, "gyro": angle_max}
+			return {"error":"Numerical step underflow. State was rolled back."}
 		var old_position: PackedFloat64Array = p.p
 		var new_velocity := EM.boris_velocity(p.v, wm.e, bm, qm, h)
 		var new_position := EM.add(midpoint, EM.mul(new_velocity, h * 0.5))
 		new_position[2] = 0.0
 		if not is_finite(EM.length(new_velocity)) or EM.length(new_velocity) > 0.1 * 299792458.0:
-			return {"error": "Nonrelativistic validity limit (v > 0.1 c) or non-finite state. Reduce temperature/field/dt."}
+			# Outside the nonrelativistic model: retire this particle, keep the run going.
+			if retire_limits: return {"particle": p, "alive": false, "hit": false, "satellite_hit": false, "overflow": true, "elapsed": elapsed, "number": event_number, "energy": event_energy, "count": event_count, "deflection": event_deflection, "gyro": angle_max}
+			return {"error":"Nonrelativistic validity limit (v > 0.1 c) or non-finite state. Reduce temperature/field/dt."}
 		angle_max = maxf(angle_max, absf(qm) * EM.length(bm) * h)
 		# Segment-circle intersection prevents particles tunneling through the planet.
 		var dx: float = new_position[0] - old_position[0]
@@ -377,12 +381,11 @@ func measurement_area(epoch: float) -> float:
 
 func telemetry() -> Dictionary:
 	var w: Dictionary = fields.wind(time_s)
-	var estimate: Dictionary = fields.estimates(time_s)
 	var area: float = measurement_area(time_s) # times 1 m extrusion depth
 	var arrival := Solar.first_arrival(config, fields.domain().xmin)
 	var measurement_time := maxf(time_s - measurement_epoch_s, 0.0)
 	var normalization: float = area * measurement_time
-	return {"time_s": time_s, "measurement_elapsed_s": measurement_time, "solar_arrival_s": arrival, "dt_s": config.dt_s, "active_tracers": active_particle_count(), "crossing_tracers": measured_tracers, "number_crossed": measured_number, "energy_crossed_j": measured_energy_j, "measurement_area_m2": area, "measurement_number_sq": measured_number_sq, "measurement_energy_sq": measured_energy_sq, "particle_flux_m2_s": measured_number / normalization if normalization > 0 else NAN, "energy_flux_w_m2": measured_energy_j / normalization if normalization > 0 else NAN, "deflection_deg": deflection_sum_deg / measured_tracers if measured_tracers > 0 else NAN, "impacts": impacts, "satellite_impacts": satellite_impacts, "overflow_retired": overflow_retired, "density_m3": w.density, "speed_m_s": w.speed, "temperature_k": w.temperature, "dynamic_pressure_pa": w.dynamic_pressure, "thermal_pressure_pa": w.thermal_pressure, "magnetopause_m": estimate.magnetopause_m, "bow_shock_m": estimate.bow_shock_m, "max_gyro_angle_rad": max_gyro_angle}
+	return {"time_s": time_s, "measurement_elapsed_s": measurement_time, "solar_arrival_s": arrival, "dt_s": config.dt_s, "active_tracers": active_particle_count(), "crossing_tracers": measured_tracers, "number_crossed": measured_number, "energy_crossed_j": measured_energy_j, "measurement_area_m2": area, "measurement_number_sq": measured_number_sq, "measurement_energy_sq": measured_energy_sq, "particle_flux_m2_s": measured_number / normalization if normalization > 0 else NAN, "energy_flux_w_m2": measured_energy_j / normalization if normalization > 0 else NAN, "deflection_deg": deflection_sum_deg / measured_tracers if measured_tracers > 0 else NAN, "impacts": impacts, "satellite_impacts": satellite_impacts, "overflow_retired": overflow_retired, "density_m3": w.density, "speed_m_s": w.speed, "temperature_k": w.temperature, "dynamic_pressure_pa": w.dynamic_pressure, "thermal_pressure_pa": w.thermal_pressure, "max_gyro_angle_rad": max_gyro_angle}
 
 func snapshot() -> Dictionary:
 	flush_batch_particles()

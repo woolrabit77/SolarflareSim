@@ -4,8 +4,8 @@ exports/
 build/
 *.tmp
 tools/__pycache__/
-reports/**/node_modules/
 *.pdb
 .scratch/**/__pycache__/
 __pycache__/
 *.bak
+*.old
