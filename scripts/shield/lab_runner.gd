@@ -4,11 +4,15 @@ extends Node
 const Simulation = preload("res://scripts/controller/simulation.gd")
 const Config = preload("res://scripts/model/config.gd")
 const Recorder = preload("res://scripts/shield/recorder.gd")
+const Ensemble = preload("res://scripts/shield/ensemble.gd")
 signal published
 signal failed(message: String)
 signal recording_changed
+## Emitted (on the main thread) when an ensemble has finished, was cancelled or failed.
+signal ensemble_changed
 var sim: RefCounted
 var recorder: RefCounted = Recorder.new()
+var ensemble: RefCounted
 var frame: Dictionary = {}
 var playing: bool = false
 var speed: float = 100.0
@@ -25,6 +29,7 @@ var _was_active: bool = false
 
 func configure(c: Dictionary) -> String:
 	stop_recording()
+	cancel_ensemble()
 	finish_task()
 	var error := Config.validate(c)
 	if not error.is_empty(): return error
@@ -38,6 +43,7 @@ func configure(c: Dictionary) -> String:
 	return sim.last_error
 
 func _process(delta: float) -> void:
+	if ensemble != null and ensemble.state == "running" and ensemble.poll(): ensemble_changed.emit()
 	if fast_task_id >= 0:
 		if WorkerThreadPool.is_task_completed(fast_task_id): _finish_fast()
 		return
@@ -139,11 +145,13 @@ func apply_satellite(patch: Dictionary) -> String:
 
 ## Starts a recording. Live: the normal play loop drives it and the view updates.
 ## Fast: no rendering, native multi-step stepping on a worker thread.
-func start_recording(duration_s: float, interval_s: float, warmup_s: float, fast: bool) -> String:
+## options: Recorder.start options (smooth_window, gate_fraction, zones_rp, schedule).
+func start_recording(duration_s: float, interval_s: float, warmup_s: float, fast: bool, options: Dictionary = {}) -> String:
 	if sim == null: return "계산이 준비되지 않았습니다."
 	if fast_task_id >= 0 or recorder.active(): return "이미 기록 중입니다."
+	if ensemble != null and ensemble.state == "running": return "반복 실행 중에는 기록할 수 없습니다."
 	set_playing(false)
-	var error: String = recorder.start(sim, duration_s, interval_s, warmup_s, fast)
+	var error: String = recorder.start(sim, duration_s, interval_s, warmup_s, fast, options)
 	if not error.is_empty(): return error
 	_was_active = true
 	if fast:
@@ -173,12 +181,34 @@ func _finish_fast() -> void:
 	fast_task_id = -1
 	sim.busy = false
 	_was_active = false
+	# A worker that died on a script error leaves the recorder "active": end it as an error, rows kept.
+	if recorder.active(): recorder.abort("고속 기록 작업이 비정상적으로 끝났습니다.")
 	_publish()
 	if recorder.state == "error": failed.emit(recorder.error)
 	recording_changed.emit()
 
 func recording_busy() -> bool:
 	return recorder.active() or fast_task_id >= 0
+
+# ---------- ensemble (repeated runs) ----------
+
+## Repeats the current configuration for `runs` seeds in the background (own simulations; the
+## displayed one is untouched). Poll `ensemble.progress()`; `ensemble_changed` fires when done.
+## options: Recorder options plus seed_step, concurrency, keep_runs (see Ensemble).
+func start_ensemble(runs: int, duration_s: float, interval_s: float, warmup_s: float = 0.0, options: Dictionary = {}) -> String:
+	if sim == null: return "계산이 준비되지 않았습니다."
+	if recording_busy(): return "기록 중에는 반복 실행을 시작할 수 없습니다."
+	if ensemble != null and ensemble.state == "running": return "이미 반복 실행 중입니다."
+	ensemble = Ensemble.new()
+	var error: String = ensemble.start(sim.config.duplicate(true), runs, duration_s, interval_s, warmup_s, options)
+	if not error.is_empty(): ensemble = null
+	return error
+
+func cancel_ensemble() -> void:
+	if ensemble != null and ensemble.state == "running":
+		ensemble.cancel()
+		ensemble.wait()
+		ensemble_changed.emit()
 
 func export_recording(keys: Array = Recorder.DEFAULT_CHANNELS, loaded: Array = []) -> Dictionary:
 	finish_task()
@@ -213,6 +243,7 @@ func _publish() -> void:
 func _exit_tree() -> void:
 	playing = false
 	recorder.cancel()
+	if ensemble != null: ensemble.shutdown()
 	finish_task()
 	if fast_task_id >= 0:
 		WorkerThreadPool.wait_for_task_completion(fast_task_id)

@@ -1,0 +1,851 @@
+{
+  "channels": [
+    {
+      "default": false,
+      "desc": "측정면을 지난 이온의 가중 수를 측정면 면적과 측정 시작 후 경과 시간으로 나눈 누적 평균입니다.",
+      "group": "gate",
+      "key": "particle_flux_m2_s",
+      "kind": "cumulative",
+      "label": "입자 플럭스 · 누적 평균",
+      "role": "",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "측정면을 지난 이온의 운동에너지 합을 면적과 경과 시간으로 나눈 누적 평균입니다.",
+      "group": "gate",
+      "key": "energy_flux_w_m2",
+      "kind": "cumulative",
+      "label": "에너지 플럭스 · 누적 평균",
+      "role": "",
+      "unit": "W m^-2"
+    },
+    {
+      "default": false,
+      "desc": "직전 표본 이후 구간에서 측정면을 지난 이온의 가중 수를 면적과 구간 길이로 나눈 값입니다.",
+      "group": "gate",
+      "key": "interval_particle_flux_m2_s",
+      "kind": "interval",
+      "label": "입자 플럭스 · 구간",
+      "role": "",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "직전 표본 이후 구간에서 측정면을 지난 이온의 운동에너지를 면적과 구간 길이로 나눈 값입니다.",
+      "group": "gate",
+      "key": "interval_energy_flux_w_m2",
+      "kind": "interval",
+      "label": "에너지 플럭스 · 구간",
+      "role": "",
+      "unit": "W m^-2"
+    },
+    {
+      "default": false,
+      "desc": "측정 시작 후 측정면을 지난 이온의 가중 수(실제 입자 수에 해당)의 누적입니다.",
+      "group": "gate",
+      "key": "number_crossed",
+      "kind": "cumulative",
+      "label": "측정 통과 입자 수 · 가중 누적",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 측정면을 지난 이온의 가중 수입니다.",
+      "group": "gate",
+      "key": "d_number_crossed",
+      "kind": "interval",
+      "label": "측정 통과 입자 수 · 구간",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "측정 시작 후 측정면을 지난 이온 운동에너지의 가중 누적입니다.",
+      "group": "gate",
+      "key": "energy_crossed_j",
+      "kind": "cumulative",
+      "label": "측정 통과 에너지 · 누적",
+      "role": "",
+      "unit": "J"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 측정면을 지난 이온의 운동에너지 가중 합입니다.",
+      "group": "gate",
+      "key": "d_energy_crossed_j",
+      "kind": "interval",
+      "label": "측정 통과 에너지 · 구간",
+      "role": "",
+      "unit": "J"
+    },
+    {
+      "default": false,
+      "desc": "측정 시작 후 측정면을 지난 추적 입자 개수(가중 없음)의 누적으로 통계 불확도의 근거입니다.",
+      "group": "counter",
+      "key": "crossing_tracers",
+      "kind": "cumulative",
+      "label": "측정 통과 추적 입자 · 누적",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 측정면을 지난 추적 입자 개수(가중 없음)입니다.",
+      "group": "counter",
+      "key": "d_crossing_tracers",
+      "kind": "interval",
+      "label": "측정 통과 추적 입자 · 구간",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "측정 시작 후 행성 표면에 닿은 추적 입자 개수(가중 없음)의 누적입니다.",
+      "group": "counter",
+      "key": "impacts",
+      "kind": "cumulative",
+      "label": "행성 충돌 · 누적",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 행성 표면에 닿은 추적 입자 개수입니다.",
+      "group": "counter",
+      "key": "d_impacts",
+      "kind": "interval",
+      "label": "행성 충돌 · 구간",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "측정 시작 후 위성(흡수 모드)에 닿은 추적 입자 개수의 누적입니다.",
+      "group": "counter",
+      "key": "satellite_impacts",
+      "kind": "cumulative",
+      "label": "위성 충돌 · 누적",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 위성에 닿은 추적 입자 개수입니다.",
+      "group": "counter",
+      "key": "d_satellite_impacts",
+      "kind": "interval",
+      "label": "위성 충돌 · 구간",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "표본 시각에 계산 영역 안에서 움직이는 추적 입자 개수입니다.",
+      "group": "counter",
+      "key": "active_tracers",
+      "kind": "state",
+      "label": "활성 추적 입자",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "기록 시작 후 상류 경계에서 주입된 추적 입자 개수의 누적입니다.",
+      "group": "counter",
+      "key": "injected_tracers",
+      "kind": "cumulative",
+      "label": "주입 추적 입자 · 누적",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 상류 경계에서 주입된 추적 입자 개수입니다.",
+      "group": "counter",
+      "key": "d_injected_tracers",
+      "kind": "interval",
+      "label": "주입 추적 입자 · 구간",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "계산 영역을 3번 가로지르는 시간 한도에 도달해 제거된 추적 입자의 누적입니다.",
+      "group": "counter",
+      "key": "expired_tracers",
+      "kind": "cumulative",
+      "label": "만료 추적 입자 · 누적",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 시간 한도로 제거된 추적 입자 개수입니다.",
+      "group": "counter",
+      "key": "d_expired_tracers",
+      "kind": "interval",
+      "label": "만료 추적 입자 · 구간",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "강한 자기장·고속에서 수치 한도에 걸려 계산에서 제외된 추적 입자의 누적입니다.",
+      "group": "diagnostic",
+      "key": "overflow_retired",
+      "kind": "cumulative",
+      "label": "수치 한도 퇴역 · 누적",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "한 부분 단계에서 입자가 자기장 안에서 회전한 각의 최댓값으로 수치 정확도 지표입니다.",
+      "group": "diagnostic",
+      "key": "max_gyro_angle_rad",
+      "kind": "state",
+      "label": "최대 자이로 각",
+      "role": "",
+      "unit": "rad"
+    },
+    {
+      "default": false,
+      "desc": "표본 시각 태양풍의 동압 ρu²입니다.",
+      "group": "diagnostic",
+      "key": "dynamic_pressure_pa",
+      "kind": "state",
+      "label": "태양풍 동압",
+      "role": "",
+      "unit": "Pa"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 상류 주입면으로 들어온 이온의 가중 수를 계산 영역 전체 높이와 구간 길이로 나눈 값으로 모든 주입 입자를 쓰는 기준 플럭스입니다.",
+      "group": "reference",
+      "key": "upstream_flux_ref_m2_s",
+      "kind": "interval",
+      "label": "상류 기준 플럭스 · 구간",
+      "role": "",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "기록 시작 후 주입된 이온의 가중 수를 영역 전체 높이와 경과 시간으로 나눈 누적 평균 기준 플럭스입니다.",
+      "group": "reference",
+      "key": "upstream_flux_ref_cum_m2_s",
+      "kind": "cumulative",
+      "label": "상류 기준 플럭스 · 누적 평균",
+      "role": "",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 주입된 추적 입자 수 N에 대한 푸아송 상대 오차 1/√N입니다(N=0이면 빈칸).",
+      "group": "reference",
+      "key": "upstream_flux_ref_relerr",
+      "kind": "interval",
+      "label": "상류 기준 플럭스 · 상대 오차",
+      "role": "uncertainty",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 행성 표면에 닿은 이온의 가중 수를 표면 둘레(2πR, 깊이 1 m)와 구간 길이로 나눈 값입니다.",
+      "group": "surface",
+      "key": "surface_flux_m2_s",
+      "kind": "interval",
+      "label": "표면 입자 강수 플럭스 · 구간",
+      "role": "",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "기록 시작 후 행성 표면에 닿은 이온의 가중 수를 표면 둘레와 경과 시간으로 나눈 누적 평균입니다.",
+      "group": "surface",
+      "key": "surface_flux_cum_m2_s",
+      "kind": "cumulative",
+      "label": "표면 입자 강수 플럭스 · 누적 평균",
+      "role": "",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 행성 표면에 닿은 이온의 충돌 운동에너지 합을 표면 둘레와 구간 길이로 나눈 값입니다.",
+      "group": "surface",
+      "key": "surface_energy_flux_w_m2",
+      "kind": "interval",
+      "label": "표면 에너지 강수 플럭스 · 구간",
+      "role": "",
+      "unit": "W m^-2"
+    },
+    {
+      "default": false,
+      "desc": "기록 시작 후 표면에 닿은 이온의 운동에너지 합을 표면 둘레와 경과 시간으로 나눈 누적 평균입니다.",
+      "group": "surface",
+      "key": "surface_energy_flux_cum_w_m2",
+      "kind": "cumulative",
+      "label": "표면 에너지 강수 플럭스 · 누적 평균",
+      "role": "",
+      "unit": "W m^-2"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 태양쪽 반구(충돌 위치 x<0)의 표면에 닿은 이온의 가중 수를 반원 둘레(πR)와 구간 길이로 나눈 값입니다.",
+      "group": "surface",
+      "key": "surface_flux_day_m2_s",
+      "kind": "interval",
+      "label": "표면 입자 플럭스 · 낮쪽 · 구간",
+      "role": "",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 반대쪽 반구(충돌 위치 x≥0)의 표면에 닿은 이온의 가중 수를 반원 둘레(πR)와 구간 길이로 나눈 값입니다.",
+      "group": "surface",
+      "key": "surface_flux_night_m2_s",
+      "kind": "interval",
+      "label": "표면 입자 플럭스 · 밤쪽 · 구간",
+      "role": "",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 태양쪽 반구에 닿은 이온의 운동에너지 합을 반원 둘레와 구간 길이로 나눈 값입니다.",
+      "group": "surface",
+      "key": "surface_energy_flux_day_w_m2",
+      "kind": "interval",
+      "label": "표면 에너지 플럭스 · 낮쪽 · 구간",
+      "role": "",
+      "unit": "W m^-2"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 반대쪽 반구에 닿은 이온의 운동에너지 합을 반원 둘레와 구간 길이로 나눈 값입니다.",
+      "group": "surface",
+      "key": "surface_energy_flux_night_w_m2",
+      "kind": "interval",
+      "label": "표면 에너지 플럭스 · 밤쪽 · 구간",
+      "role": "",
+      "unit": "W m^-2"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 |위도|<30° 띠에 닿은 이온의 가중 수를 그 띠의 둘레와 구간 길이로 나눈 값입니다.",
+      "group": "surface",
+      "key": "surface_flux_lat_low_m2_s",
+      "kind": "interval",
+      "label": "표면 입자 플럭스 · 저위도(|위도|<30°) · 구간",
+      "role": "",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 30°≤|위도|<60° 띠에 닿은 이온의 가중 수를 그 띠의 둘레와 구간 길이로 나눈 값입니다.",
+      "group": "surface",
+      "key": "surface_flux_lat_mid_m2_s",
+      "kind": "interval",
+      "label": "표면 입자 플럭스 · 중위도(30°~60°) · 구간",
+      "role": "",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 |위도|≥60° 띠에 닿은 이온의 가중 수를 그 띠의 둘레와 구간 길이로 나눈 값입니다.",
+      "group": "surface",
+      "key": "surface_flux_lat_high_m2_s",
+      "kind": "interval",
+      "label": "표면 입자 플럭스 · 고위도(|위도|≥60°) · 구간",
+      "role": "",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 행성 표면에 닿은 이온의 가중 평균 운동에너지입니다(충돌이 없으면 빈칸, 입자 수와는 별개의 지표).",
+      "group": "surface",
+      "key": "surface_mean_energy_ev",
+      "kind": "interval",
+      "label": "표면 충돌 평균 에너지 · 구간",
+      "role": "",
+      "unit": "eV"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 표면에 닿은 추적 입자 수 N의 푸아송 상대 오차 1/√N입니다(N=0이면 빈칸).",
+      "group": "surface",
+      "key": "surface_flux_relerr",
+      "kind": "interval",
+      "label": "표면 입자 플럭스 · 상대 오차 · 구간",
+      "role": "uncertainty",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "기록 시작 후 표면에 닿은 추적 입자 수 N의 푸아송 상대 오차 1/√N입니다.",
+      "group": "surface",
+      "key": "surface_flux_cum_relerr",
+      "kind": "cumulative",
+      "label": "표면 입자 플럭스 · 상대 오차 · 누적",
+      "role": "uncertainty",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 태양쪽 반구에 닿은 추적 입자 수 N의 푸아송 상대 오차 1/√N입니다.",
+      "group": "surface",
+      "key": "surface_flux_day_relerr",
+      "kind": "interval",
+      "label": "낮쪽 표면 플럭스 · 상대 오차",
+      "role": "uncertainty",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 반대쪽 반구에 닿은 추적 입자 수 N의 푸아송 상대 오차 1/√N입니다.",
+      "group": "surface",
+      "key": "surface_flux_night_relerr",
+      "kind": "interval",
+      "label": "밤쪽 표면 플럭스 · 상대 오차",
+      "role": "uncertainty",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 행성에 닿는 이온 수를 같은 구간 상류 기준 플럭스가 행성 단면(지름 2R)에 실어 오는 수로 나눈 값으로 보호가 없으면 약 1, 완전히 막히면 0입니다.",
+      "group": "ratio",
+      "key": "inflow_ratio",
+      "kind": "interval",
+      "label": "유입 비율 · 구간",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "기록 시작 후 행성에 닿은 이온의 가중 수를 같은 기간 상류 기준이 행성 단면에 실어 온 수로 나눈 누적 유입 비율입니다.",
+      "group": "ratio",
+      "key": "inflow_ratio_cum",
+      "kind": "cumulative",
+      "label": "유입 비율 · 누적",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "행성 충돌 수 N1과 주입 수 N2의 푸아송 오차를 합성한 √(1/N1+1/N2)입니다(N1=0이면 빈칸).",
+      "group": "ratio",
+      "key": "inflow_ratio_relerr",
+      "kind": "interval",
+      "label": "유입 비율 · 상대 오차 · 구간",
+      "role": "uncertainty",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "기록 시작 후 누적 충돌 수 N1과 주입 수 N2에 대한 √(1/N1+1/N2)입니다.",
+      "group": "ratio",
+      "key": "inflow_ratio_cum_relerr",
+      "kind": "cumulative",
+      "label": "유입 비율 · 상대 오차 · 누적",
+      "role": "uncertainty",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 측정면의 입자 플럭스를 같은 구간 상류 기준 플럭스로 나눈 값(1이면 상류와 같은 밀도로 지나감)입니다.",
+      "group": "ratio",
+      "key": "gate_flux_ratio",
+      "kind": "interval",
+      "label": "측정면 통과 비율 · 구간",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "기록 시작 후 측정면 누적 평균 플럭스를 상류 기준 누적 평균 플럭스로 나눈 값입니다.",
+      "group": "ratio",
+      "key": "gate_flux_ratio_cum",
+      "kind": "cumulative",
+      "label": "측정면 통과 비율 · 누적",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 측정면을 지난 추적 입자 수 N의 푸아송 상대 오차 1/√N입니다(N=0이면 빈칸).",
+      "group": "gate",
+      "key": "gate_flux_relerr",
+      "kind": "interval",
+      "label": "측정면 플럭스 · 상대 오차 · 구간",
+      "role": "uncertainty",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "행성 중심에서 영역 A 반경(기본 2.0 Rp) 안에 있는 이온의 가중 수를 그 면적으로 나눈 밀도를 상류 태양풍 밀도로 나눈 값으로 표본 시각 값입니다.",
+      "group": "zone",
+      "key": "zone_density_ratio_a",
+      "kind": "state",
+      "label": "근접 영역 A · 밀도 비",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "행성 중심에서 영역 B 반경(기본 4.0 Rp) 안에 있는 이온의 가중 수를 그 면적으로 나눈 밀도를 상류 태양풍 밀도로 나눈 값으로 표본 시각 값입니다.",
+      "group": "zone",
+      "key": "zone_density_ratio_b",
+      "kind": "state",
+      "label": "근접 영역 B · 밀도 비",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "행성 중심에서 영역 C 반경(기본 8.0 Rp) 안에 있는 이온의 가중 수를 그 면적으로 나눈 밀도를 상류 태양풍 밀도로 나눈 값으로 표본 시각 값입니다.",
+      "group": "zone",
+      "key": "zone_density_ratio_c",
+      "kind": "state",
+      "label": "근접 영역 C · 밀도 비",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "표본 시각에 영역 A 안에 있는 이온 추적 입자 개수(가중 없음)입니다.",
+      "group": "zone",
+      "key": "zone_tracers_a",
+      "kind": "state",
+      "label": "근접 영역 A · 추적 입자 수",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "표본 시각에 영역 B 안에 있는 이온 추적 입자 개수(가중 없음)입니다.",
+      "group": "zone",
+      "key": "zone_tracers_b",
+      "kind": "state",
+      "label": "근접 영역 B · 추적 입자 수",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "표본 시각에 영역 C 안에 있는 이온 추적 입자 개수(가중 없음)입니다.",
+      "group": "zone",
+      "key": "zone_tracers_c",
+      "kind": "state",
+      "label": "근접 영역 C · 추적 입자 수",
+      "role": "",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "영역 A 안의 추적 입자 수 N에 대한 푸아송 상대 오차 1/√N입니다(N=0이면 빈칸).",
+      "group": "zone",
+      "key": "zone_density_ratio_a_relerr",
+      "kind": "state",
+      "label": "근접 영역 A · 상대 오차",
+      "role": "uncertainty",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "영역 B 안의 추적 입자 수 N에 대한 푸아송 상대 오차 1/√N입니다(N=0이면 빈칸).",
+      "group": "zone",
+      "key": "zone_density_ratio_b_relerr",
+      "kind": "state",
+      "label": "근접 영역 B · 상대 오차",
+      "role": "uncertainty",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "영역 C 안의 추적 입자 수 N에 대한 푸아송 상대 오차 1/√N입니다(N=0이면 빈칸).",
+      "group": "zone",
+      "key": "zone_density_ratio_c_relerr",
+      "kind": "state",
+      "label": "근접 영역 C · 상대 오차",
+      "role": "uncertainty",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "직전 표본 이후 구간에서 측정면을 지난 이온의 가중 수를 면적과 구간 길이로 나눈 값입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "gate",
+      "key": "interval_particle_flux_m2_s_ma",
+      "kind": "interval",
+      "label": "입자 플럭스 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "직전 표본 이후 구간에서 측정면을 지난 이온의 운동에너지를 면적과 구간 길이로 나눈 값입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "gate",
+      "key": "interval_energy_flux_w_m2_ma",
+      "kind": "interval",
+      "label": "에너지 플럭스 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "W m^-2"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 측정면을 지난 이온의 가중 수입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "gate",
+      "key": "d_number_crossed_ma",
+      "kind": "interval",
+      "label": "측정 통과 입자 수 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 측정면을 지난 이온의 운동에너지 가중 합입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "gate",
+      "key": "d_energy_crossed_j_ma",
+      "kind": "interval",
+      "label": "측정 통과 에너지 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "J"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 측정면을 지난 추적 입자 개수(가중 없음)입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "counter",
+      "key": "d_crossing_tracers_ma",
+      "kind": "interval",
+      "label": "측정 통과 추적 입자 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 행성 표면에 닿은 추적 입자 개수입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "counter",
+      "key": "d_impacts_ma",
+      "kind": "interval",
+      "label": "행성 충돌 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 위성에 닿은 추적 입자 개수입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "counter",
+      "key": "d_satellite_impacts_ma",
+      "kind": "interval",
+      "label": "위성 충돌 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 상류 경계에서 주입된 추적 입자 개수입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "counter",
+      "key": "d_injected_tracers_ma",
+      "kind": "interval",
+      "label": "주입 추적 입자 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 시간 한도로 제거된 추적 입자 개수입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "counter",
+      "key": "d_expired_tracers_ma",
+      "kind": "interval",
+      "label": "만료 추적 입자 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "1"
+    },
+    {
+      "default": true,
+      "desc": "구간 동안 상류 주입면으로 들어온 이온의 가중 수를 계산 영역 전체 높이와 구간 길이로 나눈 값으로 모든 주입 입자를 쓰는 기준 플럭스입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "reference",
+      "key": "upstream_flux_ref_m2_s_ma",
+      "kind": "interval",
+      "label": "상류 기준 플럭스 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 행성 표면에 닿은 이온의 가중 수를 표면 둘레(2πR, 깊이 1 m)와 구간 길이로 나눈 값입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "surface",
+      "key": "surface_flux_m2_s_ma",
+      "kind": "interval",
+      "label": "표면 입자 강수 플럭스 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 행성 표면에 닿은 이온의 충돌 운동에너지 합을 표면 둘레와 구간 길이로 나눈 값입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "surface",
+      "key": "surface_energy_flux_w_m2_ma",
+      "kind": "interval",
+      "label": "표면 에너지 강수 플럭스 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "W m^-2"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 태양쪽 반구(충돌 위치 x<0)의 표면에 닿은 이온의 가중 수를 반원 둘레(πR)와 구간 길이로 나눈 값입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "surface",
+      "key": "surface_flux_day_m2_s_ma",
+      "kind": "interval",
+      "label": "표면 입자 플럭스 · 낮쪽 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 반대쪽 반구(충돌 위치 x≥0)의 표면에 닿은 이온의 가중 수를 반원 둘레(πR)와 구간 길이로 나눈 값입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "surface",
+      "key": "surface_flux_night_m2_s_ma",
+      "kind": "interval",
+      "label": "표면 입자 플럭스 · 밤쪽 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 태양쪽 반구에 닿은 이온의 운동에너지 합을 반원 둘레와 구간 길이로 나눈 값입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "surface",
+      "key": "surface_energy_flux_day_w_m2_ma",
+      "kind": "interval",
+      "label": "표면 에너지 플럭스 · 낮쪽 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "W m^-2"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 반대쪽 반구에 닿은 이온의 운동에너지 합을 반원 둘레와 구간 길이로 나눈 값입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "surface",
+      "key": "surface_energy_flux_night_w_m2_ma",
+      "kind": "interval",
+      "label": "표면 에너지 플럭스 · 밤쪽 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "W m^-2"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 |위도|<30° 띠에 닿은 이온의 가중 수를 그 띠의 둘레와 구간 길이로 나눈 값입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "surface",
+      "key": "surface_flux_lat_low_m2_s_ma",
+      "kind": "interval",
+      "label": "표면 입자 플럭스 · 저위도(|위도|<30°) · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 30°≤|위도|<60° 띠에 닿은 이온의 가중 수를 그 띠의 둘레와 구간 길이로 나눈 값입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "surface",
+      "key": "surface_flux_lat_mid_m2_s_ma",
+      "kind": "interval",
+      "label": "표면 입자 플럭스 · 중위도(30°~60°) · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 |위도|≥60° 띠에 닿은 이온의 가중 수를 그 띠의 둘레와 구간 길이로 나눈 값입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "surface",
+      "key": "surface_flux_lat_high_m2_s_ma",
+      "kind": "interval",
+      "label": "표면 입자 플럭스 · 고위도(|위도|≥60°) · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "m^-2 s^-1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 행성 표면에 닿은 이온의 가중 평균 운동에너지입니다(충돌이 없으면 빈칸, 입자 수와는 별개의 지표). 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "surface",
+      "key": "surface_mean_energy_ev_ma",
+      "kind": "interval",
+      "label": "표면 충돌 평균 에너지 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "eV"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 행성에 닿는 이온 수를 같은 구간 상류 기준 플럭스가 행성 단면(지름 2R)에 실어 오는 수로 나눈 값으로 보호가 없으면 약 1, 완전히 막히면 0입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "ratio",
+      "key": "inflow_ratio_ma",
+      "kind": "interval",
+      "label": "유입 비율 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "구간 동안 측정면의 입자 플럭스를 같은 구간 상류 기준 플럭스로 나눈 값(1이면 상류와 같은 밀도로 지나감)입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "ratio",
+      "key": "gate_flux_ratio_ma",
+      "kind": "interval",
+      "label": "측정면 통과 비율 · 구간 · 이동평균",
+      "role": "smoothed",
+      "unit": "1"
+    },
+    {
+      "default": true,
+      "desc": "행성 중심에서 영역 A 반경(기본 2.0 Rp) 안에 있는 이온의 가중 수를 그 면적으로 나눈 밀도를 상류 태양풍 밀도로 나눈 값으로 표본 시각 값입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "zone",
+      "key": "zone_density_ratio_a_ma",
+      "kind": "state",
+      "label": "근접 영역 A · 밀도 비 · 이동평균",
+      "role": "smoothed",
+      "unit": "1"
+    },
+    {
+      "default": true,
+      "desc": "행성 중심에서 영역 B 반경(기본 4.0 Rp) 안에 있는 이온의 가중 수를 그 면적으로 나눈 밀도를 상류 태양풍 밀도로 나눈 값으로 표본 시각 값입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "zone",
+      "key": "zone_density_ratio_b_ma",
+      "kind": "state",
+      "label": "근접 영역 B · 밀도 비 · 이동평균",
+      "role": "smoothed",
+      "unit": "1"
+    },
+    {
+      "default": false,
+      "desc": "행성 중심에서 영역 C 반경(기본 8.0 Rp) 안에 있는 이온의 가중 수를 그 면적으로 나눈 밀도를 상류 태양풍 밀도로 나눈 값으로 표본 시각 값입니다. 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다.",
+      "group": "zone",
+      "key": "zone_density_ratio_c_ma",
+      "kind": "state",
+      "label": "근접 영역 C · 밀도 비 · 이동평균",
+      "role": "smoothed",
+      "unit": "1"
+    }
+  ],
+  "default_channels": [
+    "zone_density_ratio_b_ma",
+    "zone_density_ratio_a_ma",
+    "upstream_flux_ref_m2_s_ma"
+  ],
+  "ensemble_schema": "solar-wind-ensemble",
+  "groups": {
+    "counter": "추적 입자 개수",
+    "diagnostic": "계산 진단",
+    "gate": "측정면(게이트)",
+    "ratio": "비율",
+    "reference": "상류 기준값",
+    "surface": "행성 표면 강수",
+    "zone": "행성 근처 영역 밀도"
+  },
+  "max_loaded": 7,
+  "max_rows": 20000,
+  "max_smooth_window": 1000,
+  "minor": 1,
+  "schema": "solar-wind-recording",
+  "smooth_window": 12,
+  "version": 1,
+  "zones_rp": [
+    2.0,
+    4.0,
+    8.0
+  ]
+}

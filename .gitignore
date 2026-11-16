@@ -9,3 +9,23 @@ tools/__pycache__/
 __pycache__/
 *.bak
 *.old
+
+# --- additions (release/CI hygiene) ---
+# agent/scratch work and tool caches
+.scratch/
+.claude/settings.local.json
+# Godot
+.mono/
+export_credentials.cfg
+*.translation
+# build products
+*.exp
+*.lib
+*.obj
+*.zip
+*.log
+# editor and OS noise
+.vs/
+.vscode/
+Thumbs.db
+desktop.ini

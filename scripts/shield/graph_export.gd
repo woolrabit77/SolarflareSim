@@ -2,9 +2,11 @@ extends RefCounted
 ## CPU raster export works in headless and desktop builds and does not depend
 ## on a captured window. Labels use the application's bundled Korean font.
 const Lang = preload("res://scripts/shield/lang.gd")
-const INK := Color("dce8f5")
-const GRID := Color("32465f")
-const BACKGROUND := Color("101d2d")
+const LabTheme = preload("res://scripts/shield/lab_theme.gd")
+## PNG export always uses the light palette (presentations, print), whatever the UI theme is.
+const INK := Color("2b3440")
+const GRID := Color("dde1e7")
+const BACKGROUND := Color("ffffff")
 
 static func save_csv(chart: Control, path: String) -> String:
 	var file := FileAccess.open(path, FileAccess.WRITE)
@@ -82,11 +84,17 @@ static func save_png(chart: Control, path: String) -> String:
 static func save_png_stack(charts: Array, path: String) -> String:
 	if charts.is_empty(): return "그래프가 없습니다."
 	var images: Array = []
-	var total := 0
 	for chart in charts:
 		var image := render(chart)
 		if image == null: return "그래프 범례가 너무 많습니다. 표시 조건을 줄여 주세요."
-		images.append(image); total += image.get_height()
+		images.append(image)
+	return save_images(images, path)
+
+## Stacks already rendered chart images (one per frame in the lab's export) and writes the PNG.
+static func save_images(images: Array, path: String) -> String:
+	if images.is_empty(): return "그래프가 없습니다."
+	var total := 0
+	for image in images: total += image.get_height()
 	if total > 16000: return "그래프가 너무 많습니다. 채널을 줄여 주세요."
 	var sheet := Image.create(1200, total, false, Image.FORMAT_RGBA8)
 	var y := 0
@@ -126,10 +134,23 @@ static func render(chart: Control) -> Image:
 			if f < 0 or f > 1: continue
 			var a := plot.position + Vector2(f * plot.size.x, 0) if axis == 0 else Vector2(plot.position.x, plot.end.y - f * plot.size.y)
 			var b := Vector2(a.x, plot.end.y) if axis == 0 else Vector2(plot.end.x, a.y)
-			var color: Color = reference.get("color", Color("dbad68"))
+			var color: Color = LabTheme.adapt(reference.get("color", Color("dbad68")), true)
 			_line(image, a, b, color, 1, true); _text(image, str(reference.get("label", "")), roundi(a.x) + 4, roundi(a.y) + 18, 14, color, width - 20, font)
 		for series in chart.series:
-			var color: Color = series.get("color", INK); var previous := Vector2.ZERO; var connected := false
+			var color: Color = LabTheme.adapt(series.get("color", INK), true); var previous := Vector2.ZERO; var connected := false
+			var band: bool = chart.is_band(series)
+			if band:
+				var tint := color.lerp(Color.WHITE, 0.78)
+				var last: Variant = null
+				for point in series.points:
+					var now: Variant = null
+					if point.has_all(["lo", "hi"]) and chart._valid(Vector2(point.x, point.lo)) and chart._valid(Vector2(point.x, point.hi)): now = [_screen(chart, Vector2(point.x, point.lo), plot), _screen(chart, Vector2(point.x, point.hi), plot)]
+					if last != null and now != null:
+						var x0 := roundi(last[0].x); var x1 := roundi(now[0].x)
+						for x in range(x0, maxi(x1, x0 + 1) + 1):
+							var f: float = 0.0 if x1 == x0 else float(x - x0) / float(x1 - x0)
+							_line(image, Vector2(x, lerpf(last[0].y, now[0].y, f)), Vector2(x, lerpf(last[1].y, now[1].y, f)), tint)
+					last = now
 			for point in series.points:
 				var p := Vector2(point.x, point.y)
 				if not chart._valid(p): connected = false; continue
@@ -140,12 +161,12 @@ static func render(chart: Control) -> Image:
 					for bar in range(-3, 4): _line(image, q + Vector2(offset + bar, 0), baseline + Vector2(offset + bar, 0), color)
 				if connected and series.get("line", true): _line(image, previous, q, color, 2)
 				if series.get("dots", true): _circle(image, q, 4, color)
-				if point.has_all(["lo", "hi"]) and chart._valid(Vector2(p.x, point.lo)) and chart._valid(Vector2(p.x, point.hi)):
+				if not band and point.has_all(["lo", "hi"]) and chart._valid(Vector2(p.x, point.lo)) and chart._valid(Vector2(p.x, point.hi)):
 					var low := _screen(chart, Vector2(p.x, point.lo), plot); var high := _screen(chart, Vector2(p.x, point.hi), plot)
 					_line(image, low, high, color); _line(image, low - Vector2(5, 0), low + Vector2(5, 0), color); _line(image, high - Vector2(5, 0), high + Vector2(5, 0), color)
 				previous = q; connected = true
 	for i in range(chart.series.size()):
 		var series: Dictionary = chart.series[i]; var y := 615 + i * 26
-		_line(image, Vector2(24, y - 6), Vector2(55, y - 6), series.get("color", INK), 2)
+		_line(image, Vector2(24, y - 6), Vector2(55, y - 6), LabTheme.adapt(series.get("color", INK), true), 2)
 		_text(image, str(series.get("name", "")), 65, y, 17, INK, width - 20, font)
 	return image

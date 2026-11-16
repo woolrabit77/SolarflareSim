@@ -1,0 +1,52 @@
+# Line endings: the repository stores text as LF. Windows checkouts convert to CRLF only for
+# files where that matters (.cmd). Godot, Python and PowerShell 5.1 all read LF fine.
+* text=auto
+
+# Source and data (always LF in the repository and on checkout)
+*.gd text eol=lf
+*.gdshader text eol=lf
+*.tscn text eol=lf
+*.tres text eol=lf
+*.godot text eol=lf
+*.cfg text eol=lf
+*.import text eol=lf
+*.uid text eol=lf
+*.gdextension text eol=lf
+*.py text eol=lf
+*.ps1 text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.svg text eol=lf
+*.c text eol=lf
+*.h text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+
+# Windows batch files need CRLF
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binary
+*.dll binary
+*.exe binary
+*.pdb binary
+*.lib binary
+*.pck binary
+*.zip binary
+*.f64 binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.woff2 binary
+
+# Large generated data should not be diffed as text
+*.f64 -diff
+native/extension_api.json linguist-generated
+native/fixtures/** linguist-generated
