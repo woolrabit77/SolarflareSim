@@ -6,6 +6,8 @@ $failed = $false
 function Run-Step([string]$name, [scriptblock]$command) {
     Write-Output "== $name"
     $started = Get-Date
+    # Native tools print progress to stderr; under 'Stop' that would abort the whole script.
+    $ErrorActionPreference = 'Continue'
     $output = & $command 2>&1 | ForEach-Object { "$_" }
     $exitCode = $LASTEXITCODE
     $output | Write-Output
@@ -18,6 +20,10 @@ Run-Step 'fast_tests' { & $godot --headless --path $root --script res://tests/fa
 Run-Step 'lab_smoke' { & $godot --headless --path $root --script res://tests/lab_smoke.gd }
 if (Test-Path (Join-Path $PSScriptRoot 'test-kernel.py')) {
     Run-Step 'kernel replay' { & python (Join-Path $PSScriptRoot 'test-kernel.py') }
+}
+Run-Step 'version consistency' { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Check-Version.ps1') }
+if ((Test-Path (Join-Path $PSScriptRoot 'build-docs.py')) -and (Test-Path (Join-Path $root 'docs\manual.md'))) {
+    Run-Step 'docs html' { & python -I (Join-Path $PSScriptRoot 'build-docs.py') (Join-Path ([IO.Path]::GetTempPath()) 'solar-wind-docs-check') }
 }
 if ($failed) { throw 'Fast tests failed.' }
 Write-Output 'Fast tests passed.'

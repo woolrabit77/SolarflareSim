@@ -2,9 +2,16 @@ extends RefCounted
 const Config = preload("res://scripts/model/config.gd")
 const Solar = preload("res://scripts/physics/solar_source.gd")
 const EM = preload("res://scripts/physics/em.gd")
-const VERSION := "1.2.0"
+const AppInfo = preload("res://scripts/shield/app_info.gd")
+const VERSION := AppInfo.VERSION
+
+## Export folder chosen in the UI. When set it is used as it is: a folder that cannot be written
+## makes the export fail visibly instead of silently going somewhere else.
+static var export_override: String = ""
 
 static func directory() -> String:
+	if not export_override.is_empty():
+		return export_override
 	var project := ProjectSettings.globalize_path("res://")
 	var path := project.path_join("exports")
 	if OS.has_feature("template"):
@@ -33,13 +40,28 @@ static func clean_json(value: Variant) -> Variant:
 		return out
 	return value
 
+## Atomic: the data goes to a temp file next to the target and is renamed over it, so a failed or
+## interrupted write never leaves a half-written settings or recording file behind.
 static func write_json(path: String, value: Dictionary) -> String:
-	var file := FileAccess.open(path, FileAccess.WRITE)
+	var temp := path + ".tmp"
+	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
 		return "Cannot write " + path
-	file.store_string(JSON.stringify(clean_json(value), "\t", true, true))
+	file.store_string(JSON.stringify(clean_json(value), "	", true, true))
 	file.flush()
-	return "" if file.get_error() == OK else "Write failed: " + path
+	var failed := file.get_error() != OK
+	file.close()
+	if failed:
+		DirAccess.remove_absolute(temp)
+		return "Write failed: " + path
+	var renamed := DirAccess.rename_absolute(temp, path)
+	if renamed != OK and FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+		renamed = DirAccess.rename_absolute(temp, path)
+	if renamed != OK:
+		DirAccess.remove_absolute(temp)
+		return "Write failed: " + path
+	return ""
 
 static func read_json(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)

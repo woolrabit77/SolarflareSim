@@ -110,6 +110,26 @@ func _label(at: Vector2, value: String, color: Color, font_size: int = FS, align
 	var x := at.x - (_text_width(value, font_size) * (0.5 if align == 1 else (1.0 if align == 2 else 0.0)))
 	draw_string(get_theme_default_font(), Vector2(x, at.y), value, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
+## A series with an interval on (nearly) every point of a dense curve is drawn as a band, not as error bars.
+static func is_band(s: Dictionary) -> bool:
+	var points: Array = s.points
+	if points.size() < 6: return false
+	var with_interval := 0
+	for item in points:
+		if item.has_all(["lo", "hi"]): with_interval += 1
+	return with_interval * 10 >= points.size() * 6
+
+func _draw_band(s: Dictionary, color: Color) -> void:
+	var fill := Color(color, 0.2)
+	var previous: Variant = null
+	for item in s.points:
+		var current: Variant = null
+		if item.has_all(["lo", "hi"]) and _valid(Vector2(item.x, item.lo)) and _valid(Vector2(item.x, item.hi)):
+			current = [_screen(Vector2(item.x, item.lo)), _screen(Vector2(item.x, item.hi))]
+		if previous != null and current != null:
+			draw_colored_polygon(PackedVector2Array([previous[0], previous[1], current[1], current[0]]), fill)
+		previous = current
+
 func _series_color(s: Dictionary) -> Color:
 	return LabTheme.adapt(s.get("color", Color("65d2df")), _light())
 
@@ -158,6 +178,7 @@ func _draw() -> void:
 	draw_line(_plot.position + Vector2(0, _plot.size.y), _plot.end, axis_color, 1.0)
 	draw_line(_plot.position, _plot.position + Vector2(0, _plot.size.y), axis_color, 1.0)
 	if not compact and not x_title.is_empty(): _label(Vector2(_plot.end.x, size.y - 8), x_title, ink, FS, 2)
+	var placed_labels: Array = [] # reference labels never overlap: a label that would is left out
 	for line in references:
 		var ax: int = line.get("axis", 1)
 		var value: float = line.value
@@ -173,6 +194,11 @@ func _draw() -> void:
 		if not text.is_empty():
 			var width := _text_width(text)
 			var at := Vector2(minf(a.x + 4, _plot.end.x - width - 6), a.y + 13) if ax == 0 else Vector2(_plot.position.x + 6, a.y - 5)
+			var label_box := Rect2(at + Vector2(-3, -12), Vector2(width + 6, 16))
+			var clash := false
+			for other in placed_labels: clash = clash or label_box.grow(2.0).intersects(other)
+			if clash: continue
+			placed_labels.append(label_box)
 			var pill := StyleBoxFlat.new()
 			pill.bg_color = Color(_pal("bg"), 0.85); pill.set_corner_radius_all(3)
 			draw_style_box(pill, Rect2(at + Vector2(-3, -12), Vector2(width + 6, 16)))
@@ -181,6 +207,8 @@ func _draw() -> void:
 		var previous := Vector2.ZERO
 		var connected := false
 		var color := _series_color(s)
+		var band := is_band(s)
+		if band: _draw_band(s, color)
 		var dots: bool = s.get("dots", true) and s.points.size() <= 80
 		for item in s.points:
 			var p := Vector2(item.x, item.y)
@@ -192,7 +220,7 @@ func _draw() -> void:
 				draw_rect(Rect2(q.x + offset - 3.0, minf(q.y, baseline.y), 6.0, absf(q.y - baseline.y)), color)
 			if connected and s.get("line", true): draw_line(previous, q, color, 1.6, true)
 			if dots or not s.get("line", true): draw_circle(q, 2.8, color, true, -1, true)
-			if item.has_all(["lo", "hi"]) and _valid(Vector2(p.x, item.lo)) and _valid(Vector2(p.x, item.hi)):
+			if not band and item.has_all(["lo", "hi"]) and _valid(Vector2(p.x, item.lo)) and _valid(Vector2(p.x, item.hi)):
 				var lo := _screen(Vector2(p.x, item.lo)); var hi := _screen(Vector2(p.x, item.hi))
 				draw_line(lo, hi, color, 1, true)
 				draw_line(lo - Vector2(3, 0), lo + Vector2(3, 0), color)

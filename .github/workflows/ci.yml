@@ -1,0 +1,94 @@
+# Continuous checks. Runs on Windows because the native kernel is a Windows DLL (zig cross target
+# x86_64-windows-gnu) and the app is Windows-only.
+#
+# NOT YET RUN ON GITHUB: this file was written and syntax-checked locally only (YAML parses; every command
+# it runs was run locally except the Godot download, whose URL could not be fetched from the dev machine).
+# Release packaging (tools/Build.ps1) is deliberately not run here: it needs ~1 GB of Godot export templates.
+name: ci
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Pinned engine. SHA-256 values are of the executables inside Godot_v4.7.2-stable_win64.exe.zip
+  # (taken from the official 4.7.2-stable build the project is developed with).
+  GODOT_VERSION: "4.7.2-stable"
+  GODOT_URL: "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip"
+  GODOT_EXE_SHA256: "ab1824f85bfd8e0e4128182c000c4003a3e042245b2967848d089b2a04b22424"
+  GODOT_CONSOLE_SHA256: "c8f0a6bc45a19b33541501e57f6f7cd972ab18453743266339d495cbbe846643"
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache zig 0.13.0
+        uses: actions/cache@v4
+        with:
+          path: .runtime/toolchain
+          key: zig-0.13.0-windows-x86_64
+
+      # tools/test-kernel.py looks for .runtime/toolchain/zig-windows-x86_64-0.13.0/zig.exe.
+      # prepare-native-deps.py downloads zig 0.13.0 and aborts unless the SHA-256 matches the pinned value.
+      - name: Prepare zig (checksum verified)
+        run: python tools/prepare-native-deps.py
+
+      - name: Kernel replay (bit-exact, no Godot needed)
+        run: python tools/test-kernel.py
+
+      - name: Install Godot (checksum verified)
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'godot'
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          $zip = Join-Path $dir 'godot.zip'
+          Invoke-WebRequest -Uri $env:GODOT_URL -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $exe = Join-Path $dir 'Godot_v4.7.2-stable_win64.exe'
+          $console = Join-Path $dir 'Godot_v4.7.2-stable_win64_console.exe'
+          $got = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($got -ne $env:GODOT_EXE_SHA256) { throw "Godot exe checksum mismatch: $got" }
+          $got = (Get-FileHash $console -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($got -ne $env:GODOT_CONSOLE_SHA256) { throw "Godot console checksum mismatch: $got" }
+          "GODOT_BIN=$console" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          & $console --version
+
+      - name: Import project (fresh clone has no .godot cache)
+        run: '& $env:GODOT_BIN --headless --path . --import'
+        shell: pwsh
+
+      - name: Fast tests (parse check, fast_tests, lab_smoke, kernel replay, version, docs html; about 35 s)
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools/Test-Fast.ps1
+
+      - name: Documentation matches the code (generated tables, settings keys)
+        shell: pwsh
+        run: python tools/check-docs.py --godot "$env:GODOT_BIN"
+
+      - name: Docs build artifact
+        shell: pwsh
+        run: python -I tools/build-docs.py "$env:RUNNER_TEMP/docs"
+
+      - name: Upload manual (HTML)
+        uses: actions/upload-artifact@v4
+        with:
+          name: manual-html
+          path: ${{ runner.temp }}/docs
+          if-no-files-found: error

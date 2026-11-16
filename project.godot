@@ -3,19 +3,21 @@ config_version=5
 
 [application]
 config/name="Solar Wind Lab"
+config/name_localized={
+"ko": "자기 방패 위성 실험실"
+}
+config/description="Single-case test-particle shield lab: solar wind, planet field, satellite switch and data recorder"
+config/version="1.0.0"
 run/main_scene="res://scenes/shield_lab.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
-config/description="Single-case test-particle shield lab: solar wind, planet field, satellite switch and data recorder"
+config/icon="res://assets/icon.svg"
+config/windows_native_icon="res://assets/icon.ico"
 
 [display]
-window/size/viewport_width=1500
-window/size/viewport_height=920
-window/size/window_width_override=1500
-window/size/window_height_override=920
-window/size/min_width=1100
-window/size/min_height=700
-window/stretch/mode="canvas_items"
-window/stretch/aspect="expand"
+window/size/viewport_width=1360
+window/size/viewport_height=840
+window/stretch/mode="disabled"
+window/dpi/allow_hidpi=true
 
 [rendering]
 renderer/rendering_method="gl_compatibility"

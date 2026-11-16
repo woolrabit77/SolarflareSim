@@ -37,6 +37,14 @@ const LATITUDE_BINS: int=18
 var latitude_number:=PackedFloat64Array()
 var latitude_energy:=PackedFloat64Array()
 var latitude_samples:=PackedInt32Array()
+## Weighted ion number injected at the upstream edge since the last start_measurement()
+## (the exact full-height upstream reference for flux ratios).
+var injected_weight: float = 0.0
+## Planet-surface precipitation since start_measurement(), ions only (like the latitude bins):
+## [number_day, number_night, energy_day_j, energy_night_j, tracers_day, tracers_night].
+## Dayside = sunward hemisphere (impact x < 0). Counts are exact in float64 up to 2^53.
+const SURFACE_STATS: int = 6
+var surface_stats:=PackedFloat64Array()
 
 func _init(c: Dictionary, enabled: bool) -> void:
 	config = c.duplicate(true)
@@ -50,6 +58,8 @@ func _init(c: Dictionary, enabled: bool) -> void:
 	initialize_population()
 
 func reset_latitude() -> void:
+	surface_stats.resize(SURFACE_STATS)
+	surface_stats.fill(0)
 	latitude_number.resize(LATITUDE_BINS)
 	latitude_energy.resize(LATITUDE_BINS)
 	latitude_samples.resize(LATITUDE_BINS)
@@ -86,6 +96,7 @@ func start_measurement(epoch: float) -> void:
 	satellite_impacts = 0
 	impact_points = []
 	max_gyro_angle = 0.0
+	injected_weight = 0.0
 	reset_latitude()
 
 func species_list() -> Array:
@@ -268,6 +279,10 @@ func accumulate_result(result: Dictionary, epoch: float) -> void:
 			latitude_number[bin_index] += event_particle.weight
 			latitude_energy[bin_index] += event_particle.weight * 0.5 * event_particle.mass * EM.dot(event_particle.v, event_particle.v)
 			latitude_samples[bin_index] += 1
+			var side: int = 0 if event_particle.p[0] < 0.0 else 1
+			surface_stats[side] += event_particle.weight
+			surface_stats[2 + side] += event_particle.weight * 0.5 * event_particle.mass * EM.dot(event_particle.v, event_particle.v)
+			surface_stats[4 + side] += 1.0
 		impact_points.append([event_particle.p[0], event_particle.p[1]])
 		if impact_points.size() > 256: impact_points.pop_front()
 	measured_number += result.number; measured_energy_j += result.energy
@@ -299,7 +314,17 @@ func step_many(steps: int) -> Dictionary:
 	if batch.has("error") or batch.get("fallback", false):
 		rng.state = saved_rng; next_id = saved_id; accelerator.backend_label = previous_backend
 		return batch
-	impact_points = impact_points.duplicate(); latitude_number = latitude_number.duplicate(); latitude_energy = latitude_energy.duplicate(); latitude_samples = latitude_samples.duplicate()
+	impact_points = impact_points.duplicate(); latitude_number = latitude_number.duplicate(); latitude_energy = latitude_energy.duplicate(); latitude_samples = latitude_samples.duplicate(); surface_stats = surface_stats.duplicate()
+	# Add per step, exactly like step(), so the float sums are bit-identical to the one-step path.
+	var current_step := -1
+	var step_weight := 0.0
+	for item in injections:
+		if item.step != current_step:
+			if current_step >= 0: injected_weight += step_weight
+			current_step = item.step
+			step_weight = 0.0
+		if item.particle.kind == "Protons" or config.species == "Electrons": step_weight += item.particle.weight
+	if current_step >= 0: injected_weight += step_weight
 	for event in batch.events: accumulate_result(event, event.time_s)
 	native_batch_particles = batch.packed_particles; native_batch_active = true
 	expired_tracers += batch.expired; injected_tracers += batch.injected
@@ -334,6 +359,7 @@ func step() -> bool:
 				candidate.born_time_s=time_s
 				candidates.append(candidate)
 	var emitted := 0
+	var emitted_weight := 0.0
 	if floorf(remainder) * species_list().size() + candidates.size() > 10000:
 		last_error = "Population budget exceeded. Reduce dt/tracers or increase domain length; state was rolled back."
 		return false
@@ -343,6 +369,7 @@ func step() -> bool:
 			if p.weight > 0.0:
 				candidates.append(p)
 				emitted += 1
+				if p.kind == "Protons" or config.species == "Electrons": emitted_weight += p.weight
 		remainder -= 1.0
 	if candidates.size() > 10000:
 		last_error = "Population budget exceeded. Reset with fewer tracers; state was rolled back."
@@ -366,6 +393,8 @@ func step() -> bool:
 	latitude_number=latitude_number.duplicate()
 	latitude_energy=latitude_energy.duplicate()
 	latitude_samples=latitude_samples.duplicate()
+	surface_stats=surface_stats.duplicate()
+	injected_weight += emitted_weight
 	for result in results:
 		if result.alive:
 			particles.append(result.particle)
@@ -375,6 +404,33 @@ func step() -> bool:
 	injected_tracers += emitted
 	time_s += config.dt_s
 	return true
+
+## Weighted ion number and tracer count inside each radius (metres from the planet centre),
+## from the current particle state: [weight_0, count_0, weight_1, count_1, ...].
+func zone_stats(radii_m: PackedFloat64Array) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	out.resize(radii_m.size() * 2)
+	var electrons_only: bool = config.species == "Electrons"
+	var squared := PackedFloat64Array()
+	for r in radii_m: squared.append(r * r)
+	if native_batch_active:
+		var stride: int = accelerator.BATCH_PARTICLE_STRIDE
+		var src := native_batch_particles
+		for i in range(int(src.size() / stride)):
+			var o: int = i * stride
+			if src[o + 12] != 0.0 and not electrons_only: continue
+			var d2: float = src[o] * src[o] + src[o + 1] * src[o + 1]
+			for k in range(squared.size()):
+				if d2 < squared[k]:
+					out[2 * k] += src[o + 11]; out[2 * k + 1] += 1.0
+	else:
+		for p in particles:
+			if p.kind != "Protons" and not electrons_only: continue
+			var d2: float = p.p[0] * p.p[0] + p.p[1] * p.p[1]
+			for k in range(squared.size()):
+				if d2 < squared[k]:
+					out[2 * k] += p.weight; out[2 * k + 1] += 1.0
+	return out
 
 func measurement_area(epoch: float) -> float:
 	return 2.0 * config.measurement_halfheight_r * config.radius_m
@@ -396,12 +452,12 @@ func snapshot() -> Dictionary:
 		item.v = Array(p.v)
 		item.initial_v = Array(p.initial_v)
 		ps.append(item)
-	return {"compute_backend_actual": accelerator.backend_label, "time_s": time_s, "measurement_epoch_s": measurement_epoch_s, "measured_number_sq": measured_number_sq, "measured_energy_sq": measured_energy_sq, "rng_state": str(rng.state), "emission_remainder": emission_remainder, "next_id": next_id, "number": measured_number, "energy_j": measured_energy_j, "crossings": measured_tracers, "deflection_sum": deflection_sum_deg, "impacts": impacts, "satellite_impacts": satellite_impacts, "impact_points": impact_points.duplicate(true), "max_gyro": max_gyro_angle, "injected": injected_tracers, "expired_tracers":expired_tracers, "overflow_retired":overflow_retired, "latitude_number": Array(latitude_number), "latitude_energy": Array(latitude_energy), "latitude_samples": Array(latitude_samples), "particles": ps}
+	return {"compute_backend_actual": accelerator.backend_label, "time_s": time_s, "measurement_epoch_s": measurement_epoch_s, "measured_number_sq": measured_number_sq, "measured_energy_sq": measured_energy_sq, "rng_state": str(rng.state), "emission_remainder": emission_remainder, "next_id": next_id, "number": measured_number, "energy_j": measured_energy_j, "crossings": measured_tracers, "deflection_sum": deflection_sum_deg, "impacts": impacts, "satellite_impacts": satellite_impacts, "impact_points": impact_points.duplicate(true), "max_gyro": max_gyro_angle, "injected": injected_tracers, "expired_tracers":expired_tracers, "overflow_retired":overflow_retired, "latitude_number": Array(latitude_number), "latitude_energy": Array(latitude_energy), "latitude_samples": Array(latitude_samples), "injected_weight": injected_weight, "surface_stats": Array(surface_stats), "particles": ps}
 
 func checkpoint() -> Dictionary:
 	# Step commits replace arrays; previous Float64 particle arrays can be shared
 	# until both branches succeed, avoiding serialization on every numerical tick.
-	return {"accelerator_backend": accelerator.backend_label, "particles": particles, "native_batch_particles": native_batch_particles, "native_batch_active": native_batch_active, "impact_points": impact_points, "time_s": time_s, "measurement_epoch_s": measurement_epoch_s, "measured_number_sq": measured_number_sq, "measured_energy_sq": measured_energy_sq, "rng_state": rng.state, "emission_remainder": emission_remainder, "next_id": next_id, "measured_number": measured_number, "measured_energy_j": measured_energy_j, "measured_tracers": measured_tracers, "deflection_sum_deg": deflection_sum_deg, "impacts": impacts, "satellite_impacts": satellite_impacts, "max_gyro_angle": max_gyro_angle, "injected_tracers": injected_tracers, "expired_tracers":expired_tracers, "overflow_retired": overflow_retired, "latitude_number": latitude_number, "latitude_energy": latitude_energy, "latitude_samples": latitude_samples}
+	return {"accelerator_backend": accelerator.backend_label, "particles": particles, "native_batch_particles": native_batch_particles, "native_batch_active": native_batch_active, "impact_points": impact_points, "time_s": time_s, "measurement_epoch_s": measurement_epoch_s, "measured_number_sq": measured_number_sq, "measured_energy_sq": measured_energy_sq, "rng_state": rng.state, "emission_remainder": emission_remainder, "next_id": next_id, "measured_number": measured_number, "measured_energy_j": measured_energy_j, "measured_tracers": measured_tracers, "deflection_sum_deg": deflection_sum_deg, "impacts": impacts, "satellite_impacts": satellite_impacts, "max_gyro_angle": max_gyro_angle, "injected_tracers": injected_tracers, "expired_tracers":expired_tracers, "overflow_retired": overflow_retired, "latitude_number": latitude_number, "latitude_energy": latitude_energy, "latitude_samples": latitude_samples, "injected_weight": injected_weight, "surface_stats": surface_stats}
 
 func restore_checkpoint(state: Dictionary) -> void:
 	for key in state:
@@ -436,6 +492,8 @@ func restore(s: Dictionary) -> void:
 		latitude_number=PackedFloat64Array(s.latitude_number)
 		latitude_energy=PackedFloat64Array(s.latitude_energy)
 		latitude_samples=PackedInt32Array(s.latitude_samples)
+	injected_weight = float(s.get("injected_weight", 0.0))
+	if s.has("surface_stats") and s.surface_stats.size() == SURFACE_STATS: surface_stats = PackedFloat64Array(s.surface_stats)
 	particles.clear()
 	for item in s.particles:
 		var p: Dictionary = item.duplicate(true)

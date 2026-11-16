@@ -30,6 +30,10 @@ var step_index: int = 0
 var replay_index: int = -1
 var last_error: String = ""
 var last_history_time: float = -1.0
+## history is thinned (every second entry dropped, sampling interval doubled) beyond this size,
+## so very long runs stay bounded.
+const MAX_HISTORY: int = 20000
+var history_interval_s: float = 0.5
 var busy: bool = false
 
 func _init(c: Dictionary = {}) -> void:
@@ -51,6 +55,7 @@ func reset(c: Dictionary) -> bool:
 	busy = false
 	accumulator = 0.0
 	history.clear()
+	history_interval_s = 0.5
 	frames.clear()
 	recording = false
 	record_origin.clear()
@@ -105,7 +110,7 @@ func set_batch_mode(enabled: bool) -> void:
 	else: engine.config.erase("batch_discard_on_error")
 
 func after_advance(elapsed: float) -> void:
-	if engine.time_s - last_history_time >= maxf(0.5, config.dt_s) - 1e-10:
+	if engine.time_s - last_history_time >= maxf(history_interval_s, config.dt_s) - 1e-10:
 		sample_history()
 	if recording:
 		record_phase += elapsed
@@ -169,6 +174,11 @@ func tick(delta: float) -> void:
 func sample_history() -> void:
 	history.append(current_row())
 	last_history_time = engine.time_s
+	if history.size() > MAX_HISTORY:
+		var thinned: Array = []
+		for i in range(0, history.size(), 2): thinned.append(history[i])
+		history = thinned
+		history_interval_s *= 2.0
 
 func current_row() -> Dictionary:
 	var row: Dictionary = engine.telemetry()
@@ -204,8 +214,9 @@ func restore(s: Dictionary, bump_revision: bool = true) -> void:
 ## Switch the satellite on or off without touching time, particles or counters.
 ## The measurement window is kept so cumulative channels stay continuous; the
 ## switch is stored in live_events as {time_s, step_index, shield_on}.
-func set_shield(enabled: bool) -> String:
-	if busy or replay_index >= 0:
+func set_shield(enabled: bool, internal: bool = false) -> String:
+	# `internal`: the recorder applies scheduled events while its own worker owns the run (busy).
+	if (busy and not internal) or replay_index >= 0:
 		return "자동 계산 또는 기록 재생 중에는 위성을 켜고 끌 수 없습니다."
 	if live_events.size() >= 1024:
 		return "실시간 변경 기록 한도입니다. 저장 후 새 실험을 시작하세요."
