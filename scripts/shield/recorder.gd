@@ -9,8 +9,9 @@ extends RefCounted
 ##       options: {smooth_window: int, gate_fraction: float, zones_rp: [a, b, c], schedule: Array}
 ##   state (idle|warmup|recording|done|cancelled|error), error, status(), progress(), cancel(), abort(msg)
 ##   rows / row_count() / rows_since(from) / rows_decimated(max_points) / last_row() / events_copy() / schedule_copy()
-##   export_csv/json/png(path) -> {path, bytes} | {error};  save_csv/json/png(path) -> "" | error (compat)
-##   export_all(keys, prefix, loaded) -> {csv, json, png} | {error, written}
+##   export_csv/json(path, options) / export_png(path) -> {path, bytes} | {error};  save_csv/json/png(path) -> "" | error (compat)
+##       options: {keys: selected channels (empty = every channel; relative-error companions are added), summary: channels of the result summary}
+##   export_all(keys, prefix, loaded, options) -> {csv, json, png} | {error, written}
 ##   static: load_json(path) (recordings AND ensemble files), read_csv, channel(key), moving_average, add_smoothing,
 ##           recommend(config), series_for / band_series_for / compare_series / make_chart
 ## Row limit: MAX_ROWS samples per recording (start() refuses more). A row holds ~140 floats (measured ~10 KB), so a full
@@ -24,6 +25,7 @@ const EM = preload("res://scripts/physics/em.gd")
 const Format = preload("res://scripts/shield/format.gd")
 const Schedule = preload("res://scripts/shield/schedule.gd")
 const SafeIO = preload("res://scripts/shield/safe_io.gd")
+const ResultSummary = preload("res://scripts/shield/result_summary.gd")
 const SCHEMA := "solar-wind-recording"
 const ENSEMBLE_SCHEMA := "solar-wind-ensemble"
 ## Files carry "version": 1 (the major number; unchanged so older readers still open them) and
@@ -776,6 +778,14 @@ func charts_for(keys: Array, loaded: Array = []) -> Array:
 
 # ---------- export ----------
 
+## Columns every export starts with (they are not channels of the table).
+const META_COLUMNS := [
+	{"key": "time_s", "label": "태양 방출 기준 시각", "unit": "s", "kind": "state", "desc": "태양에서 입자가 방출된 시각을 0으로 잰 시뮬레이션 시각입니다."},
+	{"key": "elapsed_s", "label": "기록 경과 시간", "unit": "s", "kind": "state", "desc": "기록을 시작한 뒤 지난 시간입니다."},
+	{"key": "shield_on", "label": "위성 ON(1)/OFF(0)", "unit": "1", "kind": "state", "desc": "표본 시각에 방패 위성이 켜져 있으면 1, 꺼져 있으면 0입니다."},
+]
+const META_KEYS := ["time_s", "elapsed_s", "shield_on"]
+
 static func header_cell(item: Dictionary) -> String:
 	return "%s [%s]" % [item.key, item.unit]
 
@@ -785,35 +795,109 @@ static func _cell(value: Variant) -> String:
 	if value is float: return str(value) if is_finite(value) else ""
 	return str(value)
 
-func metadata() -> Dictionary:
-	var meta_channels: Array = [{"key": "time_s", "label": "태양 방출 기준 시각", "unit": "s", "kind": "state"}, {"key": "elapsed_s", "label": "기록 경과 시간", "unit": "s", "kind": "state"}, {"key": "shield_on", "label": "위성 ON(1)/OFF(0)", "unit": "1", "kind": "state"}]
-	meta_channels.append_array(CHANNELS)
+## Channels of an export of a selection: the selected channels plus their relative-error companions, in table order.
+## An empty selection gives the default channels.
+static func export_keys(selected: Array) -> Array:
+	var wanted := {}
+	for key in (selected if not selected.is_empty() else DEFAULT_CHANNELS):
+		if not _INDEX.has(key): continue
+		wanted[key] = true
+		var companion := uncertainty_key(str(key))
+		if not companion.is_empty(): wanted[companion] = true
+	var out: Array = []
+	for item in CHANNELS:
+		if wanted.has(item.key): out.append(item.key)
+	return out
+
+## Channel keys of the exported columns: every channel for an empty `options.keys`, else export_keys of it.
+static func export_columns(options: Dictionary = {}) -> Array:
+	var keys: Array = options.get("keys", [])
+	return export_keys(keys) if not keys.is_empty() else channel_keys()
+
+## Channels the result summary of an export covers (options.summary, else the selected channels, else the defaults).
+static func summary_keys(options: Dictionary = {}) -> Array:
+	var keys: Array = options.get("summary", options.get("keys", []))
+	var out: Array = []
+	for key in (keys if not keys.is_empty() else DEFAULT_CHANNELS):
+		if _INDEX.has(key) and _INDEX[key].role != "uncertainty" and not key in out: out.append(key)
+	return out
+
+## Rows reduced to the time columns and `keys`.
+static func filter_rows(row_list: Array, keys: Array) -> Array:
+	var out: Array = []
+	for row in row_list:
+		var slim := {}
+		for key in META_KEYS: slim[key] = row.get(key, NAN)
+		for key in keys: slim[key] = row.get(key, NAN)
+		out.append(slim)
+	return out
+
+static func _one_line(text: String) -> String:
+	return text.replace("\r", " ").replace("\n", " ").replace("\"", "'")
+
+## The '#' lines that start a CSV: what the file is, one line per column (key, name, unit, kind, description) and the
+## result summary. `std_columns`: every channel also has a `<key>_std` column (ensemble files).
+## Loaders skip every line that starts with '#'.
+static func csv_header_block(columns: Array, summary: Array, info: String, std_columns: bool = false, title: String = "기록") -> PackedStringArray:
+	var out := PackedStringArray()
+	out.append("# 태양풍 방패 위성 실험실 · %s 파일 (%s v%d.%d, 앱 %s)" % [title, SCHEMA, SCHEMA_VERSION, SCHEMA_MINOR, IO.VERSION])
+	if not info.is_empty(): out.append("# " + _one_line(info))
+	out.append("# '#'로 시작하는 줄은 설명입니다. 데이터는 '%s'로 시작하는 머리글 줄 아래에 있습니다. 빈 칸은 값이 없다는 뜻입니다." % META_KEYS[0])
+	out.append("# [열 설명] 열 이름 | 이름 | 단위 | 종류 | 설명")
+	var kind_text := {"cumulative": "누적", "interval": "구간", "state": "순간값"}
+	for item in META_COLUMNS: out.append("# %s | %s | %s | %s | %s" % [item.key, item.label, item.unit, kind_text[item.kind], _one_line(item.desc)])
+	for key in columns:
+		var item: Dictionary = _INDEX.get(key, {})
+		if item.is_empty(): continue
+		out.append("# %s | %s | %s | %s | %s" % [item.key, _one_line(item.label), item.unit, kind_text.get(item.kind, item.kind), _one_line(item.desc)])
+		if std_columns: out.append("# %s_std | %s · 반복 실행 간 표준편차 | %s | %s | 같은 설정을 seed만 바꿔 반복한 실행들 사이의 표본 표준편차입니다." % [item.key, _one_line(item.label), item.unit, kind_text.get(item.kind, item.kind)])
+	if not summary.is_empty():
+		out.append("# [결과 요약] 채널 | 값(누적은 마지막 값, 그 외는 기록 구간 평균) | 표준편차 | 상대 불확도(도달 없음은 95 % 상한 '< 값') | 근거 추적 입자 수 | 판정 | 제안")
+		for line in ResultSummary.lines(summary): out.append("# " + _one_line(line))
+	return out
+
+func metadata(options: Dictionary = {}) -> Dictionary:
+	var columns := export_columns(options)
+	var meta_channels: Array = META_COLUMNS.duplicate(true)
+	for key in columns: meta_channels.append(_INDEX[key])
 	var snapshot := status()
+	var summary := ResultSummary.summarize(rows_since(0), summary_keys(options))
 	return {"schema": SCHEMA, "version": SCHEMA_VERSION, "minor": SCHEMA_MINOR, "app_version": IO.VERSION, "godot": Engine.get_version_info().string,
 		"model": "prescribed-field-2D3V-nonrelativistic", "state": snapshot.state, "error": snapshot.error, "seed": config.get("seed", 0), "backend": backend, "fast_mode": fast,
 		"dt_s": dt_s, "duration_s": duration_s, "interval_s": interval_s, "warmup_s": warmup_s, "record_start_time_s": start_time_s, "wall_s": snapshot.wall_s,
-		"config": config, "settings": settings, "schedule": Schedule.to_json(schedule_copy()), "channels": meta_channels, "events": events_copy(), "sample_count": snapshot.rows,
+		"config": config, "settings": settings, "schedule": Schedule.to_json(schedule_copy()), "channels": meta_channels, "exported_channels": "all" if columns.size() == CHANNELS.size() else "selected",
+		"summary": ResultSummary.to_json(summary), "events": events_copy(), "sample_count": snapshot.rows,
 		"note": "single-engine test-particle run; satellite switched by manual or scheduled events; cumulative channels count from record start; precipitation = planet-surface impacts of the ion tracers"}
 
-func _csv_text() -> String:
+## One line about the recording for file headers.
+func info_line() -> String:
+	var first: Dictionary = rows_since(0)[0] if row_count() > 0 else {}
+	return "기록 %s s · 표본 간격 %s s · 준비 구간 %s s · 표본 %d개 · 위성 %s" % [Format.number(duration_s, 4), Format.number(interval_s, 4), Format.number(warmup_s, 4), row_count(), "켜짐으로 시작" if bool(first.get("shield_on", true)) else "꺼짐으로 시작"]
+
+func _csv_text(options: Dictionary = {}) -> String:
+	var columns := export_columns(options)
+	var all_rows := rows_since(0)
 	var head := PackedStringArray(["time_s [s]", "elapsed_s [s]", "shield_on [1]"])
-	for item in CHANNELS: head.append(header_cell(item))
-	var lines := PackedStringArray([",".join(head)])
-	for row in rows_since(0):
+	for key in columns: head.append(header_cell(_INDEX[key]))
+	var lines := csv_header_block(columns, ResultSummary.summarize(all_rows, summary_keys(options)), info_line())
+	lines.append(",".join(head))
+	for row in all_rows:
 		var cells := PackedStringArray([_cell(row.time_s), _cell(row.elapsed_s), _cell(row.shield_on)])
-		for item in CHANNELS: cells.append(_cell(row.get(item.key, NAN)))
+		for key in columns: cells.append(_cell(row.get(key, NAN)))
 		lines.append(",".join(cells))
 	return "\n".join(lines) + "\n"
 
 ## Atomic exports: {path, bytes} or {error}. A failed export leaves no partial file and keeps the old file.
-func export_csv(path: String) -> Dictionary:
+## options: see the class comment (keys, summary). Without options every channel is written.
+func export_csv(path: String, options: Dictionary = {}) -> Dictionary:
 	if row_count() == 0: return {"error": "내보낼 기록이 없습니다."}
-	return SafeIO.write_text(path, _csv_text())
+	return SafeIO.write_text(path, _csv_text(options))
 
-func export_json(path: String) -> Dictionary:
+func export_json(path: String, options: Dictionary = {}) -> Dictionary:
 	if row_count() == 0: return {"error": "내보낼 기록이 없습니다."}
-	var data := metadata()
-	data["rows"] = rows_since(0)
+	var data := metadata(options)
+	var columns := export_columns(options)
+	data["rows"] = rows_since(0) if columns.size() == CHANNELS.size() else filter_rows(rows_since(0), columns)
 	return SafeIO.write_text(path, JSON.stringify(IO.clean_json(data), "", false, true))
 
 func export_png(path: String, keys: Array = DEFAULT_CHANNELS, loaded: Array = []) -> Dictionary:
@@ -825,33 +909,43 @@ func export_png(path: String, keys: Array = DEFAULT_CHANNELS, loaded: Array = []
 		return failure)
 
 ## String-returning forms ("" = success), kept for the UI.
-func save_csv(path: String) -> String:
-	return str(export_csv(path).get("error", ""))
+func save_csv(path: String, options: Dictionary = {}) -> String:
+	return str(export_csv(path, options).get("error", ""))
 
-func save_json(path: String) -> String:
-	return str(export_json(path).get("error", ""))
+func save_json(path: String, options: Dictionary = {}) -> String:
+	return str(export_json(path, options).get("error", ""))
 
 func save_png(path: String, keys: Array = DEFAULT_CHANNELS, loaded: Array = []) -> String:
 	return str(export_png(path, keys, loaded).get("error", ""))
 
 ## Writes <prefix>-<stamp>.csv/.json/.png into the app export directory.
-## CSV and JSON hold the current recording only; the PNG also shows `loaded` recordings.
+## CSV and JSON hold the current recording only (the channels of `options`); the PNG also shows `loaded` recordings.
 ## On failure: {error, written: [paths already complete]}.
-func export_all(keys: Array = DEFAULT_CHANNELS, prefix: String = "record", loaded: Array = []) -> Dictionary:
+func export_all(keys: Array = DEFAULT_CHANNELS, prefix: String = "record", loaded: Array = [], options: Dictionary = {}) -> Dictionary:
 	if row_count() == 0: return {"error": "내보낼 기록이 없습니다.", "written": []}
 	var base := IO.directory().path_join(prefix + "-" + IO.stamp())
 	var written: Array = []
-	for step in [["csv", export_csv(base + ".csv")], ["json", export_json(base + ".json")]]:
+	for step in [["csv", export_csv(base + ".csv", options)], ["json", export_json(base + ".json", options)]]:
 		if step[1].has("error"): return {"error": step[1].error, "written": written}
 		written.append(step[1].path)
 	var png := export_png(base + ".png", keys, loaded)
 	if png.has("error"): return {"error": png.error, "written": written}
 	return {"csv": base + ".csv", "json": base + ".json", "png": base + ".png"}
 
-## Parses a CSV written by save_csv: {keys, units, rows: [ {key: value or NAN} ]}.
+## Parses a CSV written by save_csv: {keys, units, rows: [ {key: value or NAN} ], comments: [the '#' lines without the mark]}.
+## Lines that start with '#' (the description block) are skipped; files without them (older exports) read the same way.
 static func read_csv(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null: return {"error": "읽을 수 없습니다: " + path}
+	var comments: Array = []
+	var position := file.get_position()
+	while not file.eof_reached():
+		var line := file.get_line()
+		if not line.begins_with("#"):
+			file.seek(position)
+			break
+		comments.append(line.trim_prefix("#").strip_edges())
+		position = file.get_position()
 	var head := file.get_csv_line()
 	var keys: Array = []
 	var units: Array = []
@@ -866,7 +960,7 @@ static func read_csv(path: String) -> Dictionary:
 		var row := {}
 		for i in range(keys.size()): row[keys[i]] = cells[i].to_float() if not cells[i].is_empty() else NAN
 		parsed.append(row)
-	return {"keys": keys, "units": units, "rows": parsed}
+	return {"keys": keys, "units": units, "rows": parsed, "comments": comments}
 
 # ---------- loading exported recordings ----------
 

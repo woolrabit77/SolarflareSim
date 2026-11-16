@@ -9,6 +9,7 @@ const KIND_TEXT := {
 	"interval": "직전 표본 이후 구간의 값",
 	"state": "표본 시각의 현재값",
 }
+const KIND_WORD := {"cumulative": "누적", "interval": "구간", "state": "순간값"}
 const TEXT := {
 	"particle_flux_m2_s": "측정면을 지난 입자 수를 측정면 넓이와 기록 경과 시간으로 나눈 평균 입자 플럭스입니다. 기록 시작부터 누적한 평균이라 변화가 천천히 나타납니다.",
 	"energy_flux_w_m2": "측정면을 지난 입자의 운동에너지 합을 넓이와 기록 경과 시간으로 나눈 평균 에너지 플럭스입니다.",
@@ -33,6 +34,10 @@ const TEXT := {
 	"max_gyro_angle_rad": "한 계산 단계 동안 입자가 자기장 속에서 도는 각도의 최댓값(rad)입니다. 작을수록 궤도 적분이 정확합니다.",
 	"dynamic_pressure_pa": "태양풍 동압 ρv²입니다(파스칼). 위성이 막아야 하는 압력의 기준입니다.",
 }
+
+## "누적 · 기록 시작부터의 누적값" style plain words for a channel kind.
+static func kind_text(kind: String) -> String:
+	return "%s · %s" % [KIND_WORD.get(kind, kind), KIND_TEXT.get(kind, "")]
 
 static func unit_text(key: String) -> String:
 	var item := Recorder.channel(key)

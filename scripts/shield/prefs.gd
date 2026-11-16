@@ -28,6 +28,7 @@ static func defaults() -> Dictionary:
 		"layers": {},
 		"dirs": {"export": "", "settings": "", "compare": ""},
 		"recorder": {"duration": 600.0, "interval": 5.0, "warmup": 400.0, "fast": false, "smooth_window": 12, "gate_fraction": 0.0, "zones": [2.0, 4.0, 8.0], "runs": 1, "schedule": []},
+		"export_all_channels": false, # CSV / JSON: false = only the selected channels
 		"has_recorder": false, # false: the recorder fields were never stored (the lab then uses the recommended values)
 		"speed": 100.0,
 		"settings_path": "",
@@ -60,6 +61,7 @@ static func sanitize(raw: Variant) -> Dictionary:
 	out.speed = _num(src, "speed", 1.0, 2000.0, 100.0)
 	out.settings_path = _text(src, "settings_path", "")
 	out.dirty = _flag(src, "dirty", false)
+	out.export_all_channels = _flag(src, "export_all_channels", false)
 	if src.get("window") is Dictionary:
 		var w: Dictionary = src.window
 		var window := {}

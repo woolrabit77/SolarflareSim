@@ -22,6 +22,7 @@ const Simulation = preload("res://scripts/controller/simulation.gd")
 const Recorder = preload("res://scripts/shield/recorder.gd")
 const Schedule = preload("res://scripts/shield/schedule.gd")
 const SafeIO = preload("res://scripts/shield/safe_io.gd")
+const ResultSummary = preload("res://scripts/shield/result_summary.gd")
 const IO = preload("res://scripts/controller/data_io.gd")
 const MAX_RUNS := 256
 ## Concurrency chosen for concurrency = 0 (measured: 4 concurrent runs are as fast as 8; 1 is 25 % slower): min(CPUs, 4),
@@ -258,41 +259,59 @@ func _aggregate(ok: Array, failed: Array, summaries: Array, seeds: Array) -> Dic
 ## rows are the means, plus std_rows, sem_rows, min_rows, max_rows, n_runs, n_ok, seeds, failed, concurrency and (when
 ## include_runs) runs: [{index, seed, state, error, wall_s, rows}]. Recorder.load_json reads it back (rows = means).
 ## Returns {path, bytes} or {error}; the write is atomic.
-func save_json(path: String, include_runs: bool = true) -> Dictionary:
+## options: {keys: selected channels (empty = every channel; relative-error companions are added), summary: channels of the result summary}.
+## Only those channels are written (rows, std_rows, ... and the runs); the file also carries "summary".
+func save_json(path: String, include_runs: bool = true, options: Dictionary = {}) -> Dictionary:
 	if result.is_empty() or state != "done": return {"error": "내보낼 반복 실행 결과가 없습니다."}
-	var meta_channels: Array = [{"key": "time_s", "label": "태양 방출 기준 시각", "unit": "s", "kind": "state"}, {"key": "elapsed_s", "label": "기록 경과 시간", "unit": "s", "kind": "state"}, {"key": "shield_on", "label": "위성 ON(1)/OFF(0)", "unit": "1", "kind": "state"}]
-	meta_channels.append_array(Recorder.CHANNELS)
+	var columns := Recorder.export_columns(options)
+	var every: bool = columns.size() == Recorder.CHANNELS.size()
+	var meta_channels: Array = Recorder.META_COLUMNS.duplicate(true)
+	for key in columns: meta_channels.append(Recorder.channel(key))
 	var data := {"schema": Recorder.ENSEMBLE_SCHEMA, "version": Recorder.SCHEMA_VERSION, "minor": Recorder.SCHEMA_MINOR, "app_version": IO.VERSION, "godot": Engine.get_version_info().string,
 		"model": "prescribed-field-2D3V-nonrelativistic", "state": "done", "n_runs": result.n_runs, "n_ok": result.n_ok, "seeds": result.seeds, "failed": result.failed, "concurrency": result.concurrency, "wall_s": result.wall_s, "backend": result.backend,
 		"dt_s": result.dt_s, "duration_s": result.duration_s, "interval_s": result.interval_s, "warmup_s": result.warmup_s, "sample_count": result.sample_count,
-		"config": result.config, "settings": result.settings, "schedule": Schedule.to_json(result.schedule), "channels": meta_channels, "events": result.events,
-		"rows": result.rows, "std_rows": result.std_rows, "sem_rows": result.sem_rows, "min_rows": result.min_rows, "max_rows": result.max_rows,
+		"config": result.config, "settings": result.settings, "schedule": Schedule.to_json(result.schedule), "channels": meta_channels, "exported_channels": "all" if every else "selected", "summary": ResultSummary.to_json(summarize(options)), "events": result.events,
+		"rows": _cut(result.rows, columns, every), "std_rows": _cut(result.std_rows, columns, every), "sem_rows": _cut(result.sem_rows, columns, every), "min_rows": _cut(result.min_rows, columns, every), "max_rows": _cut(result.max_rows, columns, every),
 		"note": "ensemble of single-engine runs with seeds seed, seed+step, ...; rows = mean over runs, std_rows = sample standard deviation (ddof 1), sem_rows = std/sqrt(n)"}
 	if include_runs:
 		var run_list: Array = []
 		for run in result.runs:
 			var item: Dictionary = {"index": run.index, "seed": run.seed, "state": run.state, "error": run.error, "wall_s": run.wall_s}
-			if run.has("rows"): item["rows"] = run.rows
+			if run.has("rows"): item["rows"] = _cut(run.rows, columns, every)
 			run_list.append(item)
 		data["runs"] = run_list
 	return SafeIO.write_text(path, JSON.stringify(IO.clean_json(data), "", false, true))
 
-## CSV with, per channel, the mean column `key [unit]` and the standard deviation column `key_std [unit]`.
+## The rows reduced to the exported channels (all of them when `every`).
+static func _cut(row_list: Array, columns: Array, every: bool) -> Array:
+	return row_list if every else Recorder.filter_rows(row_list, columns)
+
+## Result summary of the channels of `options` (see Recorder.summary_keys).
+func summarize(options: Dictionary = {}) -> Array:
+	if result.is_empty(): return []
+	return ResultSummary.summarize_ensemble(result, Recorder.summary_keys(options))
+
+## CSV with, per channel, the mean column `key [unit]` and the standard deviation column `key_std [unit]`, after the
+## '#' description lines (columns, result summary). options as for save_json: only the selected channels unless empty.
 ## Empty cell = no finite value. Returns {path, bytes} or {error}; atomic.
-func save_csv(path: String) -> Dictionary:
+func save_csv(path: String, options: Dictionary = {}) -> Dictionary:
 	if result.is_empty() or state != "done": return {"error": "내보낼 반복 실행 결과가 없습니다."}
+	var columns := Recorder.export_columns(options)
 	var head := PackedStringArray(["time_s [s]", "elapsed_s [s]", "shield_on [1]"])
-	for item in Recorder.CHANNELS:
+	for key in columns:
+		var item: Dictionary = Recorder.channel(key)
 		head.append(Recorder.header_cell(item))
-		head.append("%s_std [%s]" % [item.key, item.unit])
-	var lines := PackedStringArray([",".join(head)])
+		head.append("%s_std [%s]" % [key, item.unit])
+	var info := "반복 실행 %d회(성공 %d) · 기록 %s s · 표본 간격 %s s · 준비 구간 %s s · 표본 %d개" % [int(result.n_runs), int(result.n_ok), str(result.duration_s), str(result.interval_s), str(result.warmup_s), int(result.sample_count)]
+	var lines := Recorder.csv_header_block(columns, summarize(options), info, true, "반복 실행")
+	lines.append(",".join(head))
 	for i in range(result.rows.size()):
 		var mean_row: Dictionary = result.rows[i]
 		var std_row: Dictionary = result.std_rows[i]
 		var cells := PackedStringArray([Recorder._cell(mean_row.time_s), Recorder._cell(mean_row.elapsed_s), Recorder._cell(mean_row.shield_on)])
-		for item in Recorder.CHANNELS:
-			cells.append(Recorder._cell(mean_row.get(item.key, NAN)))
-			cells.append(Recorder._cell(std_row.get(item.key, NAN)))
+		for key in columns:
+			cells.append(Recorder._cell(mean_row.get(key, NAN)))
+			cells.append(Recorder._cell(std_row.get(key, NAN)))
 		lines.append(",".join(cells))
 	return SafeIO.write_text(path, "\n".join(lines) + "\n")
 

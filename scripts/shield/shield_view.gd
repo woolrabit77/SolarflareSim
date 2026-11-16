@@ -6,6 +6,7 @@ const Config = preload("res://scripts/model/config.gd")
 const Format = preload("res://scripts/shield/format.gd")
 const Lang = preload("res://scripts/shield/lang.gd")
 const LabelLayout = preload("res://scripts/shield/label_layout.gd")
+const Palette = preload("res://scripts/shield/field_palette.gd")
 signal observation_changed(point: Vector2)
 ## Mouse is over the view: world position (Rp) and |B| in tesla; (NAN, NAN) / NAN when it left.
 signal cursor_changed(world: Vector2, magnitude_t: float)
@@ -79,10 +80,7 @@ class FieldJob extends RefCounted:
 					var offset := (screen - viewport * 0.5) / scale_r
 					var world := camera_center + Vector2(offset.x, -offset.y).rotated(-angle)
 					var b := EM.length(f.magnetic(EM.vec(world.x * c.radius_m, world.y * c.radius_m), epoch, shield))
-					var v := clampf((log(maxf(b, 1e-12)) / log(10.0) + 10.0) / 7.0, 0, 1)
-					var color := Color("101216").lerp(Color("1c3556"), minf(v * 2.0, 1.0))
-					if v > 0.5: color = color.lerp(Color("5b4a7d"), (v - 0.5) * 2.0)
-					image.set_pixel(x, y, color)
+					image.set_pixel(x, y, Palette.field_color(Palette.field_t(b)))
 		var vertices := PackedVector3Array()
 		if lines_enabled:
 			var geometry := Geometry.new()
@@ -451,11 +449,7 @@ func _gradient_bar(rect: Rect2, field: bool) -> void:
 	var slices := 40
 	for i in range(slices):
 		var t := (i + 0.5) / slices
-		var color: Color
-		if field:
-			color = Color("101216").lerp(Color("1c3556"), minf(t * 2.0, 1.0))
-			if t > 0.5: color = color.lerp(Color("5b4a7d"), (t - 0.5) * 2.0)
-		else: color = CYAN.lerp(GOLD, t)
+		var color: Color = Palette.field_color(t) if field else CYAN.lerp(GOLD, t)
 		draw_rect(Rect2(rect.position.x + rect.size.x * i / slices, rect.position.y, rect.size.x / slices + 0.6, rect.size.y), color)
 	draw_rect(rect, Color(1, 1, 1, 0.25), false, 1.0)
 
