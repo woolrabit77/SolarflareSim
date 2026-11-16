@@ -1,0 +1,93 @@
+extends RefCounted
+## Measurement purposes ("측정 목적"): named channel sets for typical questions, each with the question it answers
+## and a short tip on how to run it. The recording settings and the channel picker offer them; "사용자 지정" is
+## what the selection is called when it no longer matches a set. Also the non-blocking hints shown before a recording.
+const Recorder = preload("res://scripts/shield/recorder.gd")
+const CUSTOM := "custom"
+const CUSTOM_TITLE := "사용자 지정"
+const SETS := [
+	{"id": "surface", "title": "행성 표면 도달량", "question": "태양풍 입자가 행성 표면에 얼마나 도달하나?",
+		"keys": ["surface_flux_m2_s_ma", "surface_flux_cum_m2_s", "inflow_ratio_cum"],
+		"tip": "행성 자기장이 켜져 있으면 표면에 닿는 입자가 없어 값이 0일 수 있습니다. 그때는 '행성 주변 입자 분포'를 쓰세요. 기록을 길게 잡을수록 정확합니다."},
+	{"id": "shield", "title": "위성 차폐 효과 (위성 ON/OFF 비교)", "question": "방패 위성이 행성 쪽으로 오는 입자를 얼마나 줄이나?",
+		"keys": ["inflow_ratio_cum", "gate_flux_ratio_cum", "zone_density_ratio_b_ma"],
+		"tip": "위성 OFF로 한 번, ON으로 한 번 같은 설정으로 기록해 내보낸 뒤 '비교' 탭에서 겹쳐 보세요. 반복 실행은 5회 이상을 권합니다."},
+	{"id": "zones", "title": "행성 주변 입자 분포", "question": "행성 가까이(영역 A·B·C)에 입자가 얼마나 모이나?",
+		"keys": ["zone_density_ratio_a_ma", "zone_density_ratio_b_ma", "zone_density_ratio_c_ma"],
+		"tip": "표면에 입자가 닿지 않는 설정에서도 쓸 수 있습니다. 1은 태양풍과 같은 밀도, 1보다 작으면 그 영역이 비어 있다는 뜻입니다."},
+	{"id": "sides", "title": "낮/밤 · 위도별 분포", "question": "입자가 낮쪽과 밤쪽, 저·중·고위도 중 어디에 많이 닿나?",
+		"keys": ["surface_flux_day_m2_s_ma", "surface_flux_night_m2_s_ma", "surface_flux_lat_low_m2_s_ma", "surface_flux_lat_mid_m2_s_ma", "surface_flux_lat_high_m2_s_ma"],
+		"tip": "표면에 닿는 입자가 있어야 의미가 있습니다. 나눌수록 입자 수가 줄어 오차가 커지므로 기록을 더 길게 잡으세요."},
+	{"id": "energy", "title": "입자 에너지", "question": "도달하는 입자의 에너지는 얼마나 되나?",
+		"keys": ["surface_mean_energy_ev_ma", "surface_energy_flux_w_m2_ma", "interval_energy_flux_w_m2_ma"],
+		"tip": "표면 값은 표면에 입자가 닿을 때만 있습니다. 측정면(게이트) 에너지 플럭스는 표면과 관계없이 기록됩니다."},
+	{"id": "wind", "title": "태양풍 변화 반응 (스케줄)", "question": "태양풍이나 위성 상태가 바뀔 때 값이 어떻게 변하나?",
+		"keys": ["upstream_flux_ref_m2_s_ma", "dynamic_pressure_pa", "inflow_ratio_ma"],
+		"tip": "스케줄에서 위성 ON/OFF 시점을 정하고, 이동평균 창을 짧게(3~6표본) 두면 변화가 빨리 보입니다."},
+	{"id": "check", "title": "수치 점검", "question": "계산이 안정적으로 돌고 있나?",
+		"keys": ["active_tracers", "max_gyro_angle_rad", "overflow_retired"],
+		"tip": "수치 한도 퇴역이 0이 아니면 결과를 믿기 어렵습니다. 자이로 각은 작을수록 정확합니다."},
+]
+
+static func all() -> Array:
+	return SETS
+
+static func ids() -> Array:
+	var out: Array = []
+	for item in SETS: out.append(item.id)
+	return out
+
+static func find(id: String) -> Dictionary:
+	for item in SETS:
+		if item.id == id: return item
+	return {}
+
+static func keys_of(id: String) -> Array:
+	return find(id).get("keys", []).duplicate()
+
+## Id of the set whose channels are exactly `keys` (order does not matter), or CUSTOM.
+static func matching(keys: Array) -> String:
+	for item in SETS:
+		if item.keys.size() == keys.size() and item.keys.all(func(key): return key in keys): return item.id
+	return CUSTOM
+
+static func title_of(id: String) -> String:
+	return str(find(id).get("title", CUSTOM_TITLE))
+
+## Keys that are not in the recorder's channel table (the tests expect none).
+static func unknown_keys() -> Array:
+	var bad: Array = []
+	for item in SETS:
+		for key in item.keys:
+			if Recorder.channel(key).is_empty(): bad.append(key)
+	return bad
+
+## Channels that need particles to hit the planet surface.
+static func needs_surface(key: String) -> bool:
+	var base := key.trim_suffix("_ma")
+	return str(Recorder.channel(key).get("group", "")) == "surface" or base.begins_with("inflow_ratio") or base in ["impacts", "d_impacts"]
+
+## Non-blocking hints before / while recording (Korean sentences, at most three).
+## ctx: {selected: Array, warmup_s, recommended_warmup_s, sim_time_s (already simulated), planet_field_on: bool, impacts: int (-1 unknown)}
+static func record_hints(ctx: Dictionary) -> Array:
+	var out: Array = []
+	var warm: float = float(ctx.get("warmup_s", 0.0))
+	var wanted: float = float(ctx.get("recommended_warmup_s", 0.0))
+	var elapsed: float = float(ctx.get("sim_time_s", 0.0))
+	if wanted > 0.0 and warm + elapsed < wanted - 1e-6:
+		if warm <= 0.0: out.append("준비 구간이 0입니다. 태양풍이 행성에 닿기 전의 구간이 기록에 섞입니다. '권장값 적용'을 누르세요(권장 %s s)." % _num(wanted))
+		else: out.append("준비 구간(%s s)이 권장값(%s s)보다 짧습니다. 초반 값이 부정확할 수 있습니다." % [_num(warm), _num(wanted)])
+	var surface := false
+	for key in ctx.get("selected", []):
+		if needs_surface(str(key)): surface = true
+	if surface and bool(ctx.get("planet_field_on", false)):
+		var impacts: int = int(ctx.get("impacts", -1))
+		if impacts == 0 and elapsed >= wanted and elapsed > 0.0:
+			out.append("지금까지 행성 표면에 닿은 입자가 없습니다. 표면 채널은 0이 됩니다. '행성 주변 입자 분포'(근접 영역 밀도 비)를 쓰세요.")
+		elif impacts <= 0:
+			out.append("행성 자기장이 켜져 있으면 표면 채널이 0일 수 있습니다. 결과 요약에서 확인하세요.")
+	return out
+
+static func _num(value: float) -> String:
+	var text := "%.2f" % value
+	return text.rstrip("0").rstrip(".") if "." in text else text

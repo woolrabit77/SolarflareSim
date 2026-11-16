@@ -107,11 +107,6 @@ func set_playing(value: bool) -> void:
 		finish_task()
 		_debt_s = 0.0
 
-func step_once() -> void:
-	set_playing(false)
-	if sim == null or fast_task_id >= 0: return
-	task_id = WorkerThreadPool.add_task(_advance.bind(sim.engine.time_s + sim.config.dt_s, true), false, "Shield single step")
-
 ## Switch the satellite without resetting time, particles or counters.
 func set_shield(enabled: bool) -> String:
 	if fast_task_id >= 0: return "고속 기록 중에는 위성을 바꿀 수 없습니다."

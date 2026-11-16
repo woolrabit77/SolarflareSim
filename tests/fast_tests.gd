@@ -10,6 +10,8 @@ const Scaling = preload("res://scripts/shield/scaling.gd")
 const Schedule = preload("res://scripts/shield/schedule.gd")
 const SafeIO = preload("res://scripts/shield/safe_io.gd")
 const Ensemble = preload("res://scripts/shield/ensemble.gd")
+const Experiments = preload("res://scripts/shield/experiments.gd")
+const ResultSummary = preload("res://scripts/shield/result_summary.gd")
 const EM = preload("res://scripts/physics/em.gd")
 var passed: int = 0
 var failed: int = 0
@@ -526,7 +528,10 @@ func extended_tests() -> void:
 	var loaded_ens := Ensemble.load_json(ens_json)
 	var slim_json := IO.read_json(ens_slim)
 	var full_json := IO.read_json(ens_json)
-	var ens_header := FileAccess.get_file_as_string(ens_csv).split("\n")[0]
+	var ens_lines := FileAccess.get_file_as_string(ens_csv).split("\n")
+	var ens_header_at := 0
+	while ens_header_at < ens_lines.size() - 1 and ens_lines[ens_header_at].begins_with("#"): ens_header_at += 1
+	var ens_header: String = ens_lines[ens_header_at]
 	var ens_csv_rows := Recorder.read_csv(ens_csv)
 	for path in [ens_json, ens_csv, ens_slim]: DirAccess.remove_absolute(path)
 	check(not saved_all.has("error") and not saved_slim.has("error") and not saved_csv.has("error") and full_json.runs.size() == 4 and not slim_json.has("runs") and saved_slim.bytes < saved_all.bytes and full_json.schema == "solar-wind-ensemble", "ensemble JSON (with or without the individual runs) and CSV are written")
@@ -549,4 +554,133 @@ func extended_tests() -> void:
 	var failing_ensemble := Ensemble.new()
 	var failing_message := failing_ensemble.run_blocking(hard, 2, 20.0, 1.0, 0.0, {"schedule": [{"elapsed_s": 3.0, "shield_on": true}]})
 	check(failing_ensemble.state == "error" and not failing_message.is_empty() and failing_ensemble.result.failed.size() == 2 and failing_ensemble.result.n_ok == 0, "an ensemble whose runs all fail reports the error and the failed seeds")
+	selection_tests(recorder, ensemble)
+
+# ---------- measurement purposes, selected-channel export, result summary ----------
+
+func synthetic_rows(count: int, values: Dictionary) -> Array:
+	var out: Array = []
+	for i in range(count):
+		var row := {"time_s": 100.0 + 5.0 * i, "elapsed_s": 5.0 * i, "shield_on": true}
+		for key in values:
+			var v: Variant = values[key]
+			row[key] = v.call(i) if v is Callable else v
+		out.append(row)
+	return out
+
+func selection_tests(recorder: RefCounted, ensemble: Ensemble) -> void:
+	var dir := IO.directory()
+	# --- purposes ---
+	var ids: Array = Experiments.ids()
+	var order_free := Experiments.keys_of("zones")
+	order_free.reverse()
+	check(Experiments.SETS.size() == 7 and ids.size() == 7 and Experiments.unknown_keys().is_empty(), "seven measurement purposes and every key of them is a recorder channel %s" % str(Experiments.unknown_keys()))
+	var matches_ok := true
+	for id in ids: matches_ok = matches_ok and Experiments.matching(Experiments.keys_of(id)) == id
+	var texts_ok := true
+	for item in Experiments.SETS: texts_ok = texts_ok and not item.title.is_empty() and item.question.ends_with("?") and item.tip.ends_with(".") and item.keys.size() >= 3
+	check(matches_ok and Experiments.matching(order_free) == "zones" and Experiments.matching(["active_tracers"]) == Experiments.CUSTOM and Experiments.matching([]) == Experiments.CUSTOM and texts_ok, "a selection equal to a purpose (any order) is that purpose, anything else is custom; every purpose has a title, question and tip")
+	# --- recording hints ---
+	var surface_keys := ["surface_flux_m2_s_ma"]
+	var empty_hint: Array = Experiments.record_hints({"selected": surface_keys, "warmup_s": 400.0, "recommended_warmup_s": 100.0, "sim_time_s": 600.0, "planet_field_on": true, "impacts": 0})
+	var hints_ok: bool = Experiments.record_hints({"selected": ["active_tracers"], "warmup_s": 0.0, "recommended_warmup_s": 100.0})[0].contains("0입니다")
+	hints_ok = hints_ok and Experiments.record_hints({"selected": ["active_tracers"], "warmup_s": 40.0, "recommended_warmup_s": 100.0})[0].contains("짧습니다")
+	hints_ok = hints_ok and Experiments.record_hints({"selected": ["active_tracers"], "warmup_s": 100.0, "recommended_warmup_s": 100.0}).is_empty()
+	hints_ok = hints_ok and Experiments.record_hints({"selected": ["active_tracers"], "warmup_s": 0.0, "recommended_warmup_s": 100.0, "sim_time_s": 500.0}).is_empty()
+	check(hints_ok and empty_hint.size() == 1 and empty_hint[0].contains("닿은 입자가 없습니다") and Experiments.record_hints({"selected": surface_keys, "warmup_s": 400.0, "recommended_warmup_s": 100.0, "planet_field_on": false, "impacts": 0}).is_empty(), "recording hints: warm-up 0 or shorter than recommended, surface channels with no impacts, nothing when all is fine")
+	# --- which channels an export holds ---
+	var picked: Array = Recorder.export_keys(["inflow_ratio_cum", "zone_density_ratio_a_ma"])
+	check("inflow_ratio_cum_relerr" in picked and "zone_density_ratio_a_relerr" in picked and "zone_density_ratio_a_ma" in picked and picked.size() == 4 and Recorder.export_columns({}).size() == Recorder.CHANNELS.size() and Recorder.export_columns({"keys": ["active_tracers"]}) == ["active_tracers"], "export_keys adds the relative-error companion of each selected channel, in table order; no keys = every channel")
+	# --- CSV / JSON of a subset ---
+	var rows: Array = recorder.rows
+	var base := dir.path_join("fast-subset-" + str(Time.get_ticks_msec()))
+	var subset := {"keys": ["inflow_ratio_cum", "active_tracers"]}
+	var wrote: Array = [recorder.export_csv(base + ".csv", subset), recorder.export_json(base + ".json", subset), recorder.export_csv(base + "-all.csv"), recorder.export_json(base + "-all.json")]
+	var wrote_ok := true
+	for item in wrote: wrote_ok = wrote_ok and not item.has("error")
+	var sub_csv := Recorder.read_csv(base + ".csv")
+	var all_csv := Recorder.read_csv(base + "-all.csv")
+	var sub_text := FileAccess.get_file_as_string(base + ".csv")
+	var sub_lines := sub_text.split("\n")
+	var header_row := 0
+	while header_row < sub_lines.size() and sub_lines[header_row].begins_with("#"): header_row += 1
+	var commented: String = "\n".join(sub_csv.comments)
+	check(wrote_ok and sub_csv.keys == ["time_s", "elapsed_s", "shield_on", "active_tracers", "inflow_ratio_cum", "inflow_ratio_cum_relerr"] and sub_csv.rows.size() == rows.size() and sub_lines[header_row].begins_with("time_s [s],elapsed_s [s],shield_on [1],active_tracers [1]"), "a CSV of selected channels has the time columns, the selected channels and their relative-error column only")
+	check(all_csv.keys.size() == 3 + Recorder.CHANNELS.size() and all_csv.rows.size() == rows.size() and sub_csv.comments.size() > 6 and sub_text.begins_with("# ") and commented.contains("[열 설명]") and commented.contains("active_tracers | 활성 추적 입자 | 1 | 순간값 |") and commented.contains("inflow_ratio_cum_relerr |") and commented.contains("[결과 요약]"), "the CSV starts with '#' lines: a description of every column and the result summary; the all-channels file still loads (%d columns)" % all_csv.keys.size())
+	var both_same := true
+	for i in range(rows.size()): both_same = both_same and (sub_csv.rows[i].active_tracers == all_csv.rows[i].active_tracers) and (is_nan(sub_csv.rows[i].inflow_ratio_cum) == is_nan(all_csv.rows[i].inflow_ratio_cum)) and absf(sub_csv.rows[i].elapsed_s - all_csv.rows[i].elapsed_s) < 1e-9
+	check(both_same, "the values of a subset file equal those of the full file")
+	var sub_json := IO.read_json(base + ".json")
+	var all_json := IO.read_json(base + "-all.json")
+	var sub_loaded := Recorder.load_json(base + ".json")
+	var all_loaded := Recorder.load_json(base + "-all.json")
+	check(sub_json.channels.size() == 6 and sub_json.exported_channels == "selected" and all_json.exported_channels == "all" and not sub_json.rows[0].has("particle_flux_m2_s") and sub_json.rows[0].has("active_tracers") and sub_json.summary is Array and sub_json.summary.size() == 2 and sub_json.summary[0].has("verdict"), "a JSON of selected channels lists and writes only those channels and carries the result summary")
+	var entry: Dictionary = sub_loaded.duplicate(); entry["color"] = Recorder.COMPARE_COLORS[0]
+	var present: Array = Recorder.compare_series("active_tracers", rows, [entry], Color.WHITE)
+	var absent: Array = Recorder.compare_series("particle_flux_m2_s", rows, [entry], Color.WHITE)
+	check(not sub_loaded.has("error") and sub_loaded.rows.size() == rows.size() and sub_loaded.channels.size() == 6 and not all_loaded.has("error") and all_loaded.channels.size() == 3 + Recorder.CHANNELS.size() and present[1].points.size() == rows.size() and is_finite(present[1].points[3].y) and is_nan(absent[1].points[3].y), "a subset file still loads for the comparison; channels it lacks read as gaps")
+	for suffix in [".csv", ".json", "-all.csv", "-all.json"]: DirAccess.remove_absolute(base + suffix)
+	# --- ensemble export of a subset ---
+	var ens_base := dir.path_join("fast-ens-subset-" + str(Time.get_ticks_msec()))
+	var ens_options := {"keys": ["zone_density_ratio_a_ma"]}
+	var ens_wrote: Array = [ensemble.save_csv(ens_base + ".csv", ens_options), ensemble.save_json(ens_base + ".json", true, ens_options), ensemble.save_json(ens_base + "-slim.json", false, ens_options)]
+	var ens_csv := Recorder.read_csv(ens_base + ".csv")
+	var ens_json := Recorder.load_json(ens_base + ".json")
+	var ens_raw := IO.read_json(ens_base + ".json")
+	var ens_ok := true
+	for item in ens_wrote: ens_ok = ens_ok and not item.has("error")
+	check(ens_ok and ens_csv.keys == ["time_s", "elapsed_s", "shield_on", "zone_density_ratio_a_relerr", "zone_density_ratio_a_relerr_std", "zone_density_ratio_a_ma", "zone_density_ratio_a_ma_std"] and ens_csv.comments.size() > 5 and "\n".join(ens_csv.comments).contains("zone_density_ratio_a_ma_std |"), "an ensemble CSV of selected channels has mean and _std columns for those channels and a description block")
+	check(not ens_json.has("error") and ens_json.kind == "ensemble" and ens_json.n_runs == 4 and ens_json.channels.size() == 3 + 2 and ens_json.std_rows[5].has("zone_density_ratio_a_ma") and not ens_json.std_rows[5].has("active_tracers") and ens_raw.runs[0].rows[0].keys().size() == 5 and ens_raw.summary.size() == 1 and ens_raw.summary[0].runs == 4, "an ensemble JSON of selected channels writes only them (rows, std_rows and runs) plus an ensemble summary")
+	for suffix in [".csv", ".json", "-slim.json"]: DirAccess.remove_absolute(ens_base + suffix)
+	# --- result summary: verdicts, advice, uncertainty ---
+	var steady := synthetic_rows(10, {"zone_density_ratio_a": 0.5, "zone_density_ratio_a_ma": 0.5, "zone_density_ratio_a_relerr": 0.05, "zone_tracers_a": 400.0})
+	var good: Dictionary = ResultSummary.summarize(steady, ["zone_density_ratio_a_ma"])[0]
+	var fair_rows := synthetic_rows(10, {"zone_density_ratio_a": 0.5, "zone_density_ratio_a_relerr": 0.5, "zone_tracers_a": 25.0})
+	var fair: Dictionary = ResultSummary.summarize(fair_rows, ["zone_density_ratio_a"])[0]
+	var weak_rows := synthetic_rows(10, {"zone_density_ratio_a": 0.5, "zone_density_ratio_a_relerr": 1.0, "zone_tracers_a": 4.0})
+	var weak: Dictionary = ResultSummary.summarize(weak_rows, ["zone_density_ratio_a"])[0]
+	check(good.verdict == "good" and good.verdict_text == "신뢰 가능" and absf(good.rel - 0.05 / sqrt(10.0)) < 1e-9 and good.tracers == 400.0 and absf(good.value - 0.5) < 1e-12 and good.advice.is_empty(), "summary: a mean of 10 samples with 5 percent Poisson error each is 신뢰 가능, with its tracer count")
+	check(fair.verdict == "ref" and fair.verdict_text == "참고용" and fair.advice.contains("기록 시간") and weak.verdict == "poor" and weak.verdict_text == "표본 부족" and weak.advice.contains("약 10배") and weak.advice.contains("450"), "summary: 16 %% is 참고용, 32 %% is 표본 부족 and the advice names how much longer to record (%s)" % weak.advice)
+	var dead_rows := synthetic_rows(8, {"surface_flux_m2_s": 0.0, "surface_flux_m2_s_ma": 0.0, "surface_flux_relerr": NAN, "impacts": 0.0, "d_impacts": 0.0})
+	var dead: Dictionary = ResultSummary.summarize(dead_rows, ["surface_flux_m2_s_ma"])[0]
+	var dead_gate: Dictionary = ResultSummary.summarize(synthetic_rows(8, {"crossing_tracers": 0.0, "particle_flux_m2_s": 0.0}), ["particle_flux_m2_s"])[0]
+	check(dead.verdict == "poor" and dead.zero and dead.advice == ResultSummary.NO_SURFACE_ADVICE and dead_gate.verdict == "poor" and dead_gate.zero and not dead_gate.advice.contains("표면"), "summary: zero surface counts are 표본 부족 with the hint to use the zone density ratio; other zero channels do not mention the surface")
+	var cumulative := synthetic_rows(6, {"inflow_ratio_cum": func(i): return 0.1 * float(i), "inflow_ratio_cum_relerr": func(i): return 0.5 - 0.08 * float(i), "impacts": func(i): return 10.0 * float(i)})
+	var cum: Dictionary = ResultSummary.summarize(cumulative, ["inflow_ratio_cum"])[0]
+	var counter: Dictionary = ResultSummary.summarize(cumulative, ["impacts"])[0]
+	check(absf(cum.value - 0.5) < 1e-12 and absf(cum.rel - 0.1) < 1e-9 and cum.verdict == "good" and is_nan(cum.sd) and cum.tracers == 50.0 and counter.verdict == "na" and counter.verdict_text == "해당 없음", "summary: a cumulative channel is its final value with the final relative error; counters are not judged")
+	var interval := synthetic_rows(9, {"d_crossing_tracers": func(i): return float(i % 3), "crossing_tracers": func(i): return 4.0 * float(i)})
+	var counted: Dictionary = ResultSummary.summarize(interval, ["d_crossing_tracers"])[0]
+	check(counted.n == 9 and absf(counted.value - 1.0) < 1e-12 and absf(counted.sd - 0.866025) < 1e-5 and is_finite(counted.rel) and counted.rel > 0.0, "summary: the value is the mean over the span, the spread the sample standard deviation, the uncertainty falls back to the samples")
+	# --- zero is a result when the upstream reference sample is large enough ---
+	var arrived := synthetic_rows(8, {"inflow_ratio_cum": 0.0, "impacts": 0.0, "injected_tracers": func(i): return 100.0 * float(i)})
+	var none: Dictionary = ResultSummary.summarize(arrived, ["inflow_ratio_cum"])[0]
+	check(none.verdict == "none" and none.verdict_text == "도달 없음" and none.zero and absf(none.upper_limit - 3.0 / 700.0) < 1e-12 and none.advice.contains("700개 중 도달 0개") and none.advice.contains("위성 OFF") and ResultSummary.uncertainty_text(none).begins_with("< "), "summary: nothing reached the planet among 700 upstream tracers is 도달 없음 with the 95 %% upper limit 3/N, not 표본 부족")
+	var no_flux: Dictionary = ResultSummary.summarize(synthetic_rows(8, {"surface_flux_m2_s": 0.0, "surface_flux_m2_s_ma": 0.0, "injected_tracers": 300.0, "upstream_flux_ref_cum_m2_s": 1e12}), ["surface_flux_m2_s_ma"])[0]
+	var no_zone: Dictionary = ResultSummary.summarize(synthetic_rows(8, {"zone_density_ratio_a": 0.0, "zone_tracers_a": 0.0, "injected_tracers": 150.0}), ["zone_density_ratio_a"])[0]
+	var no_energy: Dictionary = ResultSummary.summarize(synthetic_rows(8, {"surface_energy_flux_w_m2": 0.0, "injected_tracers": 300.0}), ["surface_energy_flux_w_m2"])[0]
+	var too_few: Dictionary = ResultSummary.summarize(synthetic_rows(8, {"inflow_ratio_cum": 0.0, "impacts": 0.0, "injected_tracers": 20.0}), ["inflow_ratio_cum"])[0]
+	check(no_flux.verdict == "none" and absf(no_flux.upper_limit - 1e10) < 1.0 and no_zone.verdict == "none" and absf(no_zone.upper_limit - 0.02) < 1e-12 and no_energy.verdict == "none" and is_nan(no_energy.upper_limit) and not no_energy.advice.contains("상한"), "summary: the upper limit of a flux is 3/N x the upstream reference flux, of a density ratio 3/N; energies have none")
+	check(too_few.verdict == "poor" and too_few.advice == ResultSummary.NO_SURFACE_ADVICE and ResultSummary.lines([none])[0].contains("| < ") and ResultSummary.to_json([none])[0].upper_limit == none.upper_limit, "summary: fewer than 30 upstream tracers stay 표본 부족; the upper limit is written in the text and JSON summary")
+	var zero_runs: Array = []
+	for r in range(4): zero_runs.append({"state": "done", "rows": synthetic_rows(6, {"inflow_ratio_cum": 0.0, "impacts": 0.0, "injected_tracers": 100.0})})
+	var zero_mean := synthetic_rows(6, {"inflow_ratio_cum": 0.0, "impacts": 0.0, "injected_tracers": 100.0})
+	var zero_ens: Dictionary = ResultSummary.summarize_ensemble({"rows": zero_mean, "std_rows": zero_mean, "runs": zero_runs, "n_ok": 4}, ["inflow_ratio_cum"])[0]
+	check(zero_ens.verdict == "none" and absf(zero_ens.upper_limit - 3.0 / 400.0) < 1e-12 and zero_ens.advice.contains("400개 중"), "ensemble summary: all runs zero use the summed upstream reference sample")
+	# --- ensemble summary: spread across the runs ---
+	var run_values: Array = [10.0, 11.0, 9.0, 10.5, 9.5]
+	var run_list: Array = []
+	for v in run_values: run_list.append({"state": "done", "rows": synthetic_rows(6, {"zone_density_ratio_a": v, "zone_tracers_a": 100.0})})
+	var mean_rows := synthetic_rows(6, {"zone_density_ratio_a": 10.0, "zone_tracers_a": 100.0})
+	var ens_sum: Dictionary = ResultSummary.summarize_ensemble({"rows": mean_rows, "std_rows": mean_rows, "runs": run_list, "n_ok": 5}, ["zone_density_ratio_a"])[0]
+	var sem: float = sqrt(0.625) / sqrt(5.0) / 10.0
+	check(ens_sum.runs == 5 and absf(ens_sum.value - 10.0) < 1e-12 and absf(ens_sum.sd - sqrt(0.625)) < 1e-9 and absf(ens_sum.rel - sem) < 1e-9 and ens_sum.verdict == "good", "ensemble summary: SD across the runs, uncertainty = SD / sqrt(runs) / mean")
+	var few_runs: Dictionary = ResultSummary.summarize_ensemble({"rows": mean_rows, "std_rows": mean_rows, "runs": run_list.slice(0, 1), "n_ok": 1}, ["zone_density_ratio_a"])[0]
+	check(few_runs.runs == 1 and absf(few_runs.rel - 0.1) < 1e-9, "ensemble summary: one run has no spread, its uncertainty is the Poisson estimate 1/sqrt(100)")
+	# --- summary of a real recording ---
+	var real: Array = ResultSummary.summarize(rows, Recorder.DEFAULT_CHANNELS)
+	var real_ok: bool = real.size() == 3
+	for item in real: real_ok = real_ok and item.verdict in ["good", "ref", "poor", "na", "none"] and not item.verdict_text.is_empty() and item.n > 0 and not item.label.is_empty()
+	var summary_lines: PackedStringArray = ResultSummary.lines(real)
+	check(real_ok and summary_lines.size() == 3 and summary_lines[0].begins_with("zone_density_ratio_b_ma | ") and ResultSummary.to_json(real).size() == 3 and ResultSummary.percent_text(0.034) == "3.4 %" and ResultSummary.percent_text(0.5) == "50 %" and ResultSummary.percent_text(NAN) == "—", "the summary of a real recording covers each selected channel with a verdict, and is written as text and JSON")
 

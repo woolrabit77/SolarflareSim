@@ -120,7 +120,9 @@
 | `config` | 객체 | 기록 시작 시점의 설정(1절의 `config`와 같은 키) |
 | `settings` | 객체 | 기록 옵션 `{smooth_window, gate_fraction, zones_rp: [A, B, C]}` |
 | `schedule` | 배열 | 위성 스케줄(아래) |
-| `channels` | 배열 | 열 정의 목록(아래) |
+| `channels` | 배열 | 열 정의 목록(아래). 기본 내보내기는 **선택한 채널**(과 그 `_relerr` 열)만 담습니다. |
+| `exported_channels` | 문자열 | `"selected"`(선택한 채널만) 또는 `"all"`(모든 채널). 없으면 전부로 봅니다(이전 파일). |
+| `summary` | 배열 | 결과 요약 `[{key, value, sd, relative_uncertainty, upper_limit, reference_tracers, tracers, samples, verdict, verdict_text, advice}]`(반복 실행은 `runs`도). `verdict`는 `good`(≤10 %), `ref`(10~30 %), `poor`(>30 %, 또는 입자 0개이면서 상류 기준 입자가 30개 미만), `none`(도달 없음: 비율·표면·측정면·근접 영역 채널이 0인데 상류 기준 입자 `reference_tracers`가 30개 이상), `na`. `none`이면 `upper_limit`가 95 % 상한(3 / `reference_tracers`를 채널 단위로 환산: 비율은 3/N, 입자 플럭스는 3/N × 상류 기준 플럭스, 에너지 채널은 없음=`null`)입니다. 없을 수 있습니다. |
 | `events` | 배열 | 위성 전환 이벤트(아래) |
 | `sample_count` | 정수 | `rows`의 개수 |
 | `note` | 문자열 | 설명 문구 |
@@ -128,7 +130,7 @@
 
 ### `channels[]`
 
-각 항목은 `{"key", "label", "unit", "kind"}`(측정 채널은 `desc`, `group`, `role`, `default`, `more_is_exposure`도 가짐)입니다. `kind`는 `state`(표본 시각의 값), `cumulative`(기록 시작부터 누적), `interval`(직전 표본 이후)입니다. `role`은 `""`, `"smoothed"`(이동평균 `_ma`), `"uncertainty"`(상대 오차)입니다. 처음 세 항목은 항상 보조 열 `time_s`(s), `elapsed_s`(s), `shield_on`(불)이고, 이어서 아래 순서로 측정 채널이 옵니다. 각 채널의 의미와 단위는 [사용 설명서](manual.md)의 채널 표에 있습니다.
+각 항목은 `{"key", "label", "unit", "kind"}`(측정 채널은 `desc`, `group`, `role`, `default`, `more_is_exposure`도 가짐)입니다. `kind`는 `state`(표본 시각의 값), `cumulative`(기록 시작부터 누적), `interval`(직전 표본 이후)입니다. `role`은 `""`, `"smoothed"`(이동평균 `_ma`), `"uncertainty"`(상대 오차)입니다. 처음 세 항목은 항상 보조 열 `time_s`(s), `elapsed_s`(s), `shield_on`(불)이고(`desc` 포함), 이어서 아래 순서로 측정 채널이 옵니다(모든 채널을 내보냈을 때. 선택만 내보내면 그 부분 집합이 같은 순서로 옵니다). 각 채널의 의미와 단위는 [사용 설명서](manual.md)의 채널 표에 있습니다.
 
 <!-- BEGIN:channel-keys -->
 ```
@@ -184,7 +186,7 @@ zone_density_ratio_b_ma, zone_density_ratio_c_ma
 
 ### `rows[]`
 
-각 표본은 `channels`의 모든 key를 가진 객체입니다. `shield_on`은 불, 나머지는 수이며 계산할 수 없는 값은 `null`입니다. 첫 표본의 구간 채널은 `null` 또는 0입니다. 표본은 최대 개수까지(위 상수) 저장됩니다.
+각 표본은 `channels`의 모든 key를 가진 객체입니다(선택한 채널만 내보낸 파일은 그 채널만. 비교는 없는 채널을 빈 값으로 읽습니다). `shield_on`은 불, 나머지는 수이며 계산할 수 없는 값은 `null`입니다. 첫 표본의 구간 채널은 `null` 또는 0입니다. 표본은 최대 개수까지(위 상수) 저장됩니다.
 
 ### 불러올 때의 검사
 
@@ -200,12 +202,13 @@ zone_density_ratio_b_ma, zone_density_ratio_c_ma
 
 ## 3. 기록 CSV (`record-<stamp>.csv`)
 
-- 첫 줄은 머리글, 이후 한 줄이 한 표본입니다. 구분자는 쉼표, 줄 끝은 `\n`입니다.
-- 머리글 셀은 `key [단위]` 형식이며 열 순서는 JSON의 `channels`와 같습니다. 단위 문자열은 `m^-2 s^-1`처럼 공백을 포함할 수 있습니다.
+- 맨 앞에 `#`으로 시작하는 **설명 줄**이 있습니다(파일 종류·기록 조건, `[열 설명]`: `열 이름 | 이름 | 단위 | 종류 | 설명`을 열마다 한 줄, `[결과 요약]`: `채널 | 값 | 표준편차 | 상대 불확도 | 근거 추적 입자 수 | 판정 | 제안`을 채널마다 한 줄. 판정이 `도달 없음`이면 상대 불확도 칸에 95 % 상한 `< X`가 들어갑니다). 읽는 쪽은 `#`으로 시작하는 줄을 건너뜁니다. 설명 줄이 없는 이전 파일도 같은 방식으로 읽힙니다.
+- 그다음 한 줄이 머리글, 이후 한 줄이 한 표본입니다. 구분자는 쉼표, 줄 끝은 `\n`입니다.
+- 머리글 셀은 `key [단위]` 형식이며 열 순서는 JSON의 `channels`와 같습니다. 기본 내보내기는 `time_s`, `elapsed_s`, `shield_on` 뒤에 **선택한 채널과 그 상대 오차 열**만 둡니다(표 순서). 모든 채널을 내보내면 아래 머리글과 같습니다. 단위 문자열은 `m^-2 s^-1`처럼 공백을 포함할 수 있습니다.
 - `shield_on`은 `1`/`0`, 숫자는 최단 표현의 실수, 계산할 수 없는 값은 **빈 칸**입니다.
 - CSV에는 설정·스케줄·이벤트가 없습니다. 그것은 JSON에서 확인하세요.
 
-머리글(한 줄):
+모든 채널을 내보냈을 때의 머리글(한 줄):
 
 <!-- BEGIN:csv-header -->
 ```
@@ -232,11 +235,11 @@ time_s [s],elapsed_s [s],shield_on [1],particle_flux_m2_s [m^-2 s^-1],energy_flu
 
 모든 `*_rows`는 `rows`와 같은 개수와 같은 열을 가집니다. 비교 탭은 `rows`를 평균 선으로, `std_rows`를 띠로 그립니다.
 
-**CSV**는 채널마다 평균 열 `key [단위]` 바로 뒤에 표준편차 열 `key_std [단위]`가 붙습니다(`time_s`, `elapsed_s`, `shield_on` 뒤로 채널 수 × 2개 열). 빈 칸은 유한한 값이 없다는 뜻입니다.
+**CSV**는 기록 CSV와 같이 `#` 설명 줄로 시작하고(열마다 `key_std` 설명 포함, 결과 요약은 실행 사이의 표준편차 기준), 채널마다 평균 열 `key [단위]` 바로 뒤에 표준편차 열 `key_std [단위]`가 붙습니다(`time_s`, `elapsed_s`, `shield_on` 뒤로 내보낸 채널 수 × 2개 열). 기본은 선택한 채널만이고, JSON의 모든 `*_rows`와 `runs[].rows`도 같은 채널만 담습니다. 빈 칸은 유한한 값이 없다는 뜻입니다.
 
 ## 5. 환경설정 (`shield-lab-prefs.json`)
 
-사용자 데이터 폴더(`%APPDATA%\Godot\app_userdata\Solar Wind Lab\`)에 있으며 환경 변수 `SHIELD_LAB_PREFS`로 위치를 바꿀 수 있습니다. 앱이 읽고 쓰는 내부 파일이므로 직접 편집할 필요는 없습니다. `version`(현재 1)과 `dark`, `ui_scale`, `window`, `splits`, `nav`, `tab`, `channels`, `layers`, `dirs`, `recorder`, `speed`, `settings_path`, `dirty`, `config` 필드를 가지며, 읽을 때 **필드마다 검사**해서 잘못된 값은 기본값으로 바꾸고 나머지는 살립니다. 파일이 없거나 손상되면 기본값으로 시작합니다.
+사용자 데이터 폴더(`%APPDATA%\Godot\app_userdata\Solar Wind Lab\`)에 있으며 환경 변수 `SHIELD_LAB_PREFS`로 위치를 바꿀 수 있습니다. 앱이 읽고 쓰는 내부 파일이므로 직접 편집할 필요는 없습니다. `version`(현재 1)과 `dark`, `ui_scale`, `window`, `splits`, `nav`, `tab`, `channels`, `export_all_channels`(CSV·JSON에 모든 채널을 담을지), `layers`, `dirs`, `recorder`, `speed`, `settings_path`, `dirty`, `config` 필드를 가지며, 읽을 때 **필드마다 검사**해서 잘못된 값은 기본값으로 바꾸고 나머지는 살립니다. 파일이 없거나 손상되면 기본값으로 시작합니다.
 
 ## 6. 그래프 CSV (이론 탭의 “데이터 CSV”)
 

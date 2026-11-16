@@ -22,6 +22,8 @@ const ChannelDocs = preload("res://scripts/shield/channel_docs.gd")
 const Banner = preload("res://scripts/shield/lab_banner.gd")
 const HelpDialog = preload("res://scripts/shield/help_dialog.gd")
 const ChannelPicker = preload("res://scripts/shield/channel_picker.gd")
+const Experiments = preload("res://scripts/shield/experiments.gd")
+const ResultSummary = preload("res://scripts/shield/result_summary.gd")
 const ScheduleEditor = preload("res://scripts/shield/schedule_editor.gd")
 const SafeIO = preload("res://scripts/shield/safe_io.gd")
 const LEVELS := ["Quiet", "Moderate", "Severe", "Extreme", "Storm2015"]
@@ -53,7 +55,6 @@ var theme_option: OptionButton
 var ui_scale_option: OptionButton
 var shield_switch: Button
 var play_button: Button
-var step_button: Button
 var reset_button: Button
 var undo_button: Button
 var redo_button: Button
@@ -101,6 +102,19 @@ var record_zones: Array = []
 var record_recommend: Button
 var record_recommend_hint: Label
 var record_note: Label
+var record_hint: Label
+var record_purpose: OptionButton
+var record_purpose_note: Label
+## Export only the selected channels (false) or every channel (true) in CSV and JSON.
+var include_all_channels: bool = false
+var export_all_check: CheckBox
+var export_all_files: CheckBox
+var summary_head: Label
+var summary_tree: Tree
+var summary_note: Label
+var _summary: Array = []
+var _summary_signature: Array = []
+var _summary_ms: int = 0
 var schedule_editor: VBoxContainer
 var channel_picker: AcceptDialog
 ## Latest ensemble result (Ensemble.result) and which kind of result the graph / table / export show:
@@ -183,6 +197,7 @@ func _ready() -> void:
 	prefs = stored.data
 	if stored.status == "corrupt": _startup_notes.append("저장된 환경설정을 읽을 수 없어 기본값으로 시작합니다. " + stored.error)
 	dark = prefs.dark
+	include_all_channels = prefs.export_all_channels
 	ui_scale_request = prefs.ui_scale
 	export_dir = prefs.dirs.export
 	config = default_config()
@@ -357,7 +372,6 @@ func _responsive() -> void:
 	nav_head.visible = not compact
 	var narrow := logical.x < 1180.0
 	for item in _toolbar_compactables: item.visible = not narrow
-	step_button.text = "단계" if narrow else "한 단계"
 	# A container that was widened by a larger minimum size does not always shrink back by itself.
 	if _app_window.size.x > size.x + 0.5 or _app_window.size.y > size.y + 0.5:
 		_app_window.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -380,7 +394,6 @@ func _build_toolbar(root: VBoxContainer) -> void:
 	var bar := PanelContainer.new(); bar.theme_type_variation = "Bar"; root.add_child(bar)
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 6); bar.add_child(row)
 	play_button = _cmd_button(row, "run", "▶ 재생")
-	step_button = _cmd_button(row, "step", "한 단계")
 	reset_button = _cmd_button(row, "reset", "⟲ 초기화")
 	_toolbar_compactables.append(_separator(row))
 	_toolbar_compactables.append(_label(row, "배속", "Secondary"))
@@ -775,6 +788,18 @@ func _build_inputs() -> void:
 	# --- 기록 설정
 	var record := _page("기록 설정")
 	_set_hint(record.hint, "계산 시간(시뮬레이션 초) 기준 · 기록 중에는 잠김")
+	var purpose_box := VBoxContainer.new(); purpose_box.add_theme_constant_override("separation", 4)
+	record.box.add_child(purpose_box); record.box.move_child(purpose_box, record.grid.get_index())
+	var purpose_row := _row(purpose_box, "측정 목적", "알고 싶은 것을 고르면 알맞은 채널이 선택됩니다. 채널을 직접 고치면 '사용자 지정'이 됩니다.")
+	record_purpose = OptionButton.new(); record_purpose.size_flags_horizontal = Control.SIZE_EXPAND_FILL; record_purpose.clip_text = true; record_purpose.fit_to_longest_item = false
+	record_purpose.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	for entry in Experiments.all(): record_purpose.add_item(entry.title)
+	record_purpose.add_item(Experiments.CUSTOM_TITLE)
+	record_purpose.item_selected.connect(func(index: int):
+		if index < Experiments.SETS.size(): set_channels(Experiments.SETS[index].keys)
+		else: _sync_purpose_ui())
+	purpose_row.add_child(record_purpose)
+	record_purpose_note = _label(purpose_box, "", "Hint", true)
 	var rd: Dictionary = prefs.recorder
 	record_duration = _plain_number(record.grid, "기록 시간", 0.5, 1000000, 0.5, rd.duration, "s")
 	record_interval = _plain_number(record.grid, "표본 간격", 0.5, 100000, 0.5, rd.interval, "s", "계산 단계 dt의 배수여야 합니다. 표본은 최대 %d개입니다." % Recorder.MAX_ROWS)
@@ -794,6 +819,7 @@ func _build_inputs() -> void:
 	record_recommend_hint = _label(recommend_row, "", "Hint"); record_recommend_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL; record_recommend_hint.clip_text = true
 	record_recommend_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; record_recommend_hint.mouse_filter = Control.MOUSE_FILTER_PASS
 	record_note = _label(record.box, "", "Warn", true); record_note.visible = false
+	record_hint = _label(record.box, "", "Warn", true); record_hint.visible = false
 	schedule_editor = ScheduleEditor.new(); record.box.add_child(schedule_editor)
 	schedule_editor.set_events(rd.schedule)
 	schedule_editor.changed.connect(func(): _graph_dirty = true; _update_record_note(); _nav_refresh(); _mark_prefs())
@@ -820,6 +846,8 @@ func _build_inputs() -> void:
 	_cmd_button(file_row, "save", "설정 저장")
 	_cmd_button(file_row, "load", "불러오기")
 	_cmd_button(file_row, "export", "기록 내보내기")
+	export_all_files = _check(file_row, "모든 채널 포함", include_all_channels, "끄면 CSV · JSON에 선택한 채널(과 그 상대 오차)만 저장합니다. 켜면 모든 채널을 저장합니다.")
+	export_all_files.toggled.connect(set_include_all_channels)
 	var all_reset := _cmd_button(file_row, "reset_defaults", "모든 설정 기본값으로")
 	_locked_controls.append(all_reset)
 	all_reset.tooltip_text = "계산 설정, 기록 설정, 표시 레이어, 채널을 처음 상태로 되돌립니다."
@@ -874,7 +902,10 @@ func _build_graph_tab() -> void:
 	chart_box = VBoxContainer.new(); chart_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; chart_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(chart_box)
 	var bottom := HBoxContainer.new(); tab.add_child(bottom)
-	_button(bottom, "내보내기 · CSV + JSON + PNG", export_results, "", "현재 기록은 CSV·JSON, 그래프는 밝은 배경 PNG로 저장")
+	_button(bottom, "내보내기 · CSV + JSON + PNG", export_results, "", "선택한 채널을 CSV·JSON으로, 그래프를 밝은 배경 PNG로 저장합니다. CSV 앞부분에 열 설명과 결과 요약이 들어갑니다.")
+	export_all_check = _check(bottom, "모든 채널 포함", include_all_channels, "끄면 CSV · JSON에 선택한 채널(과 그 상대 오차)만 저장합니다. 켜면 모든 채널을 저장합니다.")
+	export_all_check.clip_text = false; export_all_check.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	export_all_check.toggled.connect(set_include_all_channels)
 
 func open_channel_picker() -> void:
 	channel_picker.open_with(selected_channels())
@@ -901,7 +932,32 @@ func _channels_changed() -> void:
 		channel_chips.add_child(chip)
 	_graph_dirty = true
 	_table_signature = []
+	_summary_signature = []
+	_sync_purpose_ui()
+	_update_record_note()
+	if not loaded.is_empty(): _compare_changed()
 	_mark_prefs()
+
+## The purpose dropdown follows the selection: a set when it matches exactly, else "사용자 지정".
+func _sync_purpose_ui() -> void:
+	if record_purpose == null: return
+	var id := Experiments.matching(selected_channels())
+	var index := Experiments.ids().find(id)
+	record_purpose.select(index if index >= 0 else Experiments.SETS.size())
+	var entry := Experiments.find(id)
+	record_purpose_note.text = "%s\n방법: %s" % [entry.question, entry.tip] if not entry.is_empty() else "선택한 채널이 어느 측정 목적과도 다릅니다. 그래프 탭의 '채널 선택'에서 직접 고른 상태입니다."
+
+func set_include_all_channels(on: bool) -> void:
+	include_all_channels = on
+	for check in [export_all_check, export_all_files]:
+		if check != null and check.button_pressed != on: check.set_pressed_no_signal(on)
+	_mark_prefs()
+
+## Options of the CSV / JSON export: the selected channels (empty list = every channel) and the channels of the summary.
+func export_options() -> Dictionary:
+	var keys := selected_channels()
+	if keys.is_empty(): keys = Recorder.DEFAULT_CHANNELS.duplicate()
+	return {"keys": [] if include_all_channels else keys, "summary": keys}
 
 ## Chip text: long channel names are cut so that the remove mark stays visible.
 static func _short_label(text: String) -> String:
@@ -932,6 +988,19 @@ func _build_compare_tab() -> void:
 
 func _build_table_tab() -> void:
 	var tab := _tab("표")
+	summary_head = _label(tab, "결과 요약", "Accent"); summary_head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	summary_tree = Tree.new(); summary_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL; summary_tree.size_flags_stretch_ratio = 0.75; summary_tree.custom_minimum_size.y = 110
+	summary_tree.hide_root = true; summary_tree.select_mode = Tree.SELECT_ROW; summary_tree.column_titles_visible = true; summary_tree.columns = 6
+	var titles := ["채널", "판정", "값", "불확도", "표준편차", "입자 수"]
+	var tips := ["선택한 채널", "신뢰 가능 ≤10 % · 참고용 10~30 % · 표본 부족 >30 % 또는 입자 0개 · 도달 없음(상류 기준 입자가 충분한데 0개) · 해당 없음(개수·점검 값)", "누적 채널은 마지막 값, 그 외는 기록 구간의 평균입니다(반복 실행은 실행 평균).", "상대 불확도: 값의 통계적 불확실성을 값에 대한 비율로 나타낸 것입니다. 작을수록 믿을 수 있습니다.", "표본 값의 표준편차입니다(반복 실행은 실행 사이의 표준편차, 누적 채널은 없음).", "이 값 뒤에 있는 추적 입자의 수입니다. 많을수록 정확합니다."]
+	for i in range(6):
+		summary_tree.set_column_title(i, titles[i]); summary_tree.set_column_title_tooltip_text(i, tips[i])
+		summary_tree.set_column_expand(i, i == 0); summary_tree.set_column_clip_content(i, true)
+		summary_tree.set_column_custom_minimum_width(i, [100, 66, 62, 62, 62, 52][i])
+	summary_tree.item_selected.connect(_summary_selected)
+	summary_tree.visible = false
+	tab.add_child(summary_tree)
+	summary_note = _label(tab, "", "Hint", true)
 	table_info = _label(tab, "기록 표본이 없습니다.", "Muted")
 	table_tree = Tree.new(); table_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL; table_tree.hide_root = true; table_tree.select_mode = Tree.SELECT_ROW
 	table_tree.column_titles_visible = true; table_tree.columns = 1
@@ -1040,6 +1109,11 @@ func _compare_changed() -> void:
 		_button(row, "✕", func(): remove_loaded(loaded.find(item)), "ToolButton", "이 기록 제거")
 		var info := _label(card, Recorder.describe(item, config), "Hint", true)
 		info.tooltip_text = "이름 칸을 고치면 범례가 바뀝니다."
+		var missing: Array = []
+		for key in selected_channels():
+			if not key in item.channels: missing.append(Recorder.channel(key).label)
+		if not missing.is_empty():
+			_label(card, "이 파일에는 선택한 채널 %d개가 없어 그래프에 나타나지 않습니다: %s%s" % [missing.size(), ", ".join(PackedStringArray(missing.slice(0, 3))), " …" if missing.size() > 3 else ""], "Warn", true)
 
 func export_compare_png() -> void:
 	var keys := selected_channels()
@@ -1292,6 +1366,7 @@ func reset_all_defaults() -> void:
 	_reset_recorder_fields()
 	for key in _layer_checks: _layer_checks[key].button_pressed = true
 	_channels = Recorder.DEFAULT_CHANNELS.duplicate()
+	set_include_all_channels(false)
 	speed_spin.value = d.speed
 	_channels_changed()
 	_sync_inputs()
@@ -1567,6 +1642,23 @@ func _update_record_note() -> void:
 	if record_note == null: return
 	var problem := record_problem()
 	record_note.text = problem; record_note.visible = not problem.is_empty()
+	_update_record_hint()
+
+## Everything the non-blocking recording hints depend on.
+func _hint_context() -> Dictionary:
+	var wanted := 0.0
+	if not _prepared_cache.is_empty(): wanted = float(Recorder.recommend(_prepared_cache, record_interval.value).warmup_s)
+	var engine = runner.sim.engine if runner != null and runner.sim != null else null
+	return {"selected": selected_channels(), "warmup_s": record_warmup.value, "recommended_warmup_s": wanted, "sim_time_s": maxf(float(engine.time_s) - float(runner.origin_s), 0.0) if engine != null else 0.0,
+		"planet_field_on": bool(config.get("planet_field_enabled", false)), "impacts": int(engine.impacts) if engine != null else -1}
+
+## Advice about the warm-up and about channels that will probably stay empty (never blocks the recording).
+func _update_record_hint() -> void:
+	if record_hint == null: return
+	var hints: Array = [] if _busy() else Experiments.record_hints(_hint_context())
+	var text := "\n".join(PackedStringArray(hints))
+	if record_hint.text != text: record_hint.text = text
+	record_hint.visible = not text.is_empty()
 
 func apply_recommended() -> void:
 	var recommended: Dictionary = Recorder.recommend(_prepared(config), record_interval.value)
@@ -1689,6 +1781,7 @@ func _ensemble_text() -> String:
 	return "반복 %d/%d · %d%%" % [finished, parts.size(), int(round(100.0 * runner.ensemble.progress()))]
 
 func _update_record_ui() -> void:
+	_update_record_hint()
 	var recorder = runner.recorder
 	var status: Dictionary = recorder.status()
 	var busy := _busy()
@@ -1958,6 +2051,76 @@ func _update_ensemble_table(keys: Array) -> void:
 	_table_shown = mean_rows.size()
 	table_info.text = "반복 실행 %d회(성공 %d) · 표본 %d개 · 평균과 표준편차" % [int(ensemble_result.n_runs), int(ensemble_result.n_ok), mean_rows.size()]
 
+## Result summary above the table: per selected channel the value, spread, uncertainty, tracer count and verdict.
+## While a recording runs it is a provisional summary (refreshed about once a second).
+func _update_summary() -> void:
+	if summary_tree == null or runner == null: return
+	var ensemble: bool = _result_kind == "ensemble" and not ensemble_result.is_empty()
+	var recorder = runner.recorder
+	var keys := selected_channels()
+	var count: int = ensemble_result.rows.size() if ensemble else recorder.row_count()
+	var live: bool = not ensemble and recorder.active()
+	var signature: Array = [ensemble, recorder.get_instance_id(), count, "" if ensemble else recorder.state, keys, ensemble_result.get("wall_s", 0.0) if ensemble else 0.0]
+	if signature == _summary_signature: return
+	if live and count > 1 and Time.get_ticks_msec() - _summary_ms < 1000: return
+	_summary_signature = signature
+	_summary_ms = Time.get_ticks_msec()
+	_summary = []
+	if ensemble: _summary = ResultSummary.summarize_ensemble(ensemble_result, keys)
+	elif count > 1: _summary = ResultSummary.summarize(recorder.rows_since(0), keys)
+	_fill_summary(ensemble, live, count)
+
+func summary_rows() -> Array:
+	return _summary
+
+func _verdict_color(verdict: String) -> Color:
+	var p := LabTheme.palette(dark)
+	match verdict:
+		"good": return LabTheme.adapt(Color("6fdc9a"), not dark)
+		"ref": return p.amber
+		"poor": return p.red
+		"none": return p.accent
+	return p.muted
+
+func _fill_summary(ensemble: bool, live: bool, count: int) -> void:
+	summary_tree.clear()
+	var root := summary_tree.create_item()
+	summary_tree.visible = not _summary.is_empty()
+	if _summary.is_empty():
+		summary_head.text = "결과 요약 · 기록하면 여기에 나옵니다."
+		summary_note.text = ""
+		summary_note.visible = false
+		return
+	var counts := {"good": 0, "none": 0, "ref": 0, "poor": 0}
+	for row in _summary:
+		if counts.has(row.verdict): counts[row.verdict] += 1
+		var item := summary_tree.create_item(root)
+		var label: String = Recorder.channel(row.key).label
+		item.set_text(0, label); item.set_tooltip_text(0, ChannelDocs.describe(row.key))
+		item.set_text(1, row.verdict_text); item.set_text(2, _cell(row.value)); item.set_text(3, ResultSummary.uncertainty_text(row)); item.set_text(4, _cell(row.sd)); item.set_text(5, ResultSummary.count_text(row.tracers))
+		for column in [2, 3, 4, 5]: item.set_text_alignment(column, HORIZONTAL_ALIGNMENT_RIGHT)
+		item.set_custom_color(1, _verdict_color(row.verdict))
+		var tip := "%s\n값 %s · 표준편차 %s · 상대 불확도 %s · 입자 %s\n판정: %s" % [label, _cell(row.value), _cell(row.sd), ResultSummary.uncertainty_text(row), ResultSummary.count_text(row.tracers), row.verdict_text]
+		if not str(row.advice).is_empty(): tip += "\n" + str(row.advice)
+		for column in range(6): item.set_tooltip_text(column, tip)
+		item.set_metadata(0, row.advice)
+	var what := "반복 실행 %d회 평균" % int(ensemble_result.get("n_ok", 0)) if ensemble else ("중간 요약 · 표본 %d개" % count if live else "결과 요약 · 표본 %d개" % count)
+	summary_head.text = "%s · 신뢰 가능 %d · 도달 없음 %d · 참고용 %d · 표본 부족 %d" % [what, counts.good, counts.none, counts.ref, counts.poor]
+	summary_note.text = _default_summary_note()
+	summary_note.visible = not summary_note.text.is_empty()
+
+func _default_summary_note() -> String:
+	for wanted in ["poor", "ref", "none"]:
+		for row in _summary:
+			if row.verdict == wanted and not str(row.advice).is_empty(): return "제안 · %s: %s" % [Recorder.channel(row.key).label, row.advice]
+	return "표시한 채널이 모두 신뢰 가능하거나 통계 대상이 아닙니다." if not _summary.is_empty() else ""
+
+func _summary_selected() -> void:
+	var item := summary_tree.get_selected()
+	if item == null: return
+	var advice := str(item.get_metadata(0))
+	summary_note.text = "%s: %s" % [item.get_text(0), advice] if not advice.is_empty() else "%s: %s" % [item.get_text(0), "추가로 할 일이 없습니다." if item.get_text(1) != "해당 없음" else "개수·점검 값이라 판정하지 않습니다."]
+
 func table_row_count() -> int:
 	return 0 if _table_root == null else _table_root.get_child_count()
 
@@ -2041,13 +2204,12 @@ func _dialog_open() -> bool:
 func _build_commands() -> void:
 	var c := commands
 	c.add("run", "재생 · 정지", "Space", toggle_play, func(): return runner.fast_task_id < 0)
-	c.add("step", "한 단계 진행", ".", func(): runner.step_once(), func(): return not _busy(), "계산을 한 단계만 진행합니다.")
 	c.add("reset", "초기화", "Ctrl+R", request_reset, func(): return not _busy(), "입자와 시간을 처음으로 되돌립니다.")
 	c.add("satellite", "위성 켜기 · 끄기", "S", func(): shield_switch.button_pressed = not shield_switch.button_pressed, func(): return runner.fast_task_id < 0, "계산을 멈추지 않고 위성 자기장을 전환합니다. 기록 중이면 전환 시점이 그래프에 표시됩니다.")
 	c.add("record", "기록 시작 · 중지", "R", toggle_recording, Callable(), "설정한 시간 동안 측정 채널을 기록합니다. 중지하면 확인을 묻습니다.")
 	c.add("save", "설정 저장", "Ctrl+S", save_settings, Callable(), "‘파일’ 항목의 경로에 설정을 저장합니다.")
 	c.add("load", "설정 불러오기", "Ctrl+O", load_settings, func(): return not _busy(), "‘파일’ 항목의 경로에서 설정을 불러옵니다.")
-	c.add("export", "내보내기 (CSV · JSON · PNG)", "Ctrl+E", export_results, func(): return not _export_busy and _export_rows() > 0 and runner.fast_task_id < 0, "현재 기록을 CSV · JSON · PNG로 저장합니다.")
+	c.add("export", "내보내기 (CSV · JSON · PNG)", "Ctrl+E", export_results, func(): return not _export_busy and _export_rows() > 0 and runner.fast_task_id < 0, "현재 기록을 CSV · JSON · PNG로 저장합니다. CSV · JSON에는 선택한 채널만 들어갑니다(‘모든 채널 포함’으로 바꿀 수 있습니다).")
 	c.add("export_dir", "내보내기 폴더 선택…", "", choose_export_dir)
 	c.add("open_export_dir", "내보내기 폴더 열기", "", open_export_dir)
 	c.add("fit", "전체 보기", "F", func(): view.focus_all(), Callable(), "주입 영역 전체가 보이도록 맞춥니다. 화면을 더블클릭해도 됩니다.")
@@ -2141,6 +2303,7 @@ func collect_prefs() -> Dictionary:
 	data.recorder = {"duration": record_duration.value, "interval": record_interval.value, "warmup": record_warmup.value, "fast": record_fast.button_pressed,
 		"smooth_window": int(record_smooth.value), "gate_fraction": record_gate.value, "zones": zones, "runs": int(record_runs.value), "schedule": schedule_editor.get_events()}
 	data.has_recorder = true
+	data.export_all_channels = include_all_channels
 	data.speed = runner.speed
 	data.settings_path = settings_path.text
 	data.dirty = dirty
@@ -2240,9 +2403,10 @@ func export_results() -> void:
 	# CSV and JSON are plain data writes: a worker thread keeps the window responsive.
 	var job := {"error": ""}
 	var source = runner.ensemble if ensemble else recorder
+	var options := export_options()
 	var task := WorkerThreadPool.add_task(func():
-		var written: Dictionary = source.save_csv(base + ".csv") if ensemble else source.export_csv(base + ".csv")
-		if not written.has("error"): written = source.save_json(base + ".json") if ensemble else source.export_json(base + ".json")
+		var written: Dictionary = source.save_csv(base + ".csv", options) if ensemble else source.export_csv(base + ".csv", options)
+		if not written.has("error"): written = source.save_json(base + ".json", true, options) if ensemble else source.export_json(base + ".json", options)
 		job.error = str(written.get("error", "")))
 	while not WorkerThreadPool.is_task_completed(task): await get_tree().process_frame
 	WorkerThreadPool.wait_for_task_completion(task)
@@ -2275,7 +2439,7 @@ func export_results() -> void:
 		_fail("내보내기에 실패했습니다", failure)
 		return
 	export_pending = false
-	_done("기록을 내보냈습니다" if not ensemble else "반복 실행 결과를 내보냈습니다", base + ".csv", "%s  (+ .json, .png)" % (base + ".csv"))
+	_done("기록을 내보냈습니다" if not ensemble else "반복 실행 결과를 내보냈습니다", base + ".csv", "%s  (+ .json, .png) · %s" % [base + ".csv", "모든 채널" if include_all_channels else "선택한 채널 %d개와 오차 열" % keys.size()])
 
 ## The charts of the PNG: the recording (or the ensemble mean with its band) plus the loaded recordings.
 func _export_charts(keys: Array, ensemble: bool) -> Array:
@@ -2359,6 +2523,7 @@ func _process(delta: float) -> void:
 	_update_graph()
 	_update_readouts()
 	_update_table()
+	_update_summary()
 	commands.refresh()
 	if not runner.playing: _sync_play_button()
 	if shield_switch.button_pressed != config.shield_on:

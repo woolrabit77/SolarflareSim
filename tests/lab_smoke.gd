@@ -11,6 +11,7 @@ const ChannelDocs = preload("res://scripts/shield/channel_docs.gd")
 const LabelLayout = preload("res://scripts/shield/label_layout.gd")
 const Lang = preload("res://scripts/shield/lang.gd")
 const Chart = preload("res://scripts/shield/chart.gd")
+const Experiments = preload("res://scripts/shield/experiments.gd")
 const LAB_SCENE := "res://scenes/shield_lab.tscn"
 var passed := 0
 var failed := 0
@@ -100,6 +101,8 @@ func run() -> void:
 	check(lab.table_row_count() == lab.runner.recorder.row_count() and lab.table_row_count() == 7 and lab.table_tree.columns == 4, "table tab has one row per sample and time + 3 channel columns (rows %d)" % lab.table_row_count())
 	var last_cell: String = lab.table_tree.get_root().get_child(6).get_text(0)
 	check(last_cell == "6.00", "table shows elapsed time with fixed decimals, newest last (%s)" % last_cell)
+	var summary_root: TreeItem = lab.summary_tree.get_root()
+	check(lab.summary_rows().size() == 3 and summary_root.get_child_count() == 3 and lab.summary_head.text.contains("결과 요약") and summary_root.get_child(0).get_text(1) in ["신뢰 가능", "참고용", "표본 부족", "해당 없음", "도달 없음"] and summary_root.get_child(0).get_text(0) == Recorder.channel(lab.selected_channels()[0]).label, "the table tab shows a result summary with a verdict for every selected channel")
 	lab.set_channels(["active_tracers"])
 	await frames(5)
 	guard = 0
@@ -264,6 +267,7 @@ func run_features() -> void:
 	check(Prefs.path() == prefs_file and not FileAccess.file_exists(prefs_file), "tests use their own preferences file")
 	lab.set_dark(false)
 	lab.set_channels(["active_tracers", "impacts"])
+	lab.set_include_all_channels(true)
 	lab._layer_checks.grid.button_pressed = false
 	lab.set_parameter("speed_m_s", 5.5e5)
 	lab.record_duration.value = 90; lab.record_interval.value = 2.0; lab.record_warmup.value = 30; lab.record_fast.button_pressed = true
@@ -281,6 +285,9 @@ func run_features() -> void:
 	check(not lab.dark and lab.theme.get_color("font_color", "Label").get_luminance() < 0.3, "theme is restored")
 	check(lab.selected_channels() == ["impacts", "active_tracers"] or lab.selected_channels() == ["active_tracers", "impacts"], "selected channels are restored (%s)" % str(lab.selected_channels()))
 	check(not lab.view.layers.grid and lab.view.layers.map and not lab._layer_checks.grid.button_pressed, "layer toggles are restored")
+	check(lab.include_all_channels and lab.export_all_check.button_pressed and lab.export_all_files.button_pressed, "the 'all channels' export choice is restored")
+	lab.set_include_all_channels(false)
+	check(not lab.export_all_check.button_pressed and not lab.export_all_files.button_pressed, "both 'all channels' check boxes follow the choice")
 	check(lab.config.speed_m_s == 5.5e5 and lab.runner.sim.config.speed_m_s == 5.5e5, "the last configuration is restored and used by the run")
 	check(lab.record_duration.value == 90 and lab.record_interval.value == 2.0 and lab.record_warmup.value == 30 and lab.record_fast.button_pressed, "recorder settings are restored")
 	check(lab.nav.current == 3 and lab.pages[3].visible and lab.tabs.current_tab == 2, "selected tree item and result tab are restored")
@@ -329,10 +336,11 @@ func run_features() -> void:
 				if seen.has(signature): clashes.append("%s = %s" % [id, seen[signature]])
 				seen[signature] = id
 	check(commands_ok and clashes.is_empty(), "every command has a label and an action, shortcuts are unique %s" % str(clashes))
-	var expected := {"Space": "run", ".": "step", "Ctrl+R": "reset", "S": "satellite", "R": "record", "Ctrl+S": "save", "Ctrl+O": "load", "Ctrl+E": "export", "F": "fit", "T": "theme", "Ctrl+1": "nav1", "Ctrl+8": "nav8", "Ctrl+Tab": "next_tab", "F1": "help", "Esc": "cancel", "Ctrl+Z": "undo", "Ctrl+Y": "redo"}
+	var expected := {"Space": "run", "Ctrl+R": "reset", "S": "satellite", "R": "record", "Ctrl+S": "save", "Ctrl+O": "load", "Ctrl+E": "export", "F": "fit", "T": "theme", "Ctrl+1": "nav1", "Ctrl+8": "nav8", "Ctrl+Tab": "next_tab", "F1": "help", "Esc": "cancel", "Ctrl+Z": "undo", "Ctrl+Y": "redo"}
 	var map_ok := true
 	for text in expected: map_ok = map_ok and lab.commands.match_event(key_event(text)) == expected[text]
 	check(map_ok and lab.commands.match_event(key_event("Ctrl+Shift+Z")) == "redo", "the documented shortcuts map to their commands")
+	check(not lab.commands.items.has("step") and lab.get("step_button") == null and lab.commands.match_event(key_event(".")) == "", "the single-step command, its shortcut and its button are gone")
 	check(lab.commands.tip("run").contains("Space") and lab.play_button.tooltip_text.contains("Space") and lab.undo_button.tooltip_text.contains("Ctrl+Z"), "labels and tooltips show the shortcut automatically")
 	var before_shield: bool = lab.config.shield_on
 	lab.settings_path.grab_focus()
@@ -443,6 +451,18 @@ func run_features() -> void:
 	for name in DirAccess.get_files_at(export_folder): written.append(name.get_extension())
 	written.sort()
 	check(written == ["csv", "json", "png"] and not lab.export_pending and lab.banner.visible and lab.banner.kind == "info" and lab._banner_folder == export_folder, "export writes three files, shows the folder action and clears the pending flag (%s)" % str(written))
+	var chosen_csv := ""
+	for name in DirAccess.get_files_at(export_folder):
+		if name.ends_with(".csv"): chosen_csv = export_folder.path_join(name)
+	var chosen := Recorder.read_csv(chosen_csv)
+	check(chosen.keys.size() < 3 + Recorder.CHANNELS.size() and chosen.keys.size() >= 3 + lab.selected_channels().size() and "zone_density_ratio_b_ma" in chosen.keys and not "particle_flux_m2_s" in chosen.keys and chosen.comments.size() > 5 and lab.banner.detail.contains("선택한 채널"), "by default the export holds the selected channels (and their error columns) with a description block (%d columns)" % chosen.keys.size())
+	for name in DirAccess.get_files_at(export_folder): DirAccess.remove_absolute(export_folder.path_join(name))
+	lab.set_include_all_channels(true)
+	await lab.export_results()
+	for name in DirAccess.get_files_at(export_folder):
+		if name.ends_with(".csv"): chosen_csv = export_folder.path_join(name)
+	check(Recorder.read_csv(chosen_csv).keys.size() == 3 + Recorder.CHANNELS.size() and lab.banner.detail.contains("모든 채널"), "with '모든 채널 포함' every channel is exported")
+	lab.set_include_all_channels(false)
 	for name in DirAccess.get_files_at(export_folder): DirAccess.remove_absolute(export_folder.path_join(name))
 	DirAccess.remove_absolute(export_folder)
 	lab.banner.dismiss()
@@ -528,12 +548,32 @@ func run_features() -> void:
 	picker.toggle(Recorder.smoothed_key("d_impacts"), true)
 	check("impacts" in lab.selected_channels() and Recorder.smoothed_key("d_impacts") in lab.selected_channels() and not "inflow_ratio" in lab.selected_channels(), "raw and moving-average check boxes change the selection")
 	check(ChannelDocs.describe("impacts").contains(Recorder.channel("impacts").desc) and ChannelDocs.describe("impacts").contains("설계상 0") and not ChannelDocs.describe("active_tracers").contains("설계상 0"), "channel tooltips use the recorder description plus the surface note where it applies")
+	picker.show_description("inflow_ratio_cum")
+	check(picker.description.text.contains(Recorder.channel("inflow_ratio_cum").label) and picker.description.text.contains("누적") and picker.description.text.contains(Recorder.channel("inflow_ratio_cum").desc), "the description panel shows label, kind and description of a channel")
+	var first_row: TreeItem = picker.tree.get_root().get_child(0).get_child(0)
+	first_row.select(0)
+	await process_frame
+	check(picker.current_key == str(first_row.get_metadata(0)) and picker.description.text.contains(Recorder.channel(picker.current_key).label), "highlighting a row fills the description panel")
+	picker.choose_purpose("shield")
+	check(Experiments.matching(lab.selected_channels()) == "shield" and lab.record_purpose.selected == 1 and picker.purpose_option.selected == 1 and lab.record_purpose_note.text.contains("방패") and lab.record_purpose_note.text.contains("비교"), "choosing a purpose in the chooser selects its channels and shows its question and tip")
+	picker.toggle("impacts", true)
+	check(lab.record_purpose.selected == Experiments.SETS.size() and picker.purpose_option.selected == Experiments.SETS.size() and picker.purpose_id() == Experiments.CUSTOM, "changing a channel by hand turns the purpose into 사용자 지정")
+	check(lab.record_purpose.item_count == Experiments.SETS.size() + 1 and lab.record_purpose.get_item_text(Experiments.SETS.size()) == "사용자 지정", "the recording settings offer every purpose plus 사용자 지정")
+	lab.record_purpose.item_selected.emit(2)
+	check(lab.selected_channels().size() == 3 and Experiments.matching(lab.selected_channels()) == "zones" and lab.record_purpose.selected == 2, "choosing a purpose in the recording settings selects its channels")
 	picker.hide()
 	await frames(2)
+	lab.set_channels(Recorder.DEFAULT_CHANNELS)
+	lab.reset_simulation()
+	await frames(2)
+	lab.record_warmup.value = 0.0
+	lab._update_record_note()
+	check(lab.record_hint.visible and lab.record_hint.text.contains("준비 구간"), "a warm-up of 0 shows a non-blocking hint")
 	lab.record_warmup.value = 1.0
 	lab.apply_recommended()
 	var recommended: Dictionary = Recorder.recommend(lab._prepared(lab.config), lab.record_interval.value)
 	check(lab.record_warmup.value == recommended.warmup_s and lab.record_smooth.value == recommended.smooth_window and lab.record_recommend_hint.text.contains("권장"), "권장값 적용 fills warm-up and smoothing window from Recorder.recommend")
+	check(not lab.record_hint.visible or not lab.record_hint.text.contains("준비 구간"), "the recommended warm-up removes the warm-up hint")
 	lab.record_duration.value = 100000; lab.record_interval.value = 0.5
 	var limit_text: String = lab.record_problem()
 	check(limit_text.contains("한도") and lab.record_note.visible, "too many samples give a clear message (%s)" % limit_text)
@@ -555,6 +595,8 @@ func run_features() -> void:
 	guard = 0
 	while lab.runner.recording_busy() and guard < 3000: await process_frame; guard += 1
 	await frames(30)
+	guard = 0
+	while (lab._graph_dirty or not lab.charts.has("active_tracers") or lab.charts.active_tracers.series[0].points.size() != 9) and guard < 600: await process_frame; guard += 1
 	var rec = lab.runner.recorder
 	var scheduled: Array = rec.schedule_copy()
 	var applied_all := scheduled.size() == 2
@@ -578,6 +620,8 @@ func run_features() -> void:
 	guard = 0
 	while lab._ensemble_running() and guard < 6000: await process_frame; guard += 1
 	await frames(30)
+	guard = 0
+	while (lab.table_tree.columns != 5 or lab._graph_dirty) and guard < 600: await process_frame; guard += 1
 	check(lab._result_kind == "ensemble" and int(lab.ensemble_result.n_ok) == 3 and lab.ensemble_result.rows.size() == 9, "three runs finish and aggregate (%s)" % str(lab.ensemble_result.get("n_ok")))
 	var band_chart = lab.charts.upstream_flux_ref_m2_s_ma
 	check(band_chart.series[0].name.contains("n=3") and Chart.is_band(band_chart.series[0]), "charts show the ensemble mean with a standard-deviation band")
