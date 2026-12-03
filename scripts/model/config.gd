@@ -91,7 +91,7 @@ static func domain(c: Dictionary) -> Dictionary:
 	return {"xmin": minf(-c.domain_upstream_r * c.radius_m, -satellite_distance(c) - 3.0 * c.radius_m), "xmax": c.domain_downstream_r * c.radius_m, "height": c.domain_halfheight_r * c.radius_m}
 
 static func validate(c: Dictionary) -> String:
-	if c.get("measurement_kind", "gate") not in ["gate", "planet_disk"]: return "알 수 없는 측정량"
+	if c.get("measurement_kind", "gate") not in ["gate", "planet_disk"]: return "알 수 없는 측정 방식입니다."
 	if c.get("compute_backend", "GDScript") not in ["Auto","CUDA GPU","Native CPU","GDScript"]: return "Unknown compute backend"
 	var base := defaults()
 	for key in base:

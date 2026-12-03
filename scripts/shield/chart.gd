@@ -98,8 +98,18 @@ func _ticks(axis: int) -> Array:
 		var fraction := raw / magnitude
 		var step := magnitude * (1.0 if fraction < 1.5 else (2.0 if fraction < 3.0 else (5.0 if fraction < 7.0 else 10.0)))
 		var value := ceilf(a / step) * step
+		# One exponent and one number of decimals for the whole axis ("8.0 e11, 1.0 e12" never mixes).
+		var big := maxf(absf(a), absf(b))
+		var power: int = floori(log(big) / log(10.0)) if big > 0.0 else 0
+		var common := power >= 5 or power <= -3
 		while value <= b + step * 1e-6:
-			ticks.append([value, Format.number(value, 3)]); value += step
+			if absf(value) < step * 1e-6: ticks.append([0.0, "0"])
+			elif common:
+				var scale := pow(10.0, power)
+				var decimals := clampi(-floori(log(step / scale) / log(10.0) + 1e-9), 0, 6)
+				ticks.append([value, ("%." + str(decimals) + "f e%d") % [value / scale, power]])
+			else: ticks.append([value, Format.number(value, 3)])
+			value += step
 	return ticks
 
 func _text_width(value: String, font_size: int = FS) -> float:

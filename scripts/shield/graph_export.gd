@@ -10,7 +10,7 @@ const BACKGROUND := Color("ffffff")
 
 static func save_csv(chart: Control, path: String) -> String:
 	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null: return "그래프 CSV를 쓸 수 없습니다: " + path
+	if file == null: return "그래프 CSV 파일을 저장할 수 없습니다: " + path
 	file.store_csv_line(PackedStringArray(["kind", "series", "color", "x", "y", "low_95", "high_95", "label"]))
 	for series in chart.series:
 		for point in series.points:
@@ -76,7 +76,7 @@ static func _screen(chart: Control, p: Vector2, plot: Rect2) -> Vector2:
 
 static func save_png(chart: Control, path: String) -> String:
 	var image := render(chart)
-	if image == null: return "그래프 범례가 너무 많습니다. 표시 조건을 줄여 주세요."
+	if image == null: return "그래프 범례가 너무 많아 그릴 수 없습니다. 표시할 채널이나 기록 수를 줄여 주세요."
 	var result := image.save_png(path)
 	return "" if result == OK else "PNG 저장 실패: " + path
 
@@ -86,7 +86,7 @@ static func save_png_stack(charts: Array, path: String) -> String:
 	var images: Array = []
 	for chart in charts:
 		var image := render(chart)
-		if image == null: return "그래프 범례가 너무 많습니다. 표시 조건을 줄여 주세요."
+		if image == null: return "그래프 범례가 너무 많아 그릴 수 없습니다. 표시할 채널이나 기록 수를 줄여 주세요."
 		images.append(image)
 	return save_images(images, path)
 

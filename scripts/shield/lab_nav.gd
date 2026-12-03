@@ -2,7 +2,7 @@ extends Control
 ## Item tree of the lab: one row per settings group, a title and a muted line with the group's
 ## key current value. Mouse click and Up/Down/Home/End select; `selected(index)` fires on change.
 signal selected(index: int)
-const ROW_FULL := 50.0
+const ROW_FULL := 64.0 # title + a summary of up to two lines
 const ROW_COMPACT := 34.0
 const PAD := 6.0
 var items: Array = [] # {title, sub, mark}
@@ -85,6 +85,16 @@ func _line(text: String, size: int, color: Color, width: float, at: Vector2) -> 
 	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	line.draw(get_canvas_item(), at, color)
 
+## The summary line wraps to a second line instead of being cut (it is the point of the line).
+func _para(text: String, size: int, color: Color, width: float, at: Vector2) -> void:
+	var para := TextParagraph.new()
+	para.add_string(text, get_theme_default_font(), size)
+	para.width = width
+	para.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	para.max_lines_visible = 2
+	para.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	para.draw(get_canvas_item(), at, color)
+
 func _draw() -> void:
 	var accent: Color = get_theme_color("accent", "NavList")
 	for i in range(items.size()):
@@ -97,7 +107,7 @@ func _draw() -> void:
 		if compact: _line(items[i].title, 14, get_theme_color("text", "NavList"), width, Vector2(rect.position.x + 14, rect.position.y + 5))
 		else:
 			_line(items[i].title, 14, get_theme_color("text", "NavList"), width, Vector2(rect.position.x + 14, rect.position.y + 7))
-			_line(items[i].sub, 12, get_theme_color("sub", "NavList"), width, Vector2(rect.position.x + 14, rect.position.y + 26))
+			_para(items[i].sub, 12, get_theme_color("sub", "NavList"), width, Vector2(rect.position.x + 14, rect.position.y + 25))
 		if items[i].mark: draw_circle(Vector2(size.x - 14.0, rect.position.y + 14.0), 3.5, get_theme_color("mark", "NavList"))
 	if has_focus():
 		var ring := StyleBoxFlat.new()

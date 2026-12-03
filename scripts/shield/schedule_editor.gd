@@ -30,7 +30,7 @@ func _init() -> void:
 	off_spin = _spin(helper, 1, 100000, 60, "끄기", " s")
 	on_spin = _spin(helper, 1, 100000, 60, "켜기", " s")
 	repeat_spin = _spin(helper, 1, 100, 2, "반복", " 회")
-	start_off = CheckBox.new(); start_off.text = "끄기부터"; start_off.button_pressed = true; helper.add_child(start_off)
+	start_off = CheckBox.new(); start_off.text = "위성 끄기부터 시작"; start_off.button_pressed = true; helper.add_child(start_off)
 	var build := Button.new(); build.text = "프로토콜 만들기"; build.tooltip_text = "끄기 → 켜기를 반복하는 스케줄을 만들고 기록 시간을 그 길이에 맞춥니다."
 	build.pressed.connect(func(): build_protocol()); helper.add_child(build)
 	_refresh()
@@ -92,7 +92,7 @@ func _apply_lock(node: Node) -> void:
 		_apply_lock(child)
 
 func _refresh() -> void:
-	summary.text = "예약 없음" if events.is_empty() else "%d개 · 기록 시작부터의 시각" % events.size()
+	summary.text = "예정된 변경 없음" if events.is_empty() else "%d개 · 시각은 기록 시작 기준" % events.size()
 
 func _rebuild() -> void:
 	for child in rows_box.get_children():

@@ -172,16 +172,16 @@ static func regime(c: Dictionary, w: Dictionary, bubble_m: float, pressure_pa: f
 	var d_i := ion_inertial_length(w, c)
 	var r_b := gyroradius(c, w.speed_m_s, balance_field(pressure_pa) * COMPRESSION)
 	var r_up := gyroradius(c, w.speed_m_s, w.imf_t)
-	var notes: Array = ["2D 단면 계산: 측면(새벽·저녁) 우회와 경도 방향 drift가 빠집니다."]
+	var notes: Array = ["2차원 단면 계산이라 측면(새벽·저녁 쪽)으로 돌아가는 경로와 경도 방향 drift는 반영되지 않습니다."]
 	var result := {"ion_inertial_m": d_i, "boundary_gyroradius_m": r_b, "upstream_gyroradius_m": r_up, "notes": notes}
 	if c.geometry == "Toroidal":
 		result.merge({"id": "none", "title": "외부장 없음", "detail": "이상적 토로이드는 코일 밖 자기장이 0이라 태양풍을 밀어낼 경계가 생기지 않습니다.", "particle": "적합", "theory": "적합"})
 	elif not is_finite(bubble_m) and is_nan(bubble_m):
 		result.merge({"id": "none", "title": "자기 거품 없음", "detail": "위성 표면의 자기압이 상류 총압보다 작아 압력 균형 경계를 찾지 못했습니다.", "particle": "적합", "theory": "적합"})
 	elif bubble_m >= 10.0 * d_i and bubble_m >= 10.0 * r_b:
-		result.merge({"id": "fluid", "title": "유체(MHD) 영역", "detail": "거품이 이온 관성 길이·회전 반경보다 훨씬 큽니다. 자기권계면 전류와 압축이 지배적이므로 시험 입자는 경계를 만들지 못합니다. 압력 균형 이론이 더 신뢰할 만합니다.", "particle": "낮음", "theory": "적합"})
+		result.merge({"id": "fluid", "title": "유체(MHD) 영역", "detail": "자기 거품이 이온 관성 길이와 회전 반경보다 훨씬 큽니다. 이 경우 자기권계면 전류와 압축이 지배적이라 시험 입자로는 경계를 재현하지 못하므로, 압력 균형 이론이 더 신뢰할 만합니다.", "particle": "낮음", "theory": "적합"})
 	elif bubble_m < d_i and bubble_m < r_b:
-		result.merge({"id": "kinetic", "title": "비자화 산란 영역", "detail": "거품이 이온 관성 길이·회전 반경보다 작습니다. 이온은 거의 휘지 않고, 전자–이온 분리로 생기는 전기장이 차폐를 좌우합니다. 시험 입자는 이 전기장이 없어 차폐를 과소평가할 수 있습니다.", "particle": "부분", "theory": "낮음"})
+		result.merge({"id": "kinetic", "title": "비자화 산란 영역", "detail": "자기 거품이 이온 관성 길이와 회전 반경보다 작습니다. 이온은 거의 휘지 않으며, 전자와 이온이 분리되며 생기는 전기장이 차폐를 좌우합니다. 시험 입자 계산에는 이 전기장이 없어 차폐를 실제보다 작게 평가할 수 있습니다.", "particle": "부분", "theory": "낮음"})
 	else:
-		result.merge({"id": "transition", "title": "운동론 전이 영역", "detail": "거품 크기가 이온 관성 길이·회전 반경과 비슷합니다. 유체도 단일 입자도 아닌 영역으로 hybrid/PIC 계산이 필요합니다. 두 결과 모두 정량값으로 쓰기 어렵습니다.", "particle": "낮음", "theory": "낮음"})
+		result.merge({"id": "transition", "title": "운동론 전이 영역", "detail": "자기 거품의 크기가 이온 관성 길이와 회전 반경에 가깝습니다. 유체 이론도 단일 입자 계산도 맞지 않는 영역이라 hybrid/PIC 계산이 필요하며, 두 결과 모두 정량적인 값으로 쓰기 어렵습니다.", "particle": "낮음", "theory": "낮음"})
 	return result

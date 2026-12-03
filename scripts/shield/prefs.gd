@@ -22,6 +22,7 @@ static func defaults() -> Dictionary:
 		"ui_scale": 0.0, # 0 = automatic (screen DPI)
 		"window": {}, # {x, y, w, h, maximized}
 		"splits": {}, # {outer, main, centre}: split offsets in logical pixels
+		"editor": {"side": false, "folded": false}, # settings panel right of the map / folded to its bar
 		"nav": 0,
 		"tab": 0,
 		"channels": [],
@@ -71,6 +72,8 @@ static func sanitize(raw: Variant) -> Dictionary:
 	if src.get("splits") is Dictionary:
 		for key in ["outer", "main", "centre"]:
 			if src.splits.get(key) is float or src.splits.get(key) is int: out.splits[key] = _num(src.splits, key, -4000, 4000, 0)
+	if src.get("editor") is Dictionary:
+		out.editor = {"side": _flag(src.editor, "side", false), "folded": _flag(src.editor, "folded", false)}
 	if src.get("channels") is Array:
 		for key in src.channels:
 			if key is String and not key in out.channels and out.channels.size() < 64: out.channels.append(key)

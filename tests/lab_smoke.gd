@@ -184,6 +184,25 @@ func run() -> void:
 		check(lab.get_global_rect().size.x >= root.size.x / root.content_scale_factor - 1.0 and lab.get_global_rect().size.y >= root.size.y / root.content_scale_factor - 1.0, "lab fills the %s window (%s)" % [window_size, lab.get_global_rect().size])
 	root.size = Vector2i(1500, 920)
 	check(layout_notes.is_empty(), "no control outside the window at 1100x700, 1500x920 and 2200x1100 for every tab and editor: " + str(layout_notes.slice(0, 4)))
+	# --- settings panel: folded, to the right, the map keeps room
+	await frames(2)
+	check(lab.view_box.size.y >= 0.44 * lab.centre_split.size.y, "the map keeps at least 45 %% of the height below which the settings scroll (%s of %s)" % [lab.view_box.size.y, lab.centre_split.size.y])
+	lab.set_editor_folded(true)
+	await frames(3)
+	check(not lab.editor_scroll.visible and lab.editor_panel.size.y < 60.0 and lab.editor_fold_button.text == "펼치기", "folding leaves only the bar of the settings panel (%s)" % lab.editor_panel.size)
+	lab.show_section(2)
+	await frames(2)
+	check(not lab.editor_folded and lab.editor_scroll.visible, "choosing a section unfolds the settings panel")
+	lab.set_editor_side(true)
+	await frames(3)
+	check(not lab.centre_split.vertical and lab.editor_panel.size.x >= 330.0 and lab.view_box.size.y > 400.0 and lab.collect_prefs().editor.side, "the settings panel can sit right of the map at full height (%s)" % lab.view_box.size)
+	var side_prefs: Dictionary = Prefs.sanitize(JSON.parse_string(JSON.stringify(lab.collect_prefs())))
+	check(side_prefs.editor.side and not side_prefs.editor.folded, "the placement of the settings panel is a preference")
+	lab.set_editor_side(false)
+	await frames(2)
+	check(lab.centre_split.vertical, "and back below the map")
+	check(String(lab.inputs.radius_m.get_meta("row").get_child(0).text).ends_with("⟲") and not String(lab.inputs.sat_distance_m.get_meta("row").get_child(0).text).ends_with("⟲") and lab.editor_lock.text.contains("⟲"), "rows that restart the run carry ⟲, live ones (satellite distance) do not, and the bar explains it")
+	check(lab._short_label("근접 영역 B · 밀도 비 · 이동평균").ends_with("이동평균") and lab._short_label("상류 기준 플럭스 · 구간 · 이동평균").ends_with("구간 · 이동평균") and lab._short_label("상류 기준 플럭스 · 누적 평균").ends_with("누적 평균"), "chip names keep the suffix that tells the variants apart")
 	lab.tabs.current_tab = 0
 	lab.show_section(0)
 	# batched particle drawing
@@ -402,8 +421,12 @@ func run_features() -> void:
 	lab.reset_simulation()
 	lab.request_reset_group("wind")
 	check(lab.config.speed_m_s == lab.default_config().speed_m_s and lab.undo.can_undo(), "a group reset returns that group to the defaults and can be undone")
+	lab.auto_answers = ["cancel"]
 	await lab.request_reset_all()
-	check(lab.asked_log.size() <= 3 and not lab.undo.can_undo() and not lab.undo.can_redo(), "undo history is cleared by the reset to defaults")
+	check(lab.undo.can_undo() and lab.asked_log.back().title.contains("기본값"), "resetting everything asks first and cancel keeps the settings and the undo history")
+	lab.auto_answers = ["reset", "discard", "discard"]
+	await lab.request_reset_all()
+	check(lab.asked_log.size() <= 5 and not lab.undo.can_undo() and not lab.undo.can_redo(), "undo history is cleared by the reset to defaults")
 	# --- unsaved changes, dialogs
 	lab.auto_answers.clear()
 	await lab.request_reset()
@@ -439,6 +462,12 @@ func run_features() -> void:
 	while lab.runner.recording_busy() and guard < 3000: await process_frame; guard += 1
 	await frames(3)
 	check(lab.export_pending and lab.runner.recorder.row_count() == 7, "a finished recording is pending export")
+	var loaded_before: int = lab.loaded.size()
+	lab.pin_current_recording()
+	check(lab.loaded.size() == loaded_before + 1 and lab.loaded.back().get("pinned", false) and lab.loaded.back().rows.size() == 7 and lab._is_pinned() and lab.pin_button.disabled, "the current recording can be pinned for comparison without a file")
+	check(await lab._guard_recording("기록 시작"), "a pinned recording is not lost by the next recording, so nothing is asked")
+	lab.remove_loaded(lab.loaded.size() - 1)
+	check(not lab._is_pinned(), "removing the pinned recording unpins it")
 	lab.auto_answers = ["cancel"]
 	await lab.request_reset()
 	check(lab.runner.recorder.row_count() == 7 and lab.export_pending, "reset asks first; cancel keeps the recording")
@@ -659,6 +688,20 @@ func run_features() -> void:
 	check(lab.banner.visible and lab.banner.kind == "error" and lab.banner.detail.contains("폴더"), "a failed export (missing folder) shows the error banner with the reason (%s)" % lab.banner.detail)
 	lab.set_export_dir("")
 	lab.banner.dismiss()
+	# one click: OFF/ON protocol recording and the effect on the result card
+	lab.set_schedule([])
+	lab.set_record_settings(6, 5.0, 0, true)
+	lab.auto_answers = ["discard"]
+	await lab.start_on_off_protocol()
+	var plan: Array = lab.schedule_editor.get_events()
+	check(plan.size() == 4 and not plan[0].shield_on and plan[1].shield_on and lab.record_duration.value >= 4.0 * 120.0 and lab.record_warmup.value > 0.0 and lab.runner.recording_busy(), "ON/OFF 비교 기록 builds OFF→ON→OFF→ON with the recommended warm-up and starts (%s s)" % lab.record_duration.value)
+	check(lab.protocol_button.disabled and lab.editor_lock.text.contains("잠김"), "while recording the panel bar says why the settings are locked")
+	guard = 0
+	while lab.runner.recording_busy() and guard < 20000: await process_frame; guard += 1
+	await frames(6)
+	var effect: Dictionary = lab.effect_result()
+	check(lab.runner.recorder.events_copy().size() == 4 and effect.get("reason", "") != "one_state" and effect.get("reason", "") != "empty" and not lab.effect_title.text.is_empty(), "after the protocol the card shows the ON/OFF effect from one recording: %s" % lab.effect_title.text)
+	lab.set_schedule([])
 	# runner level: start_ensemble, cancel, refusals
 	var runner = lab.runner
 	check(not runner.start_ensemble(0, 6, 1, 0).is_empty() and not runner.start_ensemble(2, 6, 1.7, 0).is_empty(), "runner.start_ensemble refuses bad run counts and intervals with a message")

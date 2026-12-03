@@ -353,12 +353,12 @@ func _cursor_left() -> void:
 func save_png(path: String) -> String:
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
-	if image == null or image.is_empty(): return "이 환경에서는 화면을 캡처할 수 없습니다 (그래픽 출력이 없음)."
+	if image == null or image.is_empty(): return "이 환경에서는 그래픽 출력이 없어 화면을 캡처할 수 없습니다."
 	var rect: Rect2 = get_viewport().get_final_transform() * get_global_rect()
 	rect = rect.intersection(Rect2(Vector2.ZERO, image.get_size()))
 	if rect.size.x < 2 or rect.size.y < 2: return "화면 영역이 보이지 않아 저장할 수 없습니다."
 	var result := image.get_region(Rect2i(rect)).save_png(path)
-	return "" if result == OK else "PNG를 쓸 수 없습니다: " + path
+	return "" if result == OK else "PNG 파일을 저장할 수 없습니다: " + path
 
 ## Queues a text label for collision-aware placement (see LabelLayout). `specs` are candidate
 ## positions as Vector4(dx, dy, ax, ay): the label's top-left is anchor + (dx - ax * width, dy - ay * height).

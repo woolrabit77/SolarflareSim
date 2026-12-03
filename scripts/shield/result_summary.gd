@@ -18,7 +18,7 @@ const GOOD_LIMIT := 0.10
 const NONE_MIN_REF := 30.0
 const REF_LIMIT := 0.30
 const VERDICT_TEXT := {"good": "신뢰 가능", "ref": "참고용", "poor": "표본 부족", "na": "해당 없음", "none": "도달 없음"}
-const NO_SURFACE_ADVICE := "이 설정에서는 표면에 도달한 입자가 없습니다 → 근접 영역 밀도 비를 사용하세요."
+const NO_SURFACE_ADVICE := "이 설정에서는 표면에 도달한 입자가 없습니다. 근접 영역 밀도 비를 사용하세요."
 
 ## The recorder is loaded when needed: the recorder itself uses this file for its exports.
 static func _channel(key: String) -> Dictionary:
@@ -134,7 +134,7 @@ static func _judge(row: Dictionary, span_s: float, runs: int) -> Dictionary:
 		verdict = "none"
 		row["upper_limit"] = _upper_limit(row)
 		var reference := int(round(row.n_ref))
-		text = "상류 기준 입자 %d개 중 도달 0개 · 95%% 상한 %s. 위성 OFF 기록과 비교하세요." % [reference, limit_text(row.upper_limit)] if is_finite(row.upper_limit) else "상류 기준 입자 %d개 중 도달 0개. 위성 OFF 기록과 비교하세요." % reference
+		text = "상류 기준 입자 %d개 중 도달 0개입니다(95%% 상한 %s). 위성 OFF 기록과 비교하세요." % [reference, limit_text(row.upper_limit)] if is_finite(row.upper_limit) else "상류 기준 입자 %d개 중 도달 0개. 위성 OFF 기록과 비교하세요." % reference
 	elif row.zero:
 		var base := key.trim_suffix("_ma")
 		if str(_channel(base).get("group", "")) == "surface" or base.begins_with("inflow_ratio"): text = NO_SURFACE_ADVICE

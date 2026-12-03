@@ -71,7 +71,7 @@
 | `dt_s` | 수 | s | 1e-8 ~ 10 | 계산 단계(실험실은 0.5) |
 | `gyro_limit_rad` | 수 | rad | 0.01 ~ 0.5 | 한 하위 단계의 최대 자이로 각 |
 | `max_substeps` | 정수 | | 8 ~ 8192 | 한 단계의 최대 하위 단계 수 |
-| `substep_overflow` | 문자열 | | `retire` | 한도 초과 입자를 퇴역시킴 |
+| `substep_overflow` | 문자열 | | `retire` | 한도를 넘은 입자를 계산에서 제외함 |
 | `tracers` | 정수 | | 16 ~ 2000 | 추적 입자 수 |
 | `seed` | 정수 | | 0 ~ 2147483647 | 난수 seed |
 | `domain_upstream_r`, `domain_downstream_r`, `domain_halfheight_r` | 수 | Rp | 3~1000 / 2~1000 / 3~1000 | 주입 영역의 상류·하류·반높이 |
@@ -105,7 +105,7 @@
 | --- | --- | --- |
 | `schema` | 문자열 | `"solar-wind-recording"` (불러올 때 필수 일치. 반복 실행 파일은 `"solar-wind-ensemble"`) |
 | `version` | 정수 | 형식의 **주 버전**. 불러올 때 현재 값과 같아야 합니다. |
-| `minor` | 정수 | 부 버전. 채널·필드가 *추가*되면 올라갑니다. 0 = 초기 채널 집합(22개), 1 = 강수·비율·영역·이동평균·오차 채널과 `settings`, `schedule`, 이벤트 `source`가 추가됨. 주 버전이 같으면 어떤 부 버전도 읽고, 없으면 0으로 봅니다. |
+| `minor` | 정수 | 부 버전. 채널·필드가 *추가*되면 올라갑니다. 0 = 초기 채널 집합(22개), 1 = 표면 도달·비율·영역·이동평균·오차 채널과 `settings`, `schedule`, 이벤트 `source`가 추가됨. 주 버전이 같으면 어떤 부 버전도 읽고, 없으면 0으로 봅니다. |
 | `app_version` | 문자열 | 파일을 만든 앱의 버전(`scripts/shield/app_info.gd`의 `VERSION`) |
 | `godot` | 문자열 | 엔진 버전 문자열 |
 | `model` | 문자열 | `"prescribed-field-2D3V-nonrelativistic"` |

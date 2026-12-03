@@ -51,7 +51,7 @@ static func select_times(rows: Array, times: Array) -> Dictionary:
 	var selected: Array = []
 	for timestamp in times:
 		var matches := rows.filter(func(row): return int(row.utc_s) == int(timestamp))
-		if matches.is_empty(): return {"error": "품질 확인된 OMNI 시각이 아닙니다: " + str(timestamp)}
+		if matches.is_empty(): return {"error": "품질이 확인된 OMNI 시각이 아닙니다: " + str(timestamp)}
 		if not selected.any(func(row): return row.utc_s == matches[0].utc_s): selected.append(matches[0])
 	selected.sort_custom(func(a, b): return a.utc_s < b.utc_s)
 	return {"rows": selected}
@@ -60,7 +60,7 @@ static func apply_row(config: Dictionary, row: Dictionary) -> Dictionary:
 	if config.planet != "Earth" or absf(config.distance_au - 1.0) > 1e-9:
 		return {"error": "OMNI 사건 입력은 지구·1 AU 조건에서만 사용할 수 있습니다."}
 	if not row.get("valid", false) or row.get("imf_flag", 0) != 1 or row.get("sw_flag", 0) != 1:
-		return {"error": "품질 확인된 OMNI 시각만 사용할 수 있습니다."}
+		return {"error": "품질이 확인된 OMNI 시각만 사용할 수 있습니다."}
 	var b := PackedFloat64Array(row.b_t)
 	var magnitude := EM.length(b)
 	var horizontal := sqrt(b[0] * b[0] + b[1] * b[1])

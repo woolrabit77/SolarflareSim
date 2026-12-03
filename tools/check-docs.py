@@ -16,7 +16,7 @@ import json, pathlib, re, subprocess, sys, tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 JSON_PATH = ROOT / 'docs/generated/channels.json'
 FILES = {'manual': ROOT / 'docs/manual.md', 'formats': ROOT / 'docs/file-formats.md'}
-KIND = {'state': '현재값', 'cumulative': '누적', 'interval': '구간'}
+KIND = {'state': '순간값', 'cumulative': '누적', 'interval': '구간'}
 ROLE = {'': '', 'smoothed': '이동평균', 'uncertainty': '상대 오차'}
 
 

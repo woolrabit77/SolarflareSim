@@ -115,68 +115,68 @@ static func _c(key: String, label: String, unit: String, kind: String, desc: Str
 static func _build_channels() -> Array:
 	var list: Array = [
 		# -- legacy gate flux channels (minor 0) --
-		_c("particle_flux_m2_s", "입자 플럭스 · 누적 평균", "m^-2 s^-1", "cumulative", "측정면을 지난 이온의 가중 수를 측정면 면적과 측정 시작 후 경과 시간으로 나눈 누적 평균입니다.", true, "gate"),
-		_c("energy_flux_w_m2", "에너지 플럭스 · 누적 평균", "W m^-2", "cumulative", "측정면을 지난 이온의 운동에너지 합을 면적과 경과 시간으로 나눈 누적 평균입니다.", true, "gate"),
-		_c("interval_particle_flux_m2_s", "입자 플럭스 · 구간", "m^-2 s^-1", "interval", "직전 표본 이후 구간에서 측정면을 지난 이온의 가중 수를 면적과 구간 길이로 나눈 값입니다.", true, "gate"),
-		_c("interval_energy_flux_w_m2", "에너지 플럭스 · 구간", "W m^-2", "interval", "직전 표본 이후 구간에서 측정면을 지난 이온의 운동에너지를 면적과 구간 길이로 나눈 값입니다.", true, "gate"),
-		_c("number_crossed", "측정 통과 입자 수 · 가중 누적", "1", "cumulative", "측정 시작 후 측정면을 지난 이온의 가중 수(실제 입자 수에 해당)의 누적입니다.", true, "gate"),
-		_c("d_number_crossed", "측정 통과 입자 수 · 구간", "1", "interval", "구간 동안 측정면을 지난 이온의 가중 수입니다.", true, "gate"),
-		_c("energy_crossed_j", "측정 통과 에너지 · 누적", "J", "cumulative", "측정 시작 후 측정면을 지난 이온 운동에너지의 가중 누적입니다.", true, "gate"),
-		_c("d_energy_crossed_j", "측정 통과 에너지 · 구간", "J", "interval", "구간 동안 측정면을 지난 이온의 운동에너지 가중 합입니다.", true, "gate"),
-		_c("crossing_tracers", "측정 통과 추적 입자 · 누적", "1", "cumulative", "측정 시작 후 측정면을 지난 추적 입자 개수(가중 없음)의 누적으로 통계 불확도의 근거입니다.", true, "counter"),
-		_c("d_crossing_tracers", "측정 통과 추적 입자 · 구간", "1", "interval", "구간 동안 측정면을 지난 추적 입자 개수(가중 없음)입니다.", true, "counter"),
-		_c("impacts", "행성 충돌 · 누적", "1", "cumulative", "측정 시작 후 행성 표면에 닿은 추적 입자 개수(가중 없음)의 누적입니다.", true, "counter"),
-		_c("d_impacts", "행성 충돌 · 구간", "1", "interval", "구간 동안 행성 표면에 닿은 추적 입자 개수입니다.", true, "counter"),
-		_c("satellite_impacts", "위성 충돌 · 누적", "1", "cumulative", "측정 시작 후 위성(흡수 모드)에 닿은 추적 입자 개수의 누적입니다.", false, "counter"),
-		_c("d_satellite_impacts", "위성 충돌 · 구간", "1", "interval", "구간 동안 위성에 닿은 추적 입자 개수입니다.", false, "counter"),
-		_c("active_tracers", "활성 추적 입자", "1", "state", "표본 시각에 계산 영역 안에서 움직이는 추적 입자 개수입니다.", false, "counter"),
-		_c("injected_tracers", "주입 추적 입자 · 누적", "1", "cumulative", "기록 시작 후 상류 경계에서 주입된 추적 입자 개수의 누적입니다.", false, "counter"),
-		_c("d_injected_tracers", "주입 추적 입자 · 구간", "1", "interval", "구간 동안 상류 경계에서 주입된 추적 입자 개수입니다.", false, "counter"),
-		_c("expired_tracers", "만료 추적 입자 · 누적", "1", "cumulative", "계산 영역을 3번 가로지르는 시간 한도에 도달해 제거된 추적 입자의 누적입니다.", false, "counter"),
-		_c("d_expired_tracers", "만료 추적 입자 · 구간", "1", "interval", "구간 동안 시간 한도로 제거된 추적 입자 개수입니다.", false, "counter"),
-		_c("overflow_retired", "수치 한도 퇴역 · 누적", "1", "cumulative", "강한 자기장·고속에서 수치 한도에 걸려 계산에서 제외된 추적 입자의 누적입니다.", false, "diagnostic"),
-		_c("max_gyro_angle_rad", "최대 자이로 각", "rad", "state", "한 부분 단계에서 입자가 자기장 안에서 회전한 각의 최댓값으로 수치 정확도 지표입니다.", false, "diagnostic"),
-		_c("dynamic_pressure_pa", "태양풍 동압", "Pa", "state", "표본 시각 태양풍의 동압 ρu²입니다.", false, "diagnostic"),
+		_c("particle_flux_m2_s", "입자 플럭스 · 누적 평균", "m^-2 s^-1", "cumulative", "측정면을 지난 이온 수(추적 입자마다 가중치를 곱해 실제 입자 수로 환산한 값)를 측정면 면적과 기록 시작 후 경과 시간으로 나눈 누적 평균입니다.", true, "gate"),
+		_c("energy_flux_w_m2", "에너지 플럭스 · 누적 평균", "W m^-2", "cumulative", "측정면을 지난 이온의 운동에너지 합을 측정면 면적과 기록 시작 후 경과 시간으로 나눈 누적 평균입니다.", true, "gate"),
+		_c("interval_particle_flux_m2_s", "입자 플럭스 · 구간", "m^-2 s^-1", "interval", "직전 표본 이후 구간에서 측정면을 지난 이온 수를 측정면 면적과 구간 길이로 나눈 값입니다.", true, "gate"),
+		_c("interval_energy_flux_w_m2", "에너지 플럭스 · 구간", "W m^-2", "interval", "직전 표본 이후 구간에서 측정면을 지난 이온의 운동에너지 합을 측정면 면적과 구간 길이로 나눈 값입니다.", true, "gate"),
+		_c("number_crossed", "측정 통과 입자 수 · 가중 누적", "1", "cumulative", "기록 시작 후 측정면을 지난 이온 수를 누적한 값입니다. 추적 입자마다 가중치를 곱해 실제 입자 수로 환산합니다.", true, "gate"),
+		_c("d_number_crossed", "측정 통과 입자 수 · 구간", "1", "interval", "직전 표본 이후 구간에서 측정면을 지난 이온 수(실제 입자 수로 환산)입니다.", true, "gate"),
+		_c("energy_crossed_j", "측정 통과 에너지 · 누적", "J", "cumulative", "기록 시작 후 측정면을 지난 이온의 운동에너지를 가중치를 곱해 누적한 값입니다.", true, "gate"),
+		_c("d_energy_crossed_j", "측정 통과 에너지 · 구간", "J", "interval", "직전 표본 이후 구간에서 측정면을 지난 이온의 운동에너지를 가중치를 곱해 합한 값입니다.", true, "gate"),
+		_c("crossing_tracers", "측정 통과 추적 입자 · 누적", "1", "cumulative", "기록 시작 후 측정면을 지난 추적 입자의 개수(가중치 없음)를 누적한 값입니다. 통계 불확도를 계산하는 근거가 됩니다.", true, "counter"),
+		_c("d_crossing_tracers", "측정 통과 추적 입자 · 구간", "1", "interval", "직전 표본 이후 구간에서 측정면을 지난 추적 입자의 개수(가중치 없음)입니다.", true, "counter"),
+		_c("impacts", "행성 충돌 · 누적", "1", "cumulative", "기록 시작 후 행성 표면에 닿은 추적 입자의 개수(가중치 없음)를 누적한 값입니다.", true, "counter"),
+		_c("d_impacts", "행성 충돌 · 구간", "1", "interval", "직전 표본 이후 구간에서 행성 표면에 닿은 추적 입자의 개수입니다.", true, "counter"),
+		_c("satellite_impacts", "위성 충돌 · 누적", "1", "cumulative", "기록 시작 후 위성(흡수 모드)에 닿은 추적 입자의 개수를 누적한 값입니다.", false, "counter"),
+		_c("d_satellite_impacts", "위성 충돌 · 구간", "1", "interval", "직전 표본 이후 구간에서 위성에 닿은 추적 입자의 개수입니다.", false, "counter"),
+		_c("active_tracers", "활성 추적 입자", "1", "state", "표본 시각에 계산 영역 안에서 움직이고 있는 추적 입자의 개수입니다.", false, "counter"),
+		_c("injected_tracers", "주입 추적 입자 · 누적", "1", "cumulative", "기록 시작 후 상류 경계로 주입된 추적 입자의 개수를 누적한 값입니다.", false, "counter"),
+		_c("d_injected_tracers", "주입 추적 입자 · 구간", "1", "interval", "직전 표본 이후 구간에서 상류 경계로 주입된 추적 입자의 개수입니다.", false, "counter"),
+		_c("expired_tracers", "만료 추적 입자 · 누적", "1", "cumulative", "계산 영역을 3번 가로지를 만큼의 시간이 지나 제거된 추적 입자의 개수를 누적한 값입니다.", false, "counter"),
+		_c("d_expired_tracers", "만료 추적 입자 · 구간", "1", "interval", "직전 표본 이후 구간에서 같은 시간 한도에 도달해 제거된 추적 입자의 개수입니다.", false, "counter"),
+		_c("overflow_retired", "수치 한도 제외 · 누적", "1", "cumulative", "자기장이 강하거나 입자가 빨라 수치 계산의 한도를 넘는 바람에 계산에서 제외된 추적 입자의 개수를 누적한 값입니다.", false, "diagnostic"),
+		_c("max_gyro_angle_rad", "최대 자이로 각", "rad", "state", "한 하위 계산 단계에서 입자가 자기장 안에서 회전한 각도의 최댓값입니다. 수치 정확도의 지표이며 작을수록 정확합니다.", false, "diagnostic"),
+		_c("dynamic_pressure_pa", "태양풍 동압", "Pa", "state", "표본 시각의 태양풍 동압 ρu²입니다.", false, "diagnostic"),
 		# -- upstream reference (every injected tracer counts) --
-		_c("upstream_flux_ref_m2_s", "상류 기준 플럭스 · 구간", "m^-2 s^-1", "interval", "구간 동안 상류 주입면으로 들어온 이온의 가중 수를 계산 영역 전체 높이와 구간 길이로 나눈 값으로 모든 주입 입자를 쓰는 기준 플럭스입니다.", false, "reference"),
-		_c("upstream_flux_ref_cum_m2_s", "상류 기준 플럭스 · 누적 평균", "m^-2 s^-1", "cumulative", "기록 시작 후 주입된 이온의 가중 수를 영역 전체 높이와 경과 시간으로 나눈 누적 평균 기준 플럭스입니다.", false, "reference"),
-		_c("upstream_flux_ref_relerr", "상류 기준 플럭스 · 상대 오차", "1", "interval", "구간 동안 주입된 추적 입자 수 N에 대한 푸아송 상대 오차 1/√N입니다(N=0이면 빈칸).", false, "reference", "uncertainty"),
+		_c("upstream_flux_ref_m2_s", "상류 기준 플럭스 · 구간", "m^-2 s^-1", "interval", "직전 표본 이후 구간에서 상류 주입면으로 들어온 이온 수를 계산 영역의 전체 높이와 구간 길이로 나눈 값입니다. 주입된 모든 입자를 사용하는 기준 플럭스입니다.", false, "reference"),
+		_c("upstream_flux_ref_cum_m2_s", "상류 기준 플럭스 · 누적 평균", "m^-2 s^-1", "cumulative", "기록 시작 후 주입된 이온 수를 영역 전체 높이와 경과 시간으로 나눈 누적 평균 기준 플럭스입니다.", false, "reference"),
+		_c("upstream_flux_ref_relerr", "상류 기준 플럭스 · 상대 오차", "1", "interval", "직전 표본 이후 구간에서 주입된 추적 입자 수 N의 푸아송 상대 오차 1/√N입니다(N=0이면 빈칸).", false, "reference", "uncertainty"),
 		# -- planet surface precipitation (every tracer that hits the planet counts) --
-		_c("surface_flux_m2_s", "표면 입자 강수 플럭스 · 구간", "m^-2 s^-1", "interval", "구간 동안 행성 표면에 닿은 이온의 가중 수를 표면 둘레(2πR, 깊이 1 m)와 구간 길이로 나눈 값입니다.", true, "surface"),
-		_c("surface_flux_cum_m2_s", "표면 입자 강수 플럭스 · 누적 평균", "m^-2 s^-1", "cumulative", "기록 시작 후 행성 표면에 닿은 이온의 가중 수를 표면 둘레와 경과 시간으로 나눈 누적 평균입니다.", true, "surface"),
-		_c("surface_energy_flux_w_m2", "표면 에너지 강수 플럭스 · 구간", "W m^-2", "interval", "구간 동안 행성 표면에 닿은 이온의 충돌 운동에너지 합을 표면 둘레와 구간 길이로 나눈 값입니다.", true, "surface"),
-		_c("surface_energy_flux_cum_w_m2", "표면 에너지 강수 플럭스 · 누적 평균", "W m^-2", "cumulative", "기록 시작 후 표면에 닿은 이온의 운동에너지 합을 표면 둘레와 경과 시간으로 나눈 누적 평균입니다.", true, "surface"),
-		_c("surface_flux_day_m2_s", "표면 입자 플럭스 · 낮쪽 · 구간", "m^-2 s^-1", "interval", "구간 동안 태양쪽 반구(충돌 위치 x<0)의 표면에 닿은 이온의 가중 수를 반원 둘레(πR)와 구간 길이로 나눈 값입니다.", true, "surface"),
-		_c("surface_flux_night_m2_s", "표면 입자 플럭스 · 밤쪽 · 구간", "m^-2 s^-1", "interval", "구간 동안 반대쪽 반구(충돌 위치 x≥0)의 표면에 닿은 이온의 가중 수를 반원 둘레(πR)와 구간 길이로 나눈 값입니다.", true, "surface"),
-		_c("surface_energy_flux_day_w_m2", "표면 에너지 플럭스 · 낮쪽 · 구간", "W m^-2", "interval", "구간 동안 태양쪽 반구에 닿은 이온의 운동에너지 합을 반원 둘레와 구간 길이로 나눈 값입니다.", true, "surface"),
-		_c("surface_energy_flux_night_w_m2", "표면 에너지 플럭스 · 밤쪽 · 구간", "W m^-2", "interval", "구간 동안 반대쪽 반구에 닿은 이온의 운동에너지 합을 반원 둘레와 구간 길이로 나눈 값입니다.", true, "surface"),
-		_c("surface_flux_lat_low_m2_s", "표면 입자 플럭스 · 저위도(|위도|<30°) · 구간", "m^-2 s^-1", "interval", "구간 동안 |위도|<30° 띠에 닿은 이온의 가중 수를 그 띠의 둘레와 구간 길이로 나눈 값입니다.", true, "surface"),
-		_c("surface_flux_lat_mid_m2_s", "표면 입자 플럭스 · 중위도(30°~60°) · 구간", "m^-2 s^-1", "interval", "구간 동안 30°≤|위도|<60° 띠에 닿은 이온의 가중 수를 그 띠의 둘레와 구간 길이로 나눈 값입니다.", true, "surface"),
-		_c("surface_flux_lat_high_m2_s", "표면 입자 플럭스 · 고위도(|위도|≥60°) · 구간", "m^-2 s^-1", "interval", "구간 동안 |위도|≥60° 띠에 닿은 이온의 가중 수를 그 띠의 둘레와 구간 길이로 나눈 값입니다.", true, "surface"),
-		_c("surface_mean_energy_ev", "표면 충돌 평균 에너지 · 구간", "eV", "interval", "구간 동안 행성 표면에 닿은 이온의 가중 평균 운동에너지입니다(충돌이 없으면 빈칸, 입자 수와는 별개의 지표).", false, "surface"),
-		_c("surface_flux_relerr", "표면 입자 플럭스 · 상대 오차 · 구간", "1", "interval", "구간 동안 표면에 닿은 추적 입자 수 N의 푸아송 상대 오차 1/√N입니다(N=0이면 빈칸).", false, "surface", "uncertainty"),
+		_c("surface_flux_m2_s", "표면 도달 입자 플럭스 · 구간", "m^-2 s^-1", "interval", "직전 표본 이후 구간에서 행성 표면에 닿은 이온 수를 표면 둘레(2πR, 깊이 1 m)와 구간 길이로 나눈 값입니다.", true, "surface"),
+		_c("surface_flux_cum_m2_s", "표면 도달 입자 플럭스 · 누적 평균", "m^-2 s^-1", "cumulative", "기록 시작 후 행성 표면에 닿은 이온 수를 표면 둘레와 경과 시간으로 나눈 누적 평균입니다.", true, "surface"),
+		_c("surface_energy_flux_w_m2", "표면 도달 에너지 플럭스 · 구간", "W m^-2", "interval", "직전 표본 이후 구간에서 행성 표면에 닿은 이온의 충돌 운동에너지 합을 표면 둘레와 구간 길이로 나눈 값입니다.", true, "surface"),
+		_c("surface_energy_flux_cum_w_m2", "표면 도달 에너지 플럭스 · 누적 평균", "W m^-2", "cumulative", "기록 시작 후 표면에 닿은 이온의 운동에너지 합을 표면 둘레와 경과 시간으로 나눈 누적 평균입니다.", true, "surface"),
+		_c("surface_flux_day_m2_s", "표면 입자 플럭스 · 낮 쪽 · 구간", "m^-2 s^-1", "interval", "직전 표본 이후 구간에서 태양 쪽 반구(충돌 위치 x<0)의 표면에 닿은 이온 수를 반원 둘레(πR)와 구간 길이로 나눈 값입니다.", true, "surface"),
+		_c("surface_flux_night_m2_s", "표면 입자 플럭스 · 밤 쪽 · 구간", "m^-2 s^-1", "interval", "직전 표본 이후 구간에서 태양 반대쪽 반구(충돌 위치 x≥0)의 표면에 닿은 이온 수를 반원 둘레(πR)와 구간 길이로 나눈 값입니다.", true, "surface"),
+		_c("surface_energy_flux_day_w_m2", "표면 에너지 플럭스 · 낮 쪽 · 구간", "W m^-2", "interval", "직전 표본 이후 구간에서 태양 쪽 반구에 닿은 이온의 운동에너지 합을 반원 둘레와 구간 길이로 나눈 값입니다.", true, "surface"),
+		_c("surface_energy_flux_night_w_m2", "표면 에너지 플럭스 · 밤 쪽 · 구간", "W m^-2", "interval", "직전 표본 이후 구간에서 태양 반대쪽 반구에 닿은 이온의 운동에너지 합을 반원 둘레와 구간 길이로 나눈 값입니다.", true, "surface"),
+		_c("surface_flux_lat_low_m2_s", "표면 입자 플럭스 · 저위도(|위도|<30°) · 구간", "m^-2 s^-1", "interval", "직전 표본 이후 구간에서 |위도|<30°인 띠에 닿은 이온 수를 그 띠의 둘레와 구간 길이로 나눈 값입니다.", true, "surface"),
+		_c("surface_flux_lat_mid_m2_s", "표면 입자 플럭스 · 중위도(30°~60°) · 구간", "m^-2 s^-1", "interval", "직전 표본 이후 구간에서 30°≤|위도|<60°인 띠에 닿은 이온 수를 그 띠의 둘레와 구간 길이로 나눈 값입니다.", true, "surface"),
+		_c("surface_flux_lat_high_m2_s", "표면 입자 플럭스 · 고위도(|위도|≥60°) · 구간", "m^-2 s^-1", "interval", "직전 표본 이후 구간에서 |위도|≥60°인 띠에 닿은 이온 수를 그 띠의 둘레와 구간 길이로 나눈 값입니다.", true, "surface"),
+		_c("surface_mean_energy_ev", "표면 충돌 평균 에너지 · 구간", "eV", "interval", "직전 표본 이후 구간에서 행성 표면에 닿은 이온의 평균 운동에너지(가중 평균)입니다. 충돌이 없으면 빈칸이며, 입자 수를 나타내는 값은 아닙니다.", false, "surface"),
+		_c("surface_flux_relerr", "표면 입자 플럭스 · 상대 오차 · 구간", "1", "interval", "직전 표본 이후 구간에서 표면에 닿은 추적 입자 수 N의 푸아송 상대 오차 1/√N입니다(N=0이면 빈칸).", false, "surface", "uncertainty"),
 		_c("surface_flux_cum_relerr", "표면 입자 플럭스 · 상대 오차 · 누적", "1", "cumulative", "기록 시작 후 표면에 닿은 추적 입자 수 N의 푸아송 상대 오차 1/√N입니다.", false, "surface", "uncertainty"),
-		_c("surface_flux_day_relerr", "낮쪽 표면 플럭스 · 상대 오차", "1", "interval", "구간 동안 태양쪽 반구에 닿은 추적 입자 수 N의 푸아송 상대 오차 1/√N입니다.", false, "surface", "uncertainty"),
-		_c("surface_flux_night_relerr", "밤쪽 표면 플럭스 · 상대 오차", "1", "interval", "구간 동안 반대쪽 반구에 닿은 추적 입자 수 N의 푸아송 상대 오차 1/√N입니다.", false, "surface", "uncertainty"),
+		_c("surface_flux_day_relerr", "낮 쪽 표면 플럭스 · 상대 오차", "1", "interval", "직전 표본 이후 구간에서 태양 쪽 반구에 닿은 추적 입자 수 N의 푸아송 상대 오차 1/√N입니다.", false, "surface", "uncertainty"),
+		_c("surface_flux_night_relerr", "밤 쪽 표면 플럭스 · 상대 오차", "1", "interval", "직전 표본 이후 구간에서 태양 반대쪽 반구에 닿은 추적 입자 수 N의 푸아송 상대 오차 1/√N입니다.", false, "surface", "uncertainty"),
 		# -- normalised (no paired run needed) --
-		_c("inflow_ratio", "유입 비율 · 구간", "1", "interval", "구간 동안 행성에 닿는 이온 수를 같은 구간 상류 기준 플럭스가 행성 단면(지름 2R)에 실어 오는 수로 나눈 값으로 보호가 없으면 약 1, 완전히 막히면 0입니다.", true, "ratio"),
-		_c("inflow_ratio_cum", "유입 비율 · 누적", "1", "cumulative", "기록 시작 후 행성에 닿은 이온의 가중 수를 같은 기간 상류 기준이 행성 단면에 실어 온 수로 나눈 누적 유입 비율입니다.", true, "ratio"),
+		_c("inflow_ratio", "유입 비율 · 구간", "1", "interval", "직전 표본 이후 구간에서 행성에 닿은 이온 수를, 같은 구간에 상류 기준 플럭스가 행성 단면(지름 2R)으로 실어 온 이온 수로 나눈 값입니다. 보호가 없으면 약 1이고, 완전히 막히면 0입니다.", true, "ratio"),
+		_c("inflow_ratio_cum", "유입 비율 · 누적", "1", "cumulative", "기록 시작 후 행성에 닿은 이온 수를, 같은 기간에 상류 기준 플럭스가 행성 단면으로 실어 온 이온 수로 나눈 누적 유입 비율입니다.", true, "ratio"),
 		_c("inflow_ratio_relerr", "유입 비율 · 상대 오차 · 구간", "1", "interval", "행성 충돌 수 N1과 주입 수 N2의 푸아송 오차를 합성한 √(1/N1+1/N2)입니다(N1=0이면 빈칸).", false, "ratio", "uncertainty"),
-		_c("inflow_ratio_cum_relerr", "유입 비율 · 상대 오차 · 누적", "1", "cumulative", "기록 시작 후 누적 충돌 수 N1과 주입 수 N2에 대한 √(1/N1+1/N2)입니다.", false, "ratio", "uncertainty"),
-		_c("gate_flux_ratio", "측정면 통과 비율 · 구간", "1", "interval", "구간 동안 측정면의 입자 플럭스를 같은 구간 상류 기준 플럭스로 나눈 값(1이면 상류와 같은 밀도로 지나감)입니다.", true, "ratio"),
-		_c("gate_flux_ratio_cum", "측정면 통과 비율 · 누적", "1", "cumulative", "기록 시작 후 측정면 누적 평균 플럭스를 상류 기준 누적 평균 플럭스로 나눈 값입니다.", true, "ratio"),
-		_c("gate_flux_relerr", "측정면 플럭스 · 상대 오차 · 구간", "1", "interval", "구간 동안 측정면을 지난 추적 입자 수 N의 푸아송 상대 오차 1/√N입니다(N=0이면 빈칸).", false, "gate", "uncertainty"),
+		_c("inflow_ratio_cum_relerr", "유입 비율 · 상대 오차 · 누적", "1", "cumulative", "기록 시작 후 누적 충돌 수 N1과 누적 주입 수 N2로 계산한 √(1/N1+1/N2)입니다.", false, "ratio", "uncertainty"),
+		_c("gate_flux_ratio", "측정면 통과 비율 · 구간", "1", "interval", "직전 표본 이후 구간에서 측정면의 입자 플럭스를 같은 구간의 상류 기준 플럭스로 나눈 값입니다. 1이면 상류와 같은 밀도로 지나간다는 뜻입니다.", true, "ratio"),
+		_c("gate_flux_ratio_cum", "측정면 통과 비율 · 누적", "1", "cumulative", "기록 시작 후 측정면의 누적 평균 플럭스를 상류 기준 누적 평균 플럭스로 나눈 값입니다.", true, "ratio"),
+		_c("gate_flux_relerr", "측정면 플럭스 · 상대 오차 · 구간", "1", "interval", "직전 표본 이후 구간에서 측정면을 지난 추적 입자 수 N의 푸아송 상대 오차 1/√N입니다(N=0이면 빈칸).", false, "gate", "uncertainty"),
 	]
 	# -- near-planet zones: density from the particle population at the sample time --
 	for i in range(3):
 		var letter: String = ZONE_LETTERS[i].to_upper()
-		list.append(_c("zone_density_ratio_" + ZONE_LETTERS[i], "근접 영역 %s · 밀도 비" % letter, "1", "state", "행성 중심에서 영역 %s 반경(기본 %s Rp) 안에 있는 이온의 가중 수를 그 면적으로 나눈 밀도를 상류 태양풍 밀도로 나눈 값으로 표본 시각 값입니다." % [letter, str(DEFAULT_ZONES_RP[i])], true, "zone"))
+		list.append(_c("zone_density_ratio_" + ZONE_LETTERS[i], "근접 영역 %s · 밀도 비" % letter, "1", "state", "표본 시각에 행성 중심에서 영역 %s 반경(기본 %s Rp) 안에 있는 이온 수를 그 면적으로 나눈 밀도를, 상류 태양풍 밀도로 나눈 값입니다." % [letter, str(DEFAULT_ZONES_RP[i])], true, "zone"))
 	for i in range(3):
 		var letter: String = ZONE_LETTERS[i].to_upper()
-		list.append(_c("zone_tracers_" + ZONE_LETTERS[i], "근접 영역 %s · 추적 입자 수" % letter, "1", "state", "표본 시각에 영역 %s 안에 있는 이온 추적 입자 개수(가중 없음)입니다." % letter, true, "zone"))
+		list.append(_c("zone_tracers_" + ZONE_LETTERS[i], "근접 영역 %s · 추적 입자 수" % letter, "1", "state", "표본 시각에 영역 %s 안에 있는 이온 추적 입자의 개수(가중치 없음)입니다." % letter, true, "zone"))
 	for i in range(3):
 		var letter: String = ZONE_LETTERS[i].to_upper()
-		list.append(_c("zone_density_ratio_%s_relerr" % ZONE_LETTERS[i], "근접 영역 %s · 상대 오차" % letter, "1", "state", "영역 %s 안의 추적 입자 수 N에 대한 푸아송 상대 오차 1/√N입니다(N=0이면 빈칸)." % letter, false, "zone", "uncertainty"))
+		list.append(_c("zone_density_ratio_%s_relerr" % ZONE_LETTERS[i], "근접 영역 %s · 상대 오차" % letter, "1", "state", "영역 %s 안의 추적 입자 수 N의 푸아송 상대 오차 1/√N입니다(N=0이면 빈칸)." % letter, false, "zone", "uncertainty"))
 	# -- moving averages of every per-interval channel and of the zone density ratios --
 	var smoothed: Array = []
 	for item in list:
@@ -184,7 +184,7 @@ static func _build_channels() -> Array:
 			var copy: Dictionary = item.duplicate()
 			copy.key = item.key + "_ma"
 			copy.label = item.label + " · 이동평균"
-			copy.desc = item.desc + " 이 채널은 최근 W개 표본(기록 설정의 이동평균 창)의 평균입니다."
+			copy.desc = item.desc + " 이 채널은 최근 W개 표본(기록 설정의 '이동평균 창')을 평균한 값입니다."
 			copy.role = "smoothed"
 			copy.default = copy.key in DEFAULT_CHANNELS
 			smoothed.append(copy)
@@ -274,12 +274,12 @@ func start(sim: RefCounted, duration: float, interval: float, warmup: float = 0.
 	if sim == null or sim.engine == null: return "계산이 준비되지 않았습니다."
 	if sim.replay_index >= 0 or sim.busy: return "기록 재생 또는 다른 계산 중에는 기록할 수 없습니다."
 	var dt: float = sim.config.dt_s
-	if not is_finite(duration) or not is_finite(interval) or not is_finite(warmup) or duration <= 0.0 or warmup < 0.0 or interval <= 0.0: return "기록 시간과 간격은 양수여야 합니다."
+	if not is_finite(duration) or not is_finite(interval) or not is_finite(warmup) or duration <= 0.0 or warmup < 0.0 or interval <= 0.0: return "기록 시간과 표본 간격은 0보다 커야 하고, 준비 구간은 0 이상이어야 합니다."
 	var steps_per_sample: float = interval / dt
 	if steps_per_sample < 1.0 - 1e-9 or absf(steps_per_sample - roundf(steps_per_sample)) > 1e-6: return "표본 간격은 계산 단계 dt(%s s)의 정수배여야 합니다." % str(dt)
 	if duration < interval - 1e-9: return "기록 시간은 표본 간격 이상이어야 합니다."
 	var count := int(floorf(duration / interval + 1e-9))
-	if count + 1 > MAX_ROWS: return "표본이 너무 많습니다(최대 %d). 간격을 늘려 주세요." % MAX_ROWS
+	if count + 1 > MAX_ROWS: return "표본이 너무 많습니다(최대 %d개). 표본 간격을 늘려 주세요." % MAX_ROWS
 	for key in options:
 		if not DEFAULT_OPTIONS.has(key): return "알 수 없는 기록 옵션입니다: " + str(key)
 	var window: Variant = options.get("smooth_window", DEFAULT_SMOOTH_WINDOW)
@@ -287,7 +287,7 @@ func start(sim: RefCounted, duration: float, interval: float, warmup: float = 0.
 	var fraction: Variant = options.get("gate_fraction", DEFAULT_GATE_FRACTION)
 	if not (fraction is int or fraction is float) or not is_finite(float(fraction)) or float(fraction) < 0.0 or float(fraction) > 1.0: return "측정면 높이 비율은 0~1 사이여야 합니다."
 	var zones: Variant = options.get("zones_rp", DEFAULT_ZONES_RP)
-	if not zones is Array or zones.size() != 3: return "근접 영역 반경은 3개의 숫자여야 합니다."
+	if not zones is Array or zones.size() != 3: return "근접 영역 반경은 숫자 3개로 지정해야 합니다."
 	for z in zones:
 		if not (z is int or z is float) or not is_finite(float(z)) or float(z) <= 1.0 or float(z) > 1000.0: return "근접 영역 반경은 1 Rp보다 크고 1000 Rp 이하여야 합니다."
 	var planned: Dictionary = Schedule.normalize(options.get("schedule", []) as Array, dt, float(count) * interval)
@@ -662,7 +662,7 @@ func advance(sim: RefCounted, budget_us: int = 40000, batch: bool = false, limit
 			if result.get("fallback", false): batch_available = false
 			else: batched = true
 		if not batched and not sim.step():
-			_finish("error", sim.last_error if not sim.last_error.is_empty() else "계산 단계가 실패했습니다.")
+			_finish("error", sim.last_error if not sim.last_error.is_empty() else "계산 단계에서 오류가 발생했습니다.")
 			return
 		_after_advance(sim, target)
 
@@ -780,7 +780,7 @@ func charts_for(keys: Array, loaded: Array = []) -> Array:
 
 ## Columns every export starts with (they are not channels of the table).
 const META_COLUMNS := [
-	{"key": "time_s", "label": "태양 방출 기준 시각", "unit": "s", "kind": "state", "desc": "태양에서 입자가 방출된 시각을 0으로 잰 시뮬레이션 시각입니다."},
+	{"key": "time_s", "label": "태양 방출 기준 시각", "unit": "s", "kind": "state", "desc": "입자가 태양에서 방출되는 시점을 0으로 하여 잰 시뮬레이션 시각입니다."},
 	{"key": "elapsed_s", "label": "기록 경과 시간", "unit": "s", "kind": "state", "desc": "기록을 시작한 뒤 지난 시간입니다."},
 	{"key": "shield_on", "label": "위성 ON(1)/OFF(0)", "unit": "1", "kind": "state", "desc": "표본 시각에 방패 위성이 켜져 있으면 1, 꺼져 있으면 0입니다."},
 ]
@@ -842,7 +842,7 @@ static func csv_header_block(columns: Array, summary: Array, info: String, std_c
 	var out := PackedStringArray()
 	out.append("# 태양풍 방패 위성 실험실 · %s 파일 (%s v%d.%d, 앱 %s)" % [title, SCHEMA, SCHEMA_VERSION, SCHEMA_MINOR, IO.VERSION])
 	if not info.is_empty(): out.append("# " + _one_line(info))
-	out.append("# '#'로 시작하는 줄은 설명입니다. 데이터는 '%s'로 시작하는 머리글 줄 아래에 있습니다. 빈 칸은 값이 없다는 뜻입니다." % META_KEYS[0])
+	out.append("# '#'으로 시작하는 줄은 설명입니다. 데이터는 '%s'로 시작하는 머리글 줄 아래에 있습니다. 빈칸은 값이 없다는 뜻입니다." % META_KEYS[0])
 	out.append("# [열 설명] 열 이름 | 이름 | 단위 | 종류 | 설명")
 	var kind_text := {"cumulative": "누적", "interval": "구간", "state": "순간값"}
 	for item in META_COLUMNS: out.append("# %s | %s | %s | %s | %s" % [item.key, item.label, item.unit, kind_text[item.kind], _one_line(item.desc)])
@@ -850,7 +850,7 @@ static func csv_header_block(columns: Array, summary: Array, info: String, std_c
 		var item: Dictionary = _INDEX.get(key, {})
 		if item.is_empty(): continue
 		out.append("# %s | %s | %s | %s | %s" % [item.key, _one_line(item.label), item.unit, kind_text.get(item.kind, item.kind), _one_line(item.desc)])
-		if std_columns: out.append("# %s_std | %s · 반복 실행 간 표준편차 | %s | %s | 같은 설정을 seed만 바꿔 반복한 실행들 사이의 표본 표준편차입니다." % [item.key, _one_line(item.label), item.unit, kind_text.get(item.kind, item.kind)])
+		if std_columns: out.append("# %s_std | %s · 반복 실행 간 표준편차 | %s | %s | 같은 설정에서 seed만 바꿔 반복 실행한 결과들 사이의 표본 표준편차입니다." % [item.key, _one_line(item.label), item.unit, kind_text.get(item.kind, item.kind)])
 	if not summary.is_empty():
 		out.append("# [결과 요약] 채널 | 값(누적은 마지막 값, 그 외는 기록 구간 평균) | 표준편차 | 상대 불확도(도달 없음은 95 % 상한 '< 값') | 근거 추적 입자 수 | 판정 | 제안")
 		for line in ResultSummary.lines(summary): out.append("# " + _one_line(line))
@@ -936,7 +936,7 @@ func export_all(keys: Array = DEFAULT_CHANNELS, prefix: String = "record", loade
 ## Lines that start with '#' (the description block) are skipped; files without them (older exports) read the same way.
 static func read_csv(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null: return {"error": "읽을 수 없습니다: " + path}
+	if file == null: return {"error": "파일을 읽을 수 없습니다: " + path}
 	var comments: Array = []
 	var position := file.get_position()
 	while not file.eof_reached():
@@ -995,9 +995,9 @@ static func load_json(path: String) -> Dictionary:
 	var data: Dictionary = parser.data
 	var schema := str(data.get("schema", ""))
 	var is_ensemble: bool = schema == ENSEMBLE_SCHEMA
-	if schema != SCHEMA and not is_ensemble: return {"error": "%s: 기록 파일이 아닙니다(schema가 %s이(가) 아님)." % [file_name, SCHEMA]}
+	if schema != SCHEMA and not is_ensemble: return {"error": "%s: 기록 파일이 아닙니다. (필요한 schema 값: %s)" % [file_name, SCHEMA]}
 	var version: Variant = data.get("version")
-	if not (version is float or version is int) or int(version) != SCHEMA_VERSION: return {"error": "%s: 지원하지 않는 기록 버전입니다(%s, 지원: %d)." % [file_name, str(version), SCHEMA_VERSION]}
+	if not (version is float or version is int) or int(version) != SCHEMA_VERSION: return {"error": "%s: 지원하지 않는 기록 버전입니다(파일: %s, 지원: %d)." % [file_name, str(version), SCHEMA_VERSION]}
 	var meta_channels: Variant = data.get("channels")
 	if not meta_channels is Array or meta_channels.is_empty(): return {"error": "%s: 채널 목록(channels)이 없습니다." % file_name}
 	var keys: Array = []
@@ -1047,7 +1047,7 @@ static func load_json(path: String) -> Dictionary:
 static func satellite_summary(rec: Dictionary) -> String:
 	var n: int = rec.events.size()
 	var start: String = "ON" if rec.start_shield_on else "OFF"
-	if n == 0: return "위성 %s 유지" % start
+	if n == 0: return "위성 %s 상태 유지" % start
 	var last: Dictionary = rec.events.back()
 	return "위성 %s → %s · 전환 %d회" % [start, "ON" if last.shield_on else "OFF", n]
 

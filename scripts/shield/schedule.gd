@@ -34,7 +34,7 @@ static func normalize(raw: Array, dt_s: float, duration_s: float) -> Dictionary:
 			if typeof(changes[key]) != ALLOWED[key]: return {"error": "스케줄 설정 %s의 값 형식이 올바르지 않습니다." % str(key)}
 		var step: int = int(floorf(float(at) / dt_s + 0.5))
 		var actual: float = float(step) * dt_s
-		if actual >= duration_s - 1e-9: return {"error": "스케줄 %d번째 항목(%s s)이 기록 시간(%s s) 안에 없습니다." % [i + 1, str(at), str(duration_s)]}
+		if actual >= duration_s - 1e-9: return {"error": "스케줄 %d번째 항목(%s s)이 기록 시간(%s s)을 벗어납니다." % [i + 1, str(at), str(duration_s)]}
 		items.append({"elapsed_s": float(at), "actual_s": actual, "step": step, "set": changes, "applied": false, "changed": false, "_order": i})
 	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.step < b.step or (a.step == b.step and a._order < b._order))
 	for item in items: item.erase("_order")

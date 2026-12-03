@@ -60,7 +60,7 @@ func start(config: Dictionary, runs: int, duration_s: float, interval_s: float, 
 	var invalid := Config.validate(config)
 	if not invalid.is_empty(): return invalid
 	var seed_step: int = int(options.get("seed_step", 1))
-	if seed_step < 1 or int(config.seed) + (runs - 1) * seed_step > 2147483647: return "seed 범위를 벗어납니다."
+	if seed_step < 1 or int(config.seed) + (runs - 1) * seed_step > 2147483647: return "seed가 허용 범위를 벗어납니다."
 	_recorder_options = {}
 	for key in ["smooth_window", "gate_fraction", "zones_rp", "schedule"]:
 		if options.has(key): _recorder_options[key] = options[key]

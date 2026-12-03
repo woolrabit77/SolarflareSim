@@ -27,7 +27,7 @@ func _init() -> void:
 	var purpose_row := HBoxContainer.new(); box.add_child(purpose_row)
 	var caption := Label.new(); caption.text = "측정 목적"; purpose_row.add_child(caption)
 	purpose_option = OptionButton.new(); purpose_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL; purpose_option.clip_text = true; purpose_option.fit_to_longest_item = false
-	purpose_option.tooltip_text = "어떤 실험을 하는지 고르면 알맞은 채널이 선택됩니다. 채널을 직접 고치면 '사용자 지정'이 됩니다."
+	purpose_option.tooltip_text = "어떤 측정을 하려는지 고르면 그에 맞는 채널이 선택됩니다. 채널을 직접 바꾸면 '사용자 지정'으로 바뀝니다."
 	for item in Experiments.all(): purpose_option.add_item(item.title)
 	purpose_option.add_item(Experiments.CUSTOM_TITLE)
 	purpose_option.item_selected.connect(_purpose_selected)
@@ -130,7 +130,7 @@ func rebuild() -> void:
 			var smooth := Recorder.smoothed_key(item.key)
 			if smooth != "":
 				row.set_cell_mode(2, TreeItem.CELL_MODE_CHECK); row.set_editable(2, true); row.set_checked(2, smooth in keys)
-				row.set_tooltip_text(2, "최근 표본의 이동평균 (기록 설정의 창)")
+				row.set_tooltip_text(2, "최근 표본들의 이동평균(창 크기는 기록 설정의 '이동평균 창')")
 				row.set_metadata(2, smooth)
 			_items[item.key] = row
 		head.collapsed = _filter.is_empty() and selected_here == 0
@@ -172,9 +172,9 @@ func show_description(key: String) -> void:
 
 static func description_text(key: String) -> String:
 	var item := Recorder.channel(key)
-	if item.is_empty(): return "[color=gray]목록에서 채널을 고르면 무엇을 재는지 여기에 설명이 나옵니다.[/color]"
+	if item.is_empty(): return "[color=gray]목록에서 채널을 고르면 그 채널이 무엇을 재는지 여기에 설명합니다.[/color]"
 	var text := "[b]%s[/b]\n단위: %s  ·  종류: %s\n%s" % [item.label, ChannelDocs.unit_text(key), ChannelDocs.kind_text(str(item.kind)), ChannelDocs.description(key)]
-	if Recorder.smoothed_key(key) != "": text += "\n[color=gray]'이동평균' 칸은 같은 값을 최근 표본들로 평균해 잡음을 줄인 변형입니다.[/color]"
+	if Recorder.smoothed_key(key) != "": text += "\n[color=gray]'이동평균' 칸은 같은 값을 최근 표본들로 평균해 잡음을 줄인 버전입니다.[/color]"
 	return text
 
 # ---------- measurement purpose ----------
@@ -188,7 +188,7 @@ func _sync_purpose() -> void:
 	var index := Experiments.ids().find(id)
 	purpose_option.select(index if index >= 0 else Experiments.SETS.size())
 	var entry := Experiments.find(id)
-	purpose_note.text = "%s\n방법: %s" % [entry.question, entry.tip] if not entry.is_empty() else "선택한 채널이 어떤 측정 목적과도 정확히 같지 않습니다. 목적을 고르면 그 목적의 채널로 바뀝니다."
+	purpose_note.text = "%s\n방법: %s" % [entry.question, entry.tip] if not entry.is_empty() else "선택한 채널이 어떤 측정 목적과도 정확히 일치하지 않습니다. 측정 목적을 고르면 그 목적에 맞는 채널로 바뀝니다."
 
 func _purpose_selected(index: int) -> void:
 	if index >= Experiments.SETS.size(): _sync_purpose(); return

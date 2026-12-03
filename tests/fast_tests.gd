@@ -11,6 +11,7 @@ const Schedule = preload("res://scripts/shield/schedule.gd")
 const SafeIO = preload("res://scripts/shield/safe_io.gd")
 const Ensemble = preload("res://scripts/shield/ensemble.gd")
 const Experiments = preload("res://scripts/shield/experiments.gd")
+const ShieldEffect = preload("res://scripts/shield/shield_effect.gd")
 const ResultSummary = preload("res://scripts/shield/result_summary.gd")
 const EM = preload("res://scripts/physics/em.gd")
 var passed: int = 0
@@ -568,6 +569,39 @@ func synthetic_rows(count: int, values: Dictionary) -> Array:
 		out.append(row)
 	return out
 
+## Rows of a schedule recording: every `segment` s the satellite switches, starting `start_on`; `value(on, t_in_segment)` gives the channel.
+func effect_rows(segments: int, segment: float, start_on: bool, value: Callable, key: String = "zone_density_ratio_b") -> Array:
+	var rows: Array = []
+	var t := 0.0
+	var step := 5.0
+	while t <= segments * segment - step + 1e-6:
+		var index := int(floor(t / segment + 1e-9))
+		var on := start_on if index % 2 == 0 else not start_on
+		rows.append({"elapsed_s": t, "shield_on": on, key: value.call(on, t - index * segment), "inflow_ratio": 0.0})
+		t += step
+	return rows
+
+func effect_tests() -> void:
+	check(ShieldEffect.sample_key("zone_density_ratio_b_ma") == "zone_density_ratio_b" and ShieldEffect.sample_key("inflow_ratio_cum") == "inflow_ratio" and ShieldEffect.sample_key("gate_flux_ratio_cum") == "gate_flux_ratio" and ShieldEffect.sample_key("inflow_ratio_relerr") == "", "the effect uses the per-sample form of smoothed and cumulative channels, never an uncertainty column")
+	# OFF 2.0, ON 1.0; the first 60 s after each switch carry the old value (transient) and must be left out.
+	var transient := func(on: bool, dt: float) -> float: return (1.0 if on else 2.0) if dt >= 60.0 else (2.0 if on else 1.0)
+	var rows := effect_rows(4, 200.0, false, transient)
+	var e := ShieldEffect.evaluate(rows, ["zone_density_ratio_b_ma"], 60.0)
+	check(e.ok and e.key == "zone_density_ratio_b" and absf(e.percent + 50.0) < 1e-6 and e.significant and e.source == "recording" and e.skipped == 48 and ShieldEffect.headline(e).contains("50 % 감소"), "OFF/ON segments of one recording give -50 %% after leaving out the settling samples (%s)" % str(e.get("percent", e)))
+	var raw := ShieldEffect.evaluate(rows, ["zone_density_ratio_b_ma"], 0.0)
+	check(raw.ok and raw.percent > -50.0 + 5.0, "without the settling window the transient biases the effect (%.1f %%)" % raw.get("percent", NAN))
+	var noisy := ShieldEffect.evaluate(effect_rows(2, 200.0, false, func(on: bool, dt: float) -> float: return 1.0 + (0.3 if int(dt / 5.0) % 2 == 0 else -0.3) + (0.01 if on else 0.0)), ["zone_density_ratio_b_ma"], 0.0)
+	check(noisy.ok and not noisy.significant and ShieldEffect.headline(noisy).contains("불확도 안"), "a change smaller than twice its error is reported as within the uncertainty")
+	var zero := ShieldEffect.evaluate(rows, ["inflow_ratio_ma", "zone_density_ratio_b_ma"], 60.0)
+	check(zero.ok and zero.key == "zone_density_ratio_b", "a channel that is 0 with the satellite off is skipped for the next one")
+	var only_on := effect_rows(1, 200.0, true, func(_on: bool, _dt: float) -> float: return 0.5)
+	var lone := ShieldEffect.evaluate(only_on, ["zone_density_ratio_b_ma"], 60.0)
+	check(not lone.ok and lone.reason == "one_state" and lone.state_on and ShieldEffect.headline(lone).contains("ON 구간만"), "a recording with one satellite state has no effect on its own")
+	var baseline := effect_rows(1, 200.0, false, func(_on: bool, _dt: float) -> float: return 2.0)
+	var pinned := ShieldEffect.evaluate(only_on, ["zone_density_ratio_b_ma"], 60.0, [{"name": "기준 1", "rows": only_on}, {"name": "기준 2", "rows": baseline}])
+	check(pinned.ok and pinned.source == "baseline" and pinned.baseline == "기준 2" and absf(pinned.percent + 75.0) < 1e-6 and ShieldEffect.detail(pinned).contains("기준 2"), "a pinned recording with the other state is the baseline (-75 %%)")
+	check(not ShieldEffect.evaluate([], [], 0.0).ok and ShieldEffect.headline({"ok": false, "reason": "empty"}).contains("기록을 시작"), "no rows, no effect")
+
 func selection_tests(recorder: RefCounted, ensemble: Ensemble) -> void:
 	var dir := IO.directory()
 	# --- purposes ---
@@ -580,6 +614,7 @@ func selection_tests(recorder: RefCounted, ensemble: Ensemble) -> void:
 	var texts_ok := true
 	for item in Experiments.SETS: texts_ok = texts_ok and not item.title.is_empty() and item.question.ends_with("?") and item.tip.ends_with(".") and item.keys.size() >= 3
 	check(matches_ok and Experiments.matching(order_free) == "zones" and Experiments.matching(["active_tracers"]) == Experiments.CUSTOM and Experiments.matching([]) == Experiments.CUSTOM and texts_ok, "a selection equal to a purpose (any order) is that purpose, anything else is custom; every purpose has a title, question and tip")
+	effect_tests()
 	# --- recording hints ---
 	var surface_keys := ["surface_flux_m2_s_ma"]
 	var empty_hint: Array = Experiments.record_hints({"selected": surface_keys, "warmup_s": 400.0, "recommended_warmup_s": 100.0, "sim_time_s": 600.0, "planet_field_on": true, "impacts": 0})

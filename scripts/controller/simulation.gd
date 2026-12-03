@@ -219,7 +219,7 @@ func set_shield(enabled: bool, internal: bool = false) -> String:
 	if (busy and not internal) or replay_index >= 0:
 		return "자동 계산 또는 기록 재생 중에는 위성을 켜고 끌 수 없습니다."
 	if live_events.size() >= 1024:
-		return "실시간 변경 기록 한도입니다. 저장 후 새 실험을 시작하세요."
+		return "실시간 변경 횟수가 기록 한도에 도달했습니다. 저장한 뒤 새 실험을 시작하세요."
 	if enabled == config.shield_on:
 		return ""
 	# Native multi-step state is packed; unpack it so the new field applies to a plain particle list.
@@ -235,12 +235,12 @@ func apply_live_satellite(patch: Dictionary) -> String:
 	if busy or replay_index >= 0:
 		return "자동 계산 또는 기록 재생 중에는 위성을 변경할 수 없습니다."
 	if live_events.size() >= 1024:
-		return "실시간 변경 기록 한도입니다. 저장 후 새 실험을 시작하세요."
+		return "실시간 변경 횟수가 기록 한도에 도달했습니다. 저장한 뒤 새 실험을 시작하세요."
 	var allowed := ["planet_field_enabled", "satellite_enabled", "sat_distance_m", "sat_y_m", "sat_radius_m", "sat_moment_am2", "sat_angle_deg", "sat_elevation_deg", "sat_ampere_turns", "geometry", "placement", "orbit_phase_deg", "custom_sources"]
 	var candidate := config.duplicate(true)
 	for key in patch:
 		if not key in allowed:
-			return "실시간 변경을 지원하지 않는 설정: " + key
+			return "실행 중에는 바꿀 수 없는 설정입니다: " + key
 		candidate[key] = patch[key]
 	var error := Config.validate(candidate)
 	if not error.is_empty():
@@ -251,7 +251,7 @@ func apply_live_satellite(patch: Dictionary) -> String:
 	var pos: PackedFloat64Array = Fields.new(candidate).satellite_position(engine.time_s)
 	var margin: float = candidate.sat_radius_m
 	if pos[0]-margin <= domain.xmin or pos[0]+margin >= domain.xmax or absf(pos[1])+margin >= domain.height:
-		return "위성을 현재 계산 영역 안에 배치하세요. 더 넓은 이동은 일시정지 후 영역을 바꾸어 다시 시작하세요."
+		return "위성을 현재 계산 영역 안에 두세요. 더 멀리 옮기려면 일시정지한 뒤 영역을 바꿔 다시 시작하세요."
 	engine.flush_batch_particles()
 	config = candidate
 	_sync_engine_config()
