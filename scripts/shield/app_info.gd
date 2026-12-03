@@ -5,7 +5,7 @@ extends RefCounted
 ## into the staged copy used for the release export (the working tree is never modified).
 const NAME := "Solar Wind Lab"
 const NAME_KO := "자기 방패 위성 실험실"
-const VERSION := "1.0.0"
+const VERSION := "1.1.0"
 ## "dev" in the working tree; the release build replaces it with "<git short hash>-<yyyymmdd>".
 const BUILD := "dev"
 const WEBSITE := "https://github.com/woolrabit77/SolarflareSim"

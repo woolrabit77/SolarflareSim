@@ -7,7 +7,7 @@ config/name_localized={
 "ko": "자기 방패 위성 실험실"
 }
 config/description="Single-case test-particle shield lab: solar wind, planet field, satellite switch and data recorder"
-config/version="1.0.0"
+config/version="1.1.0"
 run/main_scene="res://scenes/shield_lab.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://assets/icon.svg"
