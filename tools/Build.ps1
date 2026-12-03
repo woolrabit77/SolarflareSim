@@ -39,7 +39,8 @@ function Invoke-Native([string]$exe, [string[]]$arguments, [string]$logPath) {
     try {
         $quoted = ($arguments | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' '
         $p = Start-Process -FilePath $exe -ArgumentList $quoted -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
-        $text = (Get-Content -LiteralPath $out -Raw -Encoding UTF8) + (Get-Content -LiteralPath $err -Raw -Encoding UTF8)
+        # Get-Content -Raw gives $null for an empty file (e.g. `git status` of a clean tree): always return a string.
+        $text = "$(Get-Content -LiteralPath $out -Raw -Encoding UTF8)$(Get-Content -LiteralPath $err -Raw -Encoding UTF8)"
         if ($logPath) { [IO.File]::WriteAllText($logPath, $text, [Text.UTF8Encoding]::new($false)) }
         return [pscustomobject]@{ ExitCode = $p.ExitCode; Output = $text }
     } finally { Remove-Item -LiteralPath $out, $err -Force -ErrorAction SilentlyContinue }
