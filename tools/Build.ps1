@@ -5,8 +5,12 @@
   1. checks the version numbers, 2. runs tools\Test-Fast.ps1 (unless -SkipTests),
   3. copies the needed project files to a staging folder (the working tree is never modified;
      the build id is stamped into the staged app_info.gd), 4. exports with Godot,
-  5. adds docs and licences, verifies the package, 6. writes SHA256SUMS.txt and the zip.
+  5. adds docs and licences, verifies the package, 6. writes SHA256SUMS.txt and the zip,
+  7. compiles installer\SolarWindLab.iss into SolarWindLab-<version>-win64-setup.exe when Inno Setup 6 is found,
+     and tests a silent per-user install + uninstall into a throw-away folder.
 .PARAMETER GodotPath   Godot 4.7.x console executable (default: tools\Find-Godot.ps1).
+.PARAMETER IsccPath    Inno Setup 6 ISCC.exe (default: environment variable ISCC, PATH, then the usual install folders).
+.PARAMETER NoSetup     Do not build the setup.exe.
 .PARAMETER SkipTests   Do not run the fast tests first.
 .PARAMETER SkipDocCheck Do not fail when docs/manual.md or docs/file-formats.md lag behind recorder.gd / config.gd (tools\check-docs.py).
 .PARAMETER WithCuda    Also ship the optional NVRTC DLLs (the lab itself always uses the native CPU kernel).
@@ -19,7 +23,9 @@ param(
     [switch]$SkipDocCheck,
     [switch]$WithCuda,
     [switch]$NoZip,
-    [switch]$NoSmoke
+    [switch]$NoSmoke,
+    [string]$IsccPath,
+    [switch]$NoSetup
 )
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false) } catch {}
@@ -115,7 +121,8 @@ try {
     $name = "SolarWindLab-$version-win64"
     $pkg = Join-Path $buildRoot $name
     $zipPath = "$pkg.zip"
-    foreach ($path in @($stage, $pkg, $zipPath, "$zipPath.sha256")) { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force } }
+    $setupPath = Join-Path $buildRoot "$name-setup.exe"
+    foreach ($path in @($stage, $pkg, $zipPath, "$zipPath.sha256", $setupPath, "$setupPath.sha256")) { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force } }
     New-Item -ItemType Directory -Path $stage, $pkg, (Join-Path $stage 'native\bin') | Out-Null
     foreach ($file in @('project.godot', 'export_presets.cfg')) { Copy-Item -LiteralPath (Join-Path $root $file) -Destination $stage }
     foreach ($dir in @('scenes', 'scripts', 'assets')) { Copy-Item -LiteralPath (Join-Path $root $dir) -Destination $stage -Recurse }
@@ -243,6 +250,56 @@ try {
     }
     Remove-Item -LiteralPath $stage -Recurse -Force
 
+    # ---- 10b. installer (optional: needs Inno Setup 6)
+    $setupHash = $null
+    if ($NoSetup) { Write-Host '설치 프로그램 생략(-NoSetup)' -ForegroundColor Yellow }
+    else {
+        Step '설치 프로그램(setup.exe)'
+        $iscc = $null
+        foreach ($candidate in @($IsccPath, $env:ISCC, (Get-Command ISCC.exe -ErrorAction SilentlyContinue | ForEach-Object Source),
+                (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'), (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'), (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'))) {
+            if ($candidate -and (Test-Path -LiteralPath $candidate)) { $iscc = $candidate; break }
+        }
+        if (-not $iscc) {
+            if ($IsccPath) { Fail "ISCC.exe 를 찾지 못했습니다: $IsccPath" }
+            Write-Host '주의: Inno Setup 6(ISCC.exe)이 없어 setup.exe 를 만들지 않았습니다. winget install JRSoftware.InnoSetup 으로 설치하거나 -IsccPath 를 지정하세요.' -ForegroundColor Yellow
+        } else {
+            $compile = Invoke-Native $iscc @('/Q', "/DAppVersion=$version", "/DSourceDir=$pkg", "/DOutputDir=$buildRoot", (Join-Path $root 'installer\SolarWindLab.iss')) (Join-Path $logDir 'setup.log')
+            if ($compile.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $setupPath)) { Write-Host $compile.Output; Fail "설치 프로그램 컴파일이 실패했습니다(종료 코드 $($compile.ExitCode)). build\logs\setup.log 를 보세요." }
+            # Silent install + uninstall into a throw-away folder. Skipped when the app is already installed for this
+            # user: the test would take over the real installation's uninstall entry.
+            $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{508F8D21-82A6-40DC-945F-D3B3C805AECD}_is1'
+            if ($NoSmoke) { Write-Host '설치 검사 생략(-NoSmoke)' -ForegroundColor Yellow }
+            elseif (Test-Path -LiteralPath $uninstallKey) { Write-Host '주의: 이 사용자에게 이미 설치되어 있어 설치/제거 검사를 건너뜁니다.' -ForegroundColor Yellow }
+            else {
+                $trial = Join-Path $buildRoot '.setup-test'
+                if (Test-Path -LiteralPath $trial) { Remove-Item -LiteralPath $trial -Recurse -Force }
+                $install = Invoke-Native $setupPath @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=',"/LOG=$(Join-Path $logDir 'setup-install.log')", "/DIR=$trial") $null
+                $missing = @(foreach ($line in [IO.File]::ReadAllLines((Join-Path $pkg 'SHA256SUMS.txt'))) {
+                    $hashText, $rel = $line -split ' \*', 2
+                    $file = Join-Path $trial $rel
+                    if (-not (Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() -ne $hashText) { $rel }
+                })
+                $registered = Test-Path -LiteralPath $uninstallKey
+                $uninstaller = Join-Path $trial 'unins000.exe'
+                $removed = $null
+                if (Test-Path -LiteralPath $uninstaller) {
+                    $removed = Invoke-Native $uninstaller @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') $null
+                    # unins000.exe hands over to a temporary copy of itself and returns at once: wait for that copy.
+                    for ($i = 0; $i -lt 60 -and ((Test-Path -LiteralPath $uninstaller) -or (Test-Path -LiteralPath $uninstallKey)); $i++) { Start-Sleep -Milliseconds 500 }
+                }
+                $leftover = @(Get-ChildItem -LiteralPath $trial -Recurse -File -ErrorAction SilentlyContinue)
+                $stillRegistered = Test-Path -LiteralPath $uninstallKey
+                if (Test-Path -LiteralPath $trial) { Remove-Item -LiteralPath $trial -Recurse -Force }
+                if ($install.ExitCode -ne 0 -or $missing.Count -gt 0 -or -not $registered) { Fail "설치 검사 실패: 종료 코드 $($install.ExitCode), 다르거나 없는 파일 $($missing.Count)개, 제거 항목 등록 $registered. build\logs\setup-install.log 를 보세요." }
+                if ($null -eq $removed -or $removed.ExitCode -ne 0 -or $leftover.Count -gt 0 -or $stillRegistered) { Fail "제거 검사 실패: 남은 파일 $($leftover.Count)개, 제거 항목 남음 $stillRegistered." }
+                Write-Host '조용한 설치 → 파일 해시 일치 → 제거까지 확인했습니다.'
+            }
+            $setupHash = (Get-FileHash -LiteralPath $setupPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            [IO.File]::WriteAllText("$setupPath.sha256", "$setupHash *$name-setup.exe`n", [Text.UTF8Encoding]::new($false))
+        }
+    }
+
     # ---- 11. summary
     Step '요약'
     $files = @(Get-ChildItem -LiteralPath $pkg -Recurse -File)
@@ -253,6 +310,10 @@ try {
     if (-not $NoZip) {
         Write-Host ("zip         : {0} ({1:N1} MB)" -f $zipPath, ((Get-Item -LiteralPath $zipPath).Length / 1MB))
         Write-Host ("zip SHA-256 : {0}" -f $zipHash)
+    }
+    if ($setupHash) {
+        Write-Host ("setup       : {0} ({1:N1} MB)" -f $setupPath, ((Get-Item -LiteralPath $setupPath).Length / 1MB))
+        Write-Host ("setup SHA-256: {0}" -f $setupHash)
     }
     if ($SkipTests) { Write-Host '주의: 테스트를 실행하지 않았습니다.' -ForegroundColor Yellow }
     Write-Host ("완료: {0:N0} 초" -f ((Get-Date) - $started).TotalSeconds) -ForegroundColor Green

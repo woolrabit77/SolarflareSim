@@ -17,9 +17,11 @@ Godot 4.7 기반의 **단일 케이스 시험 입자 실험실**입니다. 태�
 
 ## 내려받아 실행하기(사용자)
 
-1. 릴리스의 `SolarWindLab-<버전>-win64.zip`을 받아 **쓰기 가능한 폴더**에 풉니다.
-2. `SolarWindLab.exe`를 실행합니다. Windows 10/11 x64, OpenGL 3.3 그래픽이 필요합니다. NVIDIA GPU는 필요 없습니다.
-3. 코드 서명이 없어서 SmartScreen 경고가 나옵니다. *추가 정보 → 실행*을 누르세요. `SHA256SUMS.txt`로 파일 해시를 확인할 수 있습니다.
+1. 릴리스에서 둘 중 하나를 받습니다.
+   - **설치 프로그램** `SolarWindLab-<버전>-win64-setup.exe`: 현재 사용자 폴더(`%LOCALAPPDATA%\Programs\Solar Wind Lab`)에 설치하고 시작 메뉴 바로 가기를 만듭니다. 관리자 권한이 필요 없고, *설정 → 앱*에서 제거합니다(내보낸 기록과 환경설정은 남김).
+   - **zip** `SolarWindLab-<버전>-win64.zip`: **쓰기 가능한 폴더**에 풀고 `SolarWindLab.exe`를 실행합니다.
+2. Windows 10/11 x64, OpenGL 3.3 그래픽이 필요합니다. NVIDIA GPU는 필요 없습니다.
+3. 코드 서명이 없어서 SmartScreen 경고가 나옵니다. *추가 정보 → 실행*을 누르세요. 받은 파일은 릴리스의 `.sha256`(`Get-FileHash <파일> -Algorithm SHA256`)으로, 설치·압축 해제한 파일은 `SHA256SUMS.txt`로 확인할 수 있습니다.
 
 사용법은 [사용 설명서](docs/manual.md), CSV/JSON 구조는 [파일 형식](docs/file-formats.md), 변경 내용은 [CHANGELOG](CHANGELOG.md)에 있습니다.
 
@@ -44,14 +46,17 @@ python tools/test-kernel.py     # 커널 재생만. native/fixtures 의 저장 �
 
 ## 릴리스 빌드
 
-필요한 것: Godot 4.7.2 **내보내기 템플릿**(편집기 → 편집기 → 내보내기 템플릿 관리), Python 3.
+필요한 것: Godot 4.7.2 **내보내기 템플릿**(편집기 → 편집기 → 내보내기 템플릿 관리), Python 3. 설치 프로그램까지 만들려면 [Inno Setup 6](https://jrsoftware.org/isinfo.php)(`winget install JRSoftware.InnoSetup`)도 필요합니다. 없으면 setup.exe 만 건너뜁니다.
 
 ```powershell
 # 실행 정책(ExecutionPolicy) 때문에 막히면 아래처럼 powershell -ExecutionPolicy Bypass -File 로 실행합니다.
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build.ps1              # 테스트 → 내보내기 → build\SolarWindLab-<버전>-win64\ + .zip + SHA256SUMS.txt
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build.ps1 -SkipTests   # 테스트 생략
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build.ps1 -WithCuda    # 선택적 CUDA(NVRTC) DLL 포함(기본 배포본에는 넣지 않음)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Build.ps1 -NoSetup     # setup.exe 를 만들지 않음
 ```
+
+- 설치 프로그램(`installer/SolarWindLab.iss`)은 패키지 폴더를 그대로 담습니다. 사용자별 설치만 하고(관리자 권한·UAC 없음), 모든 버전이 같은 AppId를 써서 새 버전이 같은 위치를 갱신합니다. 빌드는 setup.exe 를 임시 폴더에 조용히 설치해 파일 해시를 `SHA256SUMS.txt`와 비교한 뒤 제거까지 확인합니다(이미 설치되어 있으면 이 검사는 건너뜀). 결과는 `build\SolarWindLab-<버전>-win64-setup.exe`와 `.sha256`입니다.
 
 - 버전의 단일 출처는 `scripts/shield/app_info.gd`의 `VERSION`입니다. `project.godot`, `export_presets.cfg`, `CHANGELOG.md`의 버전이 어긋나면 빌드가 멈춥니다(`tools/Check-Version.ps1`).
 - 빌드 식별자(`BUILD` = git 짧은 해시 + 날짜)는 작업 트리가 아니라 빌드용 임시 복사본에만 기록되므로 저장소가 더러워지지 않습니다.

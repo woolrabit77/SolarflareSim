@@ -17,10 +17,13 @@ Solar Wind Lab(자기 방패 위성 실험실)은 태양풍 속의 **시험 입�
 | 그래픽 | OpenGL 3.3을 지원하는 그래픽(내장 그래픽 가능). NVIDIA GPU·CUDA는 필요 없고 쓰지도 않습니다. |
 | 메모리 / 디스크 | 4 GB 이상 권장 / 압축을 푼 폴더 약 120 MB |
 
-설치 프로그램은 없습니다. `SolarWindLab-<버전>-win64.zip`을 **쓰기 가능한 폴더**에 풀고 `SolarWindLab.exe`를 실행하세요.
+설치 방법은 두 가지입니다.
 
-- `solar_wind.dll`(계산 커널)은 `SolarWindLab.exe`와 **같은 폴더**에 있어야 합니다. zip 안에서 바로 실행하지 마세요.
-- 코드 서명이 없어서 처음 실행할 때 Windows SmartScreen이 “Windows의 PC 보호” 창을 띄울 수 있습니다. **추가 정보 → 실행**을 누르세요. 받은 파일이 올바른지는 `SHA256SUMS.txt`로 확인할 수 있습니다(`Get-FileHash .\SolarWindLab.exe -Algorithm SHA256`).
+- **설치 프로그램** `SolarWindLab-<버전>-win64-setup.exe`: 현재 사용자 폴더(`%LOCALAPPDATA%\Programs\Solar Wind Lab`)에 설치하고 시작 메뉴에 앱과 사용 설명서 바로 가기를 만듭니다(바탕 화면 바로 가기는 선택). 관리자 권한이 필요 없습니다. 새 버전의 설치 프로그램은 같은 위치를 갱신합니다. 제거는 Windows **설정 → 앱 → Solar Wind Lab**에서 하며, 설치한 파일만 지우고 내보낸 기록(`exports` 폴더)과 환경설정은 남깁니다.
+- **zip** `SolarWindLab-<버전>-win64.zip`: **쓰기 가능한 폴더**에 풀고 `SolarWindLab.exe`를 실행하세요. `solar_wind.dll`(계산 커널)은 `SolarWindLab.exe`와 **같은 폴더**에 있어야 합니다. zip 안에서 바로 실행하지 마세요.
+
+코드 서명이 없어서 처음 실행할 때(설치 프로그램 포함) Windows SmartScreen이 “Windows의 PC 보호” 창을 띄울 수 있습니다. **추가 정보 → 실행**을 누르세요. 받은 파일은 릴리스의 `.sha256` 파일로, 설치하거나 푼 파일은 `SHA256SUMS.txt`로 확인할 수 있습니다(`Get-FileHash .\SolarWindLab.exe -Algorithm SHA256`).
+
 - 내보낸 파일은 기본적으로 실행 파일 옆의 `exports` 폴더에 저장됩니다. 쓸 수 없으면 사용자 데이터 폴더(`%APPDATA%\Godot\app_userdata\Solar Wind Lab\exports`)로 대신 저장합니다. 폴더는 **파일** 항목에서 바꿀 수 있습니다.
 
 ## 2. 화면 구성

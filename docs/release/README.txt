@@ -8,9 +8,18 @@ Solar Wind Lab {VERSION}  (자기 방패 위성 실험실)
 
 실행 방법
 ---------
+설치 프로그램(SolarWindLab-{VERSION}-win64-setup.exe)
+- 현재 사용자 폴더(%LOCALAPPDATA%\Programs\Solar Wind Lab)에만 설치합니다.
+  관리자 권한이 필요 없고 시스템 폴더나 다른 사용자에게는 아무것도 쓰지 않습니다.
+- 시작 메뉴에 앱과 사용 설명서 바로 가기를 만듭니다(바탕 화면 바로 가기는 선택).
+- 새 버전의 설치 프로그램을 실행하면 같은 위치에 덮어 설치합니다.
+- 제거: Windows 설정 -> 앱 -> Solar Wind Lab -> 제거. 설치한 파일만 지우고,
+  내보낸 기록(설치 폴더의 exports)과 환경설정은 남겨 둡니다.
+
+zip(설치 없이 쓰기)
 1. 이 폴더를 쓰기 가능한 위치(예: 바탕화면, 문서 폴더)에 풀어 둡니다.
    (zip 파일 안에서 바로 실행하지 마세요. solar_wind.dll 이 함께 있어야 합니다.)
-2. SolarWindLab.exe 를 실행합니다. 설치 과정은 없습니다.
+2. SolarWindLab.exe 를 실행합니다.
 
 요구 사항
 ---------
@@ -20,8 +29,8 @@ Solar Wind Lab {VERSION}  (자기 방패 위성 실험실)
 SmartScreen 경고
 ----------------
 이 프로그램은 코드 서명이 되어 있지 않습니다. 처음 실행할 때 "Windows의 PC 보호"
-창이 나오면 [추가 정보] -> [실행] 을 누르세요. 파일이 변조되지 않았는지는
-SHA256SUMS.txt 로 확인할 수 있습니다.
+창이 나오면 [추가 정보] -> [실행] 을 누르세요(설치 프로그램도 같습니다). 파일이 변조되지
+않았는지는 릴리스의 .sha256 파일과 이 폴더의 SHA256SUMS.txt 로 확인할 수 있습니다.
   PowerShell: Get-FileHash .\SolarWindLab.exe -Algorithm SHA256
 
 저장 위치
